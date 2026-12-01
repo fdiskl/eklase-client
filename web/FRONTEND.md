@@ -17,19 +17,25 @@ API reference: `../docs/API.md`. Sample responses (personal data, git-ignored) l
 - Routes are `/`, `/diary/*`, `/grades/*`, `/tests/*`, `/attendance/*`, `/mail/*`, `/profile/*`, so a feature may use
   nested `<Routes>` or search params for sub-views (keep URLs shareable: selected week, message id, subject).
 
-## Design: "exercise book"
-A Latvian student's paper diary, digitised. Cool squared-paper ground, fountain-pen navy ink, **teacher-red
-handwriting reserved for grades** (`<Grade>`; tests get a hand-drawn circle), **highlighter yellow reserved for tests
-and today** (`<Mark>`, `Row marked`). Everything else is quiet.
-- Tokens in `src/styles/tokens.css` — use the CSS variables, never raw colours. Dark mode comes free if you do.
-- Lists are ruled lines (`<Ruled>`/`<Row>`), not stacks of cards. Hierarchy comes from rules, weight and space.
-  `--sheet` surfaces are for things that are genuinely a page (a diary day, a message), not every group.
-- Commissioner for everything; Kalam only inside `<Grade>`. No all-caps labels, no eyebrow labels above headings,
-  no "A · B · C" meta strings, no decorative numbering, no arrows on buttons. Sentence case.
-- Motion only in response to the user (opening a sheet, switching a week). No entrance animations.
-- Mobile first (390px): tab bar at bottom; desktop ≥900px has a left rail. Touch targets ≥ 44px. Visible focus.
-- Copy is Latvian, plain and specific. Empty states say what's missing and what to do; errors say what failed.
-- Per-component CSS Modules (`X.module.css`) beside the component.
+## Design v2: "clear modules, coloured subjects"
+Based on research into well-liked school-diary apps (Papillon for Pronote, reFilc/Firka for KRÉTA, MyStudyLife, Untis):
+a colour per subject used everywhere, grades colour-coded by value, a dashboard home, a timetable with times,
+homework you can tick off, a big average with its trend, and highlight only for what's urgent.
+- **Subject colours** (`src/lib/subjects.ts`): `subjectStyle(name)` sets `--subj` on a subtree; `subjectColor(name)` for
+  SVG; `<Subject name>` / `<SubjectDot name>` from `src/ui/Card.tsx`; `<Row subject=…>` draws a colour stripe. Users can
+  override colours (Profile). Call `useSubjectColors()` in components that render colours so they update.
+- **Grades** (`<Grade>`): pills coloured by value — green 9–10, blue 7–8, amber 5–6, red 1–4, grey for n/AP/ns.
+  Tests are solid. `gradeBand()` / `gradeColor()` for charts.
+- **Cards** (`<Card title action flush>`): modules on a page (dashboard widgets, grouped lists). One level; never nest.
+  Rows inside cards are separated by thin rules.
+- **Highlight** (`--hl`, `<Mark>`, `Row marked`) only for urgent things: today, a test within 2 days, unread.
+- **Local data** (`src/lib/local.ts`): bell schedule (`useBells`, `lessonTimeLabel`, `lessonNow`) and homework done state
+  (`useHomeworkDone`). E-klase has no lesson times; times show only if the user set them in Profile.
+- Tokens in `src/styles/tokens.css` — CSS variables only, never raw colours. Accent `--accent` for links/selection.
+- Type: Commissioner only. Key numbers big and bold (averages, counts). Sentence case, no all-caps labels.
+- Show less text by default: topics and descriptions go in the detail sheet; lists show subject, room/time, one line.
+- Motion only in response to the user. Mobile first (390px), desktop ≥900px with left rail. Touch targets ≥ 44px.
+- Copy is Latvian, plain and specific. Per-component CSS Modules beside the component.
 
 ## Data notes
 - Many numbers are strings with decimal commas → `num()`. Empty lists may be `null` → `?? []`. Text is HTML → `<Rich>`.

@@ -2,8 +2,8 @@
   display: inline-flex;
   gap: 2px;
   padding: 3px;
-  background: color-mix(in srgb, var(--ink) 6%, transparent);
-  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  border-radius: var(--r-pill);
   max-width: 100%;
   overflow-x: auto;
   scrollbar-width: none;
@@ -12,7 +12,7 @@
   border: 0;
   background: none;
   padding: 6px 14px;
-  border-radius: 6px;
+  border-radius: var(--r-pill);
   font-size: var(--t-sm);
   font-weight: 500;
   color: var(--pencil);
@@ -31,15 +31,15 @@
   border: 1px solid transparent;
 }
 .btn:disabled { opacity: 0.55; cursor: default; }
-.primary { background: var(--ink); color: var(--paper); }
-.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 88%, var(--focus)); }
+.primary { background: var(--accent); color: #fff; }
+.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 88%, #000); }
 .ghost { background: none; border-color: var(--rule-strong); }
 .ghost:hover:not(:disabled) { border-color: var(--ink); }
 .icon { background: none; padding: 0; width: 40px; color: var(--pencil); }
 .icon:hover:not(:disabled) { color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); }
 
 .mark {
-  background: linear-gradient(transparent 12%, var(--hl) 12%, var(--hl) 88%, transparent 88%);
+  background: var(--hl);
   color: var(--hl-ink);
   padding: 0 0.25em;
   margin: 0 -0.05em;

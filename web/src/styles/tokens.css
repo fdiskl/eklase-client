@@ -1,36 +1,62 @@
-/* Design tokens — "exercise book".
-   Cool squared-paper ground, fountain-pen navy ink, teacher-red handwriting reserved for grades,
-   highlighter yellow reserved for tests and "today". Everything else stays quiet. */
+/* Design tokens, v2: "clear modules, coloured subjects".
+   Based on what well-liked school apps do: a calm neutral base, a colour per subject used everywhere
+   (timetable, grades, tests, homework), grades colour-coded by value, and highlight only for what's urgent. */
 
 :root {
-  /* Colour */
-  --paper: #eef2f5;        /* page ground: cool squared paper */
-  --sheet: #ffffff;        /* raised surfaces: the page you write on */
-  --ink: #1e2b4a;          /* primary text, fountain-pen navy */
-  --pencil: #6a7689;       /* secondary text */
-  --rule: #d5dee7;         /* ruled lines, borders, grid */
-  --rule-strong: #b7c4d2;
-  --red: #c62f3a;          /* teacher's pen — grades only */
-  --red-soft: #c62f3a14;
-  --hl: #f2e25c;           /* highlighter — tests, today */
-  --hl-ink: #1e2b4a;
-  --focus: #2f6fdb;
-  --ok: #2c7a55;           /* sparing: excused absence, success */
+  /* Base */
+  --paper: #f2f4f8;        /* app background */
+  --sheet: #ffffff;        /* cards, panels */
+  --sheet-2: #f7f8fb;      /* inset areas inside cards */
+  --ink: #18223a;          /* primary text */
+  --pencil: #667085;       /* secondary text */
+  --faint: #98a2b3;        /* tertiary text, disabled */
+  --rule: #e4e8ef;         /* dividers */
+  --rule-strong: #cfd6e1;
+  --accent: #3a5bd9;       /* app accent: links, selected nav, primary buttons */
+  --accent-soft: #3a5bd914;
+  --focus: #3a5bd9;
+  --red: #d93f3f;          /* errors, unjustified absences */
+  --red-soft: #d93f3f14;
+  --hl: #ffd84d;           /* urgent: today, test within 2 days */
+  --hl-soft: #ffd84d33;
+  --hl-ink: #18223a;
+  --ok: #1f9d6b;
+
+  /* Grades by value (reFilc / Papillon convention) */
+  --g-top: #1f9d6b;        /* 9–10 */
+  --g-good: #2f80d0;       /* 7–8 */
+  --g-mid: #e08a00;        /* 5–6 */
+  --g-low: #d93f3f;        /* 1–4 */
+  --g-none: #8a94a6;       /* n, AP, ns, i, - */
+
+  /* Subject palette — assigned by name, overridable in Profile */
+  --s-0: #3b82f6;
+  --s-1: #8b5cf6;
+  --s-2: #ec4899;
+  --s-3: #ef4444;
+  --s-4: #f97316;
+  --s-5: #eab308;
+  --s-6: #65a30d;
+  --s-7: #16a34a;
+  --s-8: #0d9488;
+  --s-9: #0891b2;
+  --s-10: #6366f1;
+  --s-11: #a16207;
 
   /* Type */
   --font-ui: "Commissioner", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-hand: "Kalam", "Segoe Print", cursive;
+  --font-hand: "Kalam", "Segoe Print", cursive; /* legacy; not used in v2 */
 
-  /* Scale (≈1.2 minor third, 16px base) */
   --t-xs: 0.75rem;
   --t-sm: 0.875rem;
   --t-base: 1rem;
-  --t-md: 1.2rem;
-  --t-lg: 1.44rem;
-  --t-xl: 1.728rem;
-  --t-2xl: 2.488rem;
+  --t-md: 1.125rem;
+  --t-lg: 1.375rem;
+  --t-xl: 1.75rem;
+  --t-2xl: 2.5rem;
+  --t-3xl: 3.5rem;
 
-  /* Space (4px grid — the squares of the paper) */
+  /* Space */
   --s1: 4px;
   --s2: 8px;
   --s3: 12px;
@@ -40,17 +66,21 @@
   --s7: 48px;
   --s8: 64px;
 
-  /* Shape — small radii; hierarchy by rules, not by boxes */
-  --r-sm: 4px;
-  --r-md: 8px;
-  --r-lg: 14px;
+  /* Shape */
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 16px;
+  --r-xl: 22px;
+  --r-pill: 999px;
 
-  --shadow-sheet: 0 1px 0 var(--rule), 0 8px 24px -16px #1e2b4a40;
+  --shadow-card: 0 1px 2px #18223a0d, 0 1px 1px #18223a08;
+  --shadow-pop: 0 12px 32px -8px #18223a33;
+  --shadow-sheet: var(--shadow-card); /* legacy alias */
   --grid-size: 24px;
 
   --nav-w: 232px;
   --tabbar-h: 64px;
-  --content-w: 880px;
+  --content-w: 960px;
 
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 
@@ -59,19 +89,45 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #121a2b;
-    --sheet: #1a2438;
-    --ink: #e4eaf3;
-    --pencil: #95a2b8;
-    --rule: #2a3650;
-    --rule-strong: #3b4968;
-    --red: #ff7a7a;
-    --red-soft: #ff7a7a1a;
-    --hl: #e6d54a;
-    --hl-ink: #121a2b;
-    --focus: #7fa8ff;
-    --ok: #6cc59b;
-    --shadow-sheet: 0 1px 0 var(--rule), 0 8px 24px -16px #000a;
+    --paper: #0f1420;
+    --sheet: #181f2e;
+    --sheet-2: #1e2637;
+    --ink: #e8ecf3;
+    --pencil: #9aa4b6;
+    --faint: #6b7588;
+    --rule: #262f42;
+    --rule-strong: #344059;
+    --accent: #7c97ff;
+    --accent-soft: #7c97ff1f;
+    --focus: #7c97ff;
+    --red: #ff6b6b;
+    --red-soft: #ff6b6b1f;
+    --hl: #f5c933;
+    --hl-soft: #f5c93326;
+    --hl-ink: #0f1420;
+    --ok: #4cc38a;
+
+    --g-top: #3cc68a;
+    --g-good: #5aa2f0;
+    --g-mid: #f0a733;
+    --g-low: #ff6b6b;
+    --g-none: #7d889c;
+
+    --s-0: #60a5fa;
+    --s-1: #a78bfa;
+    --s-2: #f472b6;
+    --s-3: #f87171;
+    --s-4: #fb923c;
+    --s-5: #facc15;
+    --s-6: #a3e635;
+    --s-7: #4ade80;
+    --s-8: #2dd4bf;
+    --s-9: #22d3ee;
+    --s-10: #818cf8;
+    --s-11: #d6a35c;
+
+    --shadow-card: 0 0 0 1px #ffffff0a;
+    --shadow-pop: 0 12px 32px -8px #000c;
     color-scheme: dark;
   }
 }

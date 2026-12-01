@@ -1,0 +1,65 @@
+// Subject colours: every subject gets a stable colour from the palette (--s-0 … --s-11), used on every screen.
+// Users can override a subject's colour in Profile; overrides live in localStorage.
+import { useSyncExternalStore, type CSSProperties } from "react";
+
+export const PALETTE_SIZE = 12;
+const KEY = "ek.subjectColors";
+
+/** Normalise subject names so "Matemātika I/II" and "Matemātika I" share a colour, and so do the
+ *  diary's classJournalName and the grades' disciplineName. */
+export function subjectKey(name: string): string {
+  return name
+    .toLocaleLowerCase("lv-LV")
+    .replace(/\(.*?\)/g, "")
+    .replace(/\b(i{1,3}|iv|v)(\/(i{1,3}|iv|v))?\b/g, "")
+    .replace(/[^\p{L}\p{N} ]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function hash(s: string) {
+  let h = 2166136261;
+  for (const c of s) h = Math.imul(h ^ c.codePointAt(0)!, 16777619);
+  return h >>> 0;
+}
+
+type Overrides = Record<string, number>;
+let overrides: Overrides = load();
+const listeners = new Set<() => void>();
+
+function load(): Overrides {
+  try {
+    return JSON.parse(localStorage.getItem(KEY) ?? "{}");
+  } catch {
+    return {};
+  }
+}
+
+/** Palette index for a subject. */
+export function subjectIndex(name: string): number {
+  const k = subjectKey(name);
+  return overrides[k] ?? hash(k) % PALETTE_SIZE;
+}
+
+/** CSS colour for a subject, e.g. for inline SVG. */
+export const subjectColor = (name: string) => `var(--s-${subjectIndex(name)})`;
+
+/** Inline style that sets `--subj` for a subtree; CSS uses `var(--subj)` for stripes, dots and tints. */
+export const subjectStyle = (name: string): CSSProperties => ({ "--subj": subjectColor(name) }) as CSSProperties;
+
+export function setSubjectColor(name: string, index: number | null) {
+  const k = subjectKey(name);
+  overrides = { ...overrides };
+  if (index === null) delete overrides[k];
+  else overrides[k] = index;
+  localStorage.setItem(KEY, JSON.stringify(overrides));
+  listeners.forEach((l) => l());
+}
+
+/** Re-render when colours change (use in any component that shows subject colours via subjectStyle). */
+export function useSubjectColors() {
+  return useSyncExternalStore(
+    (l) => (listeners.add(l), () => listeners.delete(l)),
+    () => overrides,
+  );
+}

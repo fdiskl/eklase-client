@@ -11,11 +11,6 @@
   .main {
     margin-left: var(--nav-w);
     padding-bottom: 0;
-    /* squared-paper grid behind the content */
-    background-image:
-      linear-gradient(color-mix(in srgb, var(--rule) 55%, transparent) 1px, transparent 1px),
-      linear-gradient(90deg, color-mix(in srgb, var(--rule) 55%, transparent) 1px, transparent 1px);
-    background-size: var(--grid-size) var(--grid-size);
     min-height: 100dvh;
   }
   .rail {
@@ -35,10 +30,9 @@
 .brandMark {
   display: grid; place-items: center;
   width: 30px; height: 30px;
-  font-family: var(--font-hand); font-weight: 700; font-size: 1.35rem;
-  color: var(--paper); background: var(--ink);
-  border-radius: 7px;
-  padding-top: 3px;
+  font-weight: 800; font-size: 1.05rem;
+  color: #fff; background: var(--accent);
+  border-radius: 9px;
 }
 
 .railLink {
@@ -50,7 +44,7 @@
   font-weight: 500;
 }
 .railLink:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 5%, transparent); }
-.railLink[aria-current="page"] { color: var(--ink); background: var(--paper); font-weight: 600; box-shadow: inset 3px 0 0 var(--ink); }
+.railLink[aria-current="page"] { color: var(--accent); background: var(--accent-soft); font-weight: 650; }
 
 .who { margin-top: auto; padding: var(--s3); border-top: 1px solid var(--rule); text-decoration: none; display: grid; }
 .who:hover .whoName { text-decoration: underline; }
@@ -73,7 +67,7 @@
   font-size: 11px; font-weight: 500;
   color: var(--pencil); text-decoration: none;
 }
-.tab[aria-current="page"], .tabActive { color: var(--ink); font-weight: 650; }
+.tab[aria-current="page"], .tabActive { color: var(--accent); font-weight: 650; }
 .tab[aria-current="page"] svg, .tabActive svg { stroke-width: 2.3; }
 
 .archive {

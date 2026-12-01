@@ -1,28 +1,33 @@
 .grade {
   --size: 2rem;
+  --c: var(--g-none);
   display: inline-grid;
   place-items: center;
   min-width: var(--size);
   height: var(--size);
-  font-family: var(--font-hand);
+  padding: 0 0.4em;
+  border-radius: calc(var(--size) * 0.32);
   font-weight: 700;
-  font-size: calc(var(--size) * 0.72);
+  font-size: calc(var(--size) * 0.48);
+  font-variant-numeric: tabular-nums;
   line-height: 1;
-  color: var(--red);
-  transform: rotate(var(--tilt, 0deg));
+  letter-spacing: -0.01em;
+  color: var(--c);
+  background: color-mix(in srgb, var(--c) 14%, transparent);
   flex-shrink: 0;
-  padding-top: 0.08em;
+  white-space: nowrap;
 }
-.sm { --size: 1.6rem; }
-.md { --size: 2.1rem; }
-.lg { --size: 3.4rem; }
+.sm { --size: 1.75rem; }
+.md { --size: 2.25rem; }
+.lg { --size: 3.5rem; }
+.wide { font-size: calc(var(--size) * 0.38); }
 
-.word { font-size: calc(var(--size) * 0.5); }
-.long { font-size: calc(var(--size) * 0.42); }
+.top { --c: var(--g-top); }
+.good { --c: var(--g-good); }
+.mid { --c: var(--g-mid); }
+.low { --c: var(--g-low); }
+.none { --c: var(--g-none); }
 
-/* Tests get the teacher's circle: a slightly uneven ring */
-.test {
-  border: 2px solid var(--red);
-  border-radius: 52% 48% 55% 45% / 50% 55% 45% 50%;
-  padding-inline: 0.18em;
-}
+/* Tests: solid fill, white text */
+.test { background: var(--c); color: #fff; }
+@media (prefers-color-scheme: dark) { .test { color: #0f1420; } }
