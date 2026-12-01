@@ -35,10 +35,43 @@ function load(): Overrides {
   }
 }
 
+// Automatic assignments: each new subject gets the least-used colour (starting from its hash), and the
+// choice is remembered so colours stay stable. Hashing alone put 3 of ~15 subjects on the same colour.
+const AUTO_KEY = "ek.subjectColorsAuto";
+const auto: Record<string, number> = (() => {
+  try {
+    return JSON.parse(localStorage.getItem(AUTO_KEY) ?? "{}");
+  } catch {
+    return {};
+  }
+})();
+let autoSaveQueued = false;
+
+function autoIndex(k: string): number {
+  if (auto[k] !== undefined) return auto[k];
+  const used = new Array(PALETTE_SIZE).fill(0);
+  for (const i of Object.values(auto)) used[i]++;
+  const start = hash(k) % PALETTE_SIZE;
+  let best = start;
+  for (let step = 0; step < PALETTE_SIZE; step++) {
+    const i = (start + step) % PALETTE_SIZE;
+    if (used[i] < used[best]) best = i;
+  }
+  auto[k] = best;
+  if (!autoSaveQueued) {
+    autoSaveQueued = true;
+    queueMicrotask(() => {
+      autoSaveQueued = false;
+      localStorage.setItem(AUTO_KEY, JSON.stringify(auto));
+    });
+  }
+  return best;
+}
+
 /** Palette index for a subject. */
 export function subjectIndex(name: string): number {
   const k = subjectKey(name);
-  return overrides[k] ?? hash(k) % PALETTE_SIZE;
+  return overrides[k] ?? autoIndex(k);
 }
 
 /** CSS colour for a subject, e.g. for inline SVG. */
