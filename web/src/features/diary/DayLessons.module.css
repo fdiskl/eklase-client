@@ -1,0 +1,14 @@
+.list { margin: 0; padding: 0; }
+
+.empty { padding: var(--s4) var(--s1); color: var(--pencil); border-bottom: 1px solid var(--rule); }
+
+.extras { list-style: none; margin: var(--s3) 0 0; padding: 0; display: grid; gap: var(--s2); }
+.extra {
+  padding: var(--s2) var(--s3);
+  border-left: 3px solid var(--rule-strong);
+  font-size: var(--t-sm);
+}
+.positive { border-left-color: var(--ok); }
+.negative { border-left-color: var(--pencil); }
+.extraHead { font-weight: 600; }
+.by { color: var(--pencil); font-weight: 400; }

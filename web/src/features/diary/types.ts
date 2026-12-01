@@ -1,0 +1,118 @@
+// Types for /diary, /test-schedules and /evaluations/summary, matched to real responses
+// (explore/samples/diary*.json, test_schedules.json, evaluations_summary.json).
+import type { RichText } from "../../lib/types";
+
+export interface Modification {
+  authorName: string;
+  timeModified: string;
+}
+
+export interface LessonSubject {
+  value: RichText;
+  isDraft: boolean;
+  isTest: boolean;
+  creation?: Modification;
+  lastModification?: Modification;
+}
+
+export interface HomeTask {
+  id: number;
+  task: RichText;
+  /** Date of the lesson the homework is due for. */
+  lessonDate: string;
+  lessonNumberInDiary?: number;
+  journalName: string;
+  authorName: string;
+  timeCreated: string;
+  lastModification?: Modification;
+  areAnswersEnabled: boolean;
+  hasStudentAnswer: boolean;
+}
+
+export interface LessonType {
+  name: string;
+  abbreviation?: string;
+  lessonTypeId: string;
+}
+
+export interface Evaluation {
+  id: number;
+  /** "8", "50%", "AP", "n" … */
+  value: string;
+  valueFullName?: string | null;
+  timeCreated: string;
+  isNonAttendance: boolean;
+  nonAttendanceReason?: string | null;
+  isWeighted: boolean;
+  editedEvaluation?: { value: string } | null;
+  lesson: { date: string; type?: LessonType | null; isTest: boolean; subject?: string | null };
+  isNew: boolean;
+  hasComments: boolean;
+}
+
+/** /evaluations/summary items carry the subject name too. */
+export interface SummaryEvaluation extends Evaluation {
+  disciplineName: string;
+}
+
+export interface EvaluationsSummary {
+  evaluations: SummaryEvaluation[] | null;
+  nonAttendances: unknown[] | null;
+}
+
+export interface ThirdPartyEvent {
+  applicationId?: string | number;
+  name: string;
+  url?: string | null;
+  isDeleted?: boolean;
+  lastModification?: Modification;
+}
+
+export interface Lesson {
+  lessonNumber?: number;
+  classJournalName: string;
+  roomNumber?: string;
+  isOnlyForCurrentWeek: boolean;
+  lastModification?: Modification;
+  lessonSubjects: LessonSubject[] | null;
+  homeTasks: HomeTask[] | null;
+  evaluations: Evaluation[] | null;
+  scheduledTests: { description: RichText }[] | null;
+  thirdPartyEvents: ThirdPartyEvent[] | null;
+  videoMeetings: unknown[] | null;
+}
+
+export interface DiaryNote {
+  teacherName: string;
+  text: string;
+  timeCreated: string;
+}
+
+export interface BehaviourEntry {
+  authorName: string;
+  disciplineName?: string | null;
+  recordText: string;
+  type: "positive" | "negative";
+  timeCreated: string;
+}
+
+export interface DiaryDay {
+  date: string;
+  isEmptyDay: boolean;
+  lessons: Lesson[] | null;
+  diaryNotes: DiaryNote[] | null;
+  behaviourEntries: BehaviourEntry[] | null;
+  videoMeetings: unknown[] | null;
+}
+
+export interface ScheduledTest {
+  discipline: { name: string; teacherNames?: string[] | null };
+  description: RichText;
+  lessonNumberInDiary?: number;
+  lastModification?: Modification;
+}
+
+export interface TestScheduleDay {
+  date: string;
+  scheduledTests: ScheduledTest[] | null;
+}
