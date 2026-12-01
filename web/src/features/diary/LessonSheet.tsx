@@ -1,11 +1,14 @@
 import type { ReactNode } from "react";
-import { dayMonth, fullDate, parseDate, time } from "../../lib/format";
-import { Grade } from "../../ui/Grade";
+import { dayMonth, fullDate, parseDate, sameDay, time } from "../../lib/format";
+import { lessonTimeLabel, useBells } from "../../lib/local";
+import { subjectStyle, useSubjectColors } from "../../lib/subjects";
 import { Mark } from "../../ui/Controls";
+import { Grade } from "../../ui/Grade";
 import { Rich } from "../../ui/Rich";
 import { Sheet } from "../../ui/Sheet";
 import { isNoLesson } from "./data";
-import type { Lesson, Modification, ScheduledTest } from "./types";
+import { dueLabel } from "./plan";
+import type { HomeTask, Lesson, Modification, ScheduledTest } from "./types";
 import s from "./LessonSheet.module.css";
 
 export interface OpenLesson {
@@ -13,6 +16,10 @@ export interface OpenLesson {
   date: string;
   test: boolean;
   scheduled?: ScheduledTest;
+  /** Homework due for (or given in) this lesson; defaults to the lesson's own homeTasks. */
+  homework?: HomeTask[];
+  /** Last lesson number when `lesson` stands for a double period (see mergeRun). */
+  to?: number;
 }
 
 const stamp = (iso: string) => `${dayMonth(iso)}, ${time(iso)}`;
@@ -26,23 +33,43 @@ function Block({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** Full detail of one lesson in a sheet. */
+/** Full detail of one lesson in a sheet, under a band in the subject's colour. */
 export function LessonSheet({ open, onClose }: { open: OpenLesson | null; onClose: () => void }) {
+  useSubjectColors();
+  const name = open && !isNoLesson(open.lesson.classJournalName) ? open.lesson.classJournalName : null;
   return (
-    <Sheet open={!!open} onClose={onClose} title={open && !isNoLesson(open.lesson.classJournalName) ? open.lesson.classJournalName : "Stundas nav"}>
+    <Sheet
+      open={!!open}
+      onClose={onClose}
+      title={
+        name ? (
+          <span className={s.title} style={subjectStyle(name)}>
+            <span className={s.dot} aria-hidden />
+            {name}
+          </span>
+        ) : (
+          "Stundas nav"
+        )
+      }
+    >
       {open && <LessonDetail {...open} />}
     </Sheet>
   );
 }
 
-function LessonDetail({ lesson: l, date, test, scheduled }: OpenLesson) {
+function LessonDetail({ lesson: l, date, test, scheduled, homework: hw, to }: OpenLesson) {
+  const bells = useBells();
   const subjects = (l.lessonSubjects ?? []).filter((x) => x.value?.text || x.value?.attachments?.length);
-  const homework = l.homeTasks ?? [];
+  const homework = hw ?? l.homeTasks ?? [];
   const evaluations = l.evaluations ?? [];
   const tests = [...(scheduled ? [scheduled.description] : []), ...(l.scheduledTests ?? []).map((t) => t.description)].filter(
     (d, i, all) => (d.text || d.attachments?.length) && all.findIndex((x) => x.text === d.text) === i,
   );
   const events = (l.thirdPartyEvents ?? []).filter((e) => !e.isDeleted);
+  const n = l.lessonNumber;
+  const double = n != null && to != null && to !== n;
+  const times = n == null ? null : double ? (bells[n] && bells[to] ? `${bells[n][0]}–${bells[to][1]}` : null) : lessonTimeLabel(bells, n);
+  const room = l.roomNumber?.trim();
 
   const teachers = [...new Set([...subjects.map((x) => x.creation?.authorName), ...homework.map((h) => h.authorName), ...(scheduled?.discipline.teacherNames ?? [])].filter(Boolean))] as string[];
   const mods: Modification[] = [
@@ -55,44 +82,28 @@ function LessonDetail({ lesson: l, date, test, scheduled }: OpenLesson) {
 
   return (
     <div className={s.detail}>
-      <dl className={s.facts}>
-        <div>
-          <dt>Diena</dt>
-          <dd>{fullDate(date)}</dd>
-        </div>
-        {l.lessonNumber != null && (
-          <div>
-            <dt>Stunda</dt>
-            <dd>{l.lessonNumber}.</dd>
-          </div>
+      <div className={s.band} style={isNoLesson(l.classJournalName) ? undefined : subjectStyle(l.classJournalName)}>
+        <p className={s.when}>{fullDate(date)}</p>
+        <p className={s.facts}>
+          {n != null && <span>{double ? `${n}.–${to}. stunda` : `${n}. stunda`}</span>}
+          {times && <span className="tnum">{times}</span>}
+          {room && <span>kab. {room}</span>}
+        </p>
+        {(test || l.isOnlyForCurrentWeek) && (
+          <p className={s.badges}>
+            {test && <Mark>Pārbaudes darbs</Mark>}
+            {l.isOnlyForCurrentWeek && <span className={s.change}>Šīs nedēļas izmaiņa</span>}
+          </p>
         )}
-        {l.roomNumber?.trim() && (
-          <div>
-            <dt>Kabinets</dt>
-            <dd>{l.roomNumber}</dd>
-          </div>
-        )}
-        {teachers.length > 0 && (
-          <div>
-            <dt>{teachers.length > 1 ? "Skolotāji" : "Skolotājs"}</dt>
-            <dd>{teachers.join(", ")}</dd>
-          </div>
-        )}
-      </dl>
-      {l.isOnlyForCurrentWeek && <p className={s.note}>Šīs nedēļas izmaiņa stundu sarakstā.</p>}
-
-      {test && (
-        <Block title="Pārbaudes darbs">
-          {tests.length ? tests.map((t, i) => <Rich key={i} html={t.text} attachments={t.attachments} />) : <p><Mark>Šajā stundā ir pārbaudes darbs.</Mark></p>}
-        </Block>
-      )}
+        {teachers.length > 0 && <p className={s.teacher}>{teachers.join(", ")}</p>}
+      </div>
 
       {evaluations.length > 0 && (
         <Block title={evaluations.length > 1 ? "Atzīmes" : "Atzīme"}>
           <ul className={s.grades}>
             {evaluations.map((e) => (
               <li key={e.id}>
-                {e.isNonAttendance ? <span className={s.absent}>{e.value}</span> : <Grade value={e.value} test={e.lesson?.isTest} size="md" />}
+                {e.isNonAttendance ? <span className={s.absent}>{e.value}</span> : <Grade value={e.value} test={e.lesson?.isTest} size="lg" />}
                 <span>
                   <span className={s.gradeName}>
                     {e.isNonAttendance ? "Kavējums" : e.valueFullName || e.lesson?.type?.name || "Atzīme"}
@@ -106,6 +117,34 @@ function LessonDetail({ lesson: l, date, test, scheduled }: OpenLesson) {
         </Block>
       )}
 
+      {test && (
+        <Block title="Pārbaudes darbs">
+          {tests.length ? tests.map((t, i) => <Rich key={i} html={t.text} attachments={t.attachments} />) : <p className={s.muted}>Šajā stundā ir pārbaudes darbs.</p>}
+        </Block>
+      )}
+
+      {homework.length > 0 && (
+        <Block title="Mājasdarbs">
+          {homework.map((h) => {
+            const elsewhere = !sameDay(parseDate(h.lessonDate), parseDate(date)) || (h.lessonNumberInDiary != null && h.lessonNumberInDiary !== l.lessonNumber);
+            return (
+              <div key={h.id} className={s.rich}>
+                {elsewhere && (
+                  <p className={s.due}>
+                    Jāizdara {dueLabel(h.lessonDate)}
+                    {h.lessonNumberInDiary != null && `, ${h.lessonNumberInDiary}. stundā`}
+                  </p>
+                )}
+                <Rich html={h.task?.text} attachments={h.task?.attachments} />
+                <p className={s.muted}>
+                  Uzdeva {h.authorName}, {stamp(h.timeCreated)}
+                </p>
+              </div>
+            );
+          })}
+        </Block>
+      )}
+
       {(subjects.length > 0 || !scheduled) && (
         <Block title="Tēma">
           {subjects.length ? (
@@ -113,19 +152,6 @@ function LessonDetail({ lesson: l, date, test, scheduled }: OpenLesson) {
           ) : (
             <p className={s.muted}>Tēma vēl nav ierakstīta.</p>
           )}
-        </Block>
-      )}
-
-      {homework.length > 0 && (
-        <Block title="Mājasdarbs">
-          {homework.map((h) => (
-            <div key={h.id} className={s.rich}>
-              <Rich html={h.task?.text} attachments={h.task?.attachments} />
-              <p className={s.muted}>
-                Uzdeva {h.authorName}, {stamp(h.timeCreated)}
-              </p>
-            </div>
-          ))}
         </Block>
       )}
 
