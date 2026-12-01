@@ -2,7 +2,8 @@ import { useSearchParams } from "react-router-dom";
 import { dayMonthShort, fmtNum, fullDate, num, time } from "../../lib/format";
 import { plainText } from "./text";
 import { Chevron, Tag } from "../../ui/Controls";
-import { Grade } from "../../ui/Grade";
+import { Grade, gradeColor } from "../../ui/Grade";
+import { subjectStyle, useSubjectColors } from "../../lib/subjects";
 import { Rich } from "../../ui/Rich";
 import { Sheet } from "../../ui/Sheet";
 import { ErrorState, Loading } from "../../ui/States";
@@ -25,6 +26,7 @@ export function useGradeParam() {
 }
 
 export function GradeSheet() {
+  useSubjectColors();
   const [id, setId] = useGradeParam();
   const q = useEvaluation(id);
   const title = q.data?.lesson.disciplineName ?? "Atzīme";
@@ -44,8 +46,8 @@ function Detail({ d }: { d: EvaluationDetail }) {
 
   return (
     <div className={s.detail}>
-      <div className={s.hero}>
-        <Grade value={e.value} test={isTest} size="lg" />
+      <div className={s.hero} style={subjectStyle(lesson.disciplineName)}>
+        <Grade value={e.value} test={isTest} size="lg" label={lesson.type.name} />
         <div className={s.heroText}>
           <p className={s.type}>{lesson.type.name}</p>
           <p className={s.meta}>{fullDate(lesson.lessonDate)}</p>
@@ -110,7 +112,7 @@ function Detail({ d }: { d: EvaluationDetail }) {
   );
 }
 
-/** Class distribution of this grade: one column per grade value, yours in red. */
+/** Class distribution of this grade: one column per grade value in its grade colour; yours is solid and marked "tu". */
 function Distribution({ stats, value }: { stats: NonNullable<EvaluationDetail["statistics"]>; value: string }) {
   const items = stats.chartItems ?? [];
   const avg = num(stats.averageClassEvaluation);
@@ -118,12 +120,12 @@ function Distribution({ stats, value }: { stats: NonNullable<EvaluationDetail["s
   const mine = num(value);
   // Numeric grades: one column per value 1–10. Percent: ten 10%-wide bins.
   const bins = percent
-    ? Array.from({ length: 10 }, (_, i) => ({ label: `${i * 10}`, test: (v: number) => (i === 9 ? v >= 90 : v >= i * 10 && v < i * 10 + 10) }))
-    : Array.from({ length: 10 }, (_, i) => ({ label: String(i + 1), test: (v: number) => Math.round(v) === i + 1 }));
+    ? Array.from({ length: 10 }, (_, i) => ({ label: `${i * 10}`, color: gradeColor(`${i * 10 + 5}%`), test: (v: number) => (i === 9 ? v >= 90 : v >= i * 10 && v < i * 10 + 10) }))
+    : Array.from({ length: 10 }, (_, i) => ({ label: String(i + 1), color: gradeColor(String(i + 1)), test: (v: number) => Math.round(v) === i + 1 }));
   const counts = bins.map((b) => items.filter(b.test).length);
   const peak = Math.max(1, ...counts);
   const mineBin = mine == null ? -1 : bins.findIndex((b) => b.test(mine));
-  const summary = `Klasē ${items.length} vērtējumi. ${bins
+  const summary = `Klasē ${items.length} vērtējumi${mineBin >= 0 ? `, tavējais ${value}` : ""}. ${bins
     .map((b, i) => (counts[i] ? `${b.label}${percent ? "%" : ""}: ${counts[i]}` : ""))
     .filter(Boolean)
     .join("; ")}.`;
@@ -146,10 +148,11 @@ function Distribution({ stats, value }: { stats: NonNullable<EvaluationDetail["s
       </p>
       <div className={s.hist} role="img" aria-label={summary}>
         {bins.map((b, i) => (
-          <div key={b.label} className={s.col} aria-hidden>
+          <div key={b.label} className={[s.col, i === mineBin && s.colMine].filter(Boolean).join(" ")} aria-hidden style={{ color: b.color }}>
             <span className={s.count}>{counts[i] || ""}</span>
-            <span className={[s.bar, i === mineBin && s.barMine].filter(Boolean).join(" ")} style={{ height: `${(counts[i] / peak) * 100}%` }} />
-            <span className={[s.binLabel, i === mineBin && s.binMine].filter(Boolean).join(" ")}>{b.label}</span>
+            <span className={s.bar} style={{ height: `${(counts[i] / peak) * 100}%` }} />
+            <span className={s.binLabel}>{b.label}</span>
+            <span className={s.you}>{i === mineBin ? "tu" : ""}</span>
           </div>
         ))}
       </div>
