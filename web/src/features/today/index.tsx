@@ -1,90 +1,174 @@
-import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { addDays, isoDate, dayMonth, dayMonthShort, fullDate, parseDate, plural, sameDay, startOfDay, startOfWeek, weekday } from "../../lib/format";
+import { useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { addDays, dayMonthShort, fullDate, isoDate, parseDate, plural, sameDay, startOfDay, startOfWeek } from "../../lib/format";
+import { useBells, useHomeworkDone } from "../../lib/local";
+import { useSubjectColors } from "../../lib/subjects";
+import { Card, Subject } from "../../ui/Card";
 import { Mark } from "../../ui/Controls";
 import { Grade } from "../../ui/Grade";
 import { Row, Ruled } from "../../ui/List";
-import { Page, Section } from "../../ui/Page";
-import { Empty, ErrorState, Loading, Query } from "../../ui/States";
+import { Page } from "../../ui/Page";
+import { ErrorState, Loading, Query } from "../../ui/States";
 import {
   cap,
   isSchoolDay,
   isTestLesson,
   lessonsOf,
-  plainText,
-  realLessons,
-  shortDay,
   sameSubject,
   useEvaluationsSummary,
   useTestSchedules,
   useWeek,
   weekdayWhen,
 } from "../diary/data";
-import { DayLessons } from "../diary/DayLessons";
+import { DayExtras, DayLessons } from "../diary/DayLessons";
 import { LessonSheet, type OpenLesson } from "../diary/LessonSheet";
-import type { DiaryDay, HomeTask, Lesson, ScheduledTest, SummaryEvaluation, TestScheduleDay } from "../diary/types";
+import { daysFrom, dueLabel, homeworkByDue, homeworkFor, useNow } from "../diary/plan";
+import type { DiaryDay, Lesson, ScheduledTest, SummaryEvaluation, TestScheduleDay } from "../diary/types";
+import { focusOf, Hero } from "./Hero";
+import { Homework } from "./Homework";
 import s from "./Today.module.css";
 
-const TEST_HORIZON_DAYS = 14;
+const TEST_HORIZON_DAYS = 10;
 const NEW_GRADE_DAYS = 7;
+const MAX_GRADES = 6;
 
 export default function Today() {
-  const now = new Date();
+  const now = useNow();
+  const bells = useBells();
   const monday = startOfWeek(now);
   const thisWeek = useWeek(monday);
   const nextWeek = useWeek(addDays(monday, 7));
   const schedule = useTestSchedules();
   const [open, setOpen] = useState<OpenLesson | null>(null);
 
-  const days = [...(thisWeek.data ?? []), ...(nextWeek.data ?? [])];
+  const days = useMemo(() => [...(thisWeek.data ?? []), ...(nextWeek.data ?? [])], [thisWeek.data, nextWeek.data]);
+  const due = useMemo(() => homeworkByDue(days), [days]);
   const todayDay = thisWeek.data?.find((d) => sameDay(parseDate(d.date), now));
-  const schoolToday = !!todayDay && isSchoolDay(todayDay);
   const nextSchool = days.find((d) => startOfDay(parseDate(d.date)) > startOfDay(now) && isSchoolDay(d));
   // Wait for next week too when this week has no further school day.
   const ready = thisWeek.isSuccess && (!!nextSchool || nextWeek.isSuccess || nextWeek.isError);
-  const shownDay = schoolToday ? todayDay : nextSchool;
 
-  let subtitle: string | undefined;
-  if (ready) {
-    if (schoolToday) subtitle = `Šodien ${plural(realLessons(todayDay!).length, "stunda", "stundas")}.`;
-    else if (nextSchool) {
-      const d = parseDate(nextSchool.date);
-      const soon = (d.getTime() - startOfDay(now).getTime()) / 86_400_000 < 7;
-      subtitle = soon ? `${cap(weekdayWhen(d))} skolā: ${dayMonth(d)}` : `Skolā atkal: ${fullDate(d)}`;
-    } else subtitle = "Šodien stundu nav.";
-  }
+  const focus = focusOf(todayDay && isSchoolDay(todayDay) ? todayDay : undefined, nextSchool, bells, now);
+  const focusDay = focus.kind === "none" ? undefined : focus.day;
+  const fromToday = focus.kind === "now" || focus.kind === "next";
+  // Homework and tests from the day in focus: today while school's on, otherwise tomorrow.
+  const from = startOfDay(fromToday ? now : addDays(now, 1));
+
+  // Homework due by the end of the focus day's week (and at least the next school day).
+  const hwTo = addDays(startOfWeek(focusDay ? parseDate(focusDay.date) : now), 7);
+  const hwEnd = nextSchool && parseDate(nextSchool.date) >= hwTo ? addDays(startOfDay(parseDate(nextSchool.date)), 1) : hwTo;
+  const homework = [...due.values()].flat().filter((x) => {
+    const d = parseDate(x.date);
+    return d >= from && d < hwEnd;
+  });
+
+  const tests = upcomingTests(days, schedule.data ?? [], from, now);
 
   return (
-    <Page title={fullDate(now)} subtitle={subtitle}>
-      <div className={s.layout}>
-        <div className={s.main}>
-          <Section
-            title={!ready || schoolToday || !shownDay ? "Stundas" : `${cap(weekday(shownDay.date))}s stundas`}
-            aside={
-              <Link to={diaryLink(shownDay, now)} className={s.aside}>
-                Dienasgrāmata
-              </Link>
-            }
-          >
-            {thisWeek.isError ? (
+    <Page title={fullDate(now)}>
+
+      <div className={s.grid}>
+        <div className={s.hero}>
+          {thisWeek.isError ? (
+            <Card>
               <ErrorState error={thisWeek.error} retry={() => thisWeek.refetch()} />
-            ) : !ready ? (
-              <Loading lines={8} />
-            ) : shownDay ? (
-              <DayLessons day={shownDay} schedule={schedule.data} onOpen={setOpen} dense showHomework={false} />
+            </Card>
+          ) : !ready ? (
+            <Card>
+              <Loading lines={3} />
+            </Card>
+          ) : (
+            <Hero focus={focus} schedule={schedule.data} due={due} onOpen={setOpen} now={now} />
+          )}
+        </div>
+
+        <Card
+          className={s.lessons}
+          flush
+          title={focusDay ? dayTitle(focusDay, now) : "Stundas"}
+          action={{ to: diaryLink(focusDay, now), label: "Dienasgrāmata" }}
+        >
+          <div className={s.flushBody}>
+            {!ready ? (
+              <Loading lines={6} />
+            ) : focusDay ? (
+              <>
+                <DayLessons day={focusDay} schedule={schedule.data} due={due} onOpen={setOpen} now={now} />
+                <DayExtras day={focusDay} />
+              </>
             ) : (
-              <Empty title="Nākamajās divās nedēļās stundu nav." hint="Citas nedēļas vari apskatīt dienasgrāmatā." />
+              <p className={s.none}>Nākamajās divās nedēļās stundu nav.</p>
             )}
-          </Section>
-        </div>
-        <div className={s.side}>
-          <Prepare ready={ready} days={days} nextSchool={nextSchool} schedule={schedule.data} scheduleError={schedule.isError} onOpen={setOpen} />
-          <NewGrades />
-        </div>
+          </div>
+        </Card>
+
+        <Card
+          className={s.homework}
+          flush
+          title={
+            <>
+              Mājasdarbi
+              {ready && homework.length > 0 && <HomeworkCount items={homework.map((h) => h.task.id)} />}
+            </>
+          }
+        >
+          <div className={s.flushBody}>
+            {!ready ? (
+              <Loading lines={4} />
+            ) : homework.length ? (
+              <>
+                <Homework items={homework} onOpen={setOpen} now={now} />
+                <p className={s.hint}>Atzīmētais glabājas tikai šajā ierīcē, E-klasē tas neparādās.</p>
+              </>
+            ) : (
+              <p className={s.none}>Šonedēļ uzdotu mājasdarbu nav.</p>
+            )}
+          </div>
+        </Card>
+
+        <Card className={s.tests} flush title="Pārbaudes darbi" action={{ to: "/tests", label: "Visi" }}>
+          <div className={s.flushBody}>
+            {!ready ? (
+              <Loading lines={3} />
+            ) : tests.length ? (
+              <Ruled>
+                {tests.map((t) => {
+                  const urgent = daysFrom(t.date, now) <= 2;
+                  const label = dueLabel(t.date, now);
+                  return (
+                    <Row key={`${t.date}-${t.subject}-${t.lessonNumber}`} onClick={() => setOpen(t.open)} trail={<span className={s.when}>{urgent ? <Mark>{label}</Mark> : label}</span>}>
+                      <Subject name={t.subject} className={s.rowSubject} />
+                    </Row>
+                  );
+                })}
+              </Ruled>
+            ) : (
+              <p className={s.none}>{schedule.isError ? "Pārbaudes darbu grafiku neizdevās ielādēt." : `Tuvākajās ${TEST_HORIZON_DAYS} dienās pārbaudes darbu nav.`}</p>
+            )}
+          </div>
+        </Card>
+
+        <NewGrades className={s.grades} />
       </div>
       <LessonSheet open={open} onClose={() => setOpen(null)} />
     </Page>
   );
+}
+
+/** "3 jāizdara" — follows the device-local done state. */
+function HomeworkCount({ items }: { items: number[] }) {
+  const { isDone } = useHomeworkDone();
+  const left = items.filter((id) => !isDone(id)).length;
+  return <span className={s.count}>{left ? `${left} jāizdara` : "viss izdarīts"}</span>;
+}
+
+/** "Šodien", "Rīt", "Pirmdien", or the full date. */
+function dayTitle(d: DiaryDay, now: Date) {
+  const n = daysFrom(d.date, now);
+  if (n === 0) return "Šodien";
+  if (n === 1) return "Rīt";
+  if (n < 7) return cap(weekdayWhen(parseDate(d.date)));
+  return fullDate(d.date);
 }
 
 /** Diary link that opens the week of the day shown. */
@@ -94,118 +178,21 @@ function diaryLink(day: DiaryDay | undefined, now: Date) {
   return sameDay(m, startOfWeek(now)) ? "/diary" : `/diary?week=${isoDate(m)}`;
 }
 
-/** "rītdienai" / "pirmdienai" */
-const forDay = (d: Date, now = new Date()) => (sameDay(d, addDays(now, 1)) ? "rītdienai" : `${weekday(d).toLocaleLowerCase("lv")}i`);
-
-interface PrepareProps {
-  ready: boolean;
-  days: DiaryDay[];
-  nextSchool?: DiaryDay;
-  schedule?: TestScheduleDay[];
-  scheduleError: boolean;
-  onOpen: (o: OpenLesson) => void;
-}
-
-function Prepare({ ready, days, nextSchool, schedule, scheduleError, onOpen }: PrepareProps) {
-  const now = new Date();
-  if (!ready) {
-    return (
-      <Section title="Jāsagatavo">
-        <Loading lines={4} />
-      </Section>
-    );
-  }
-
-  // Homework due on the next school day: tasks whose lessonDate is that day, wherever they appear in the diary.
-  const homework: { task: HomeTask; lesson: Lesson; date: string }[] = [];
-  if (nextSchool) {
-    const due = parseDate(nextSchool.date);
-    const seen = new Set<number>();
-    for (const d of days)
-      for (const l of lessonsOf(d))
-        for (const h of l.homeTasks ?? []) {
-          if (seen.has(h.id) || !sameDay(parseDate(h.lessonDate), due)) continue;
-          seen.add(h.id);
-          const dueLesson = lessonsOf(nextSchool).find((x) => x.lessonNumber === h.lessonNumberInDiary) ?? l;
-          homework.push({ task: h, lesson: dueLesson, date: nextSchool.date });
-        }
-    homework.sort((a, b) => (a.task.lessonNumberInDiary ?? 99) - (b.task.lessonNumberInDiary ?? 99));
-  }
-
-  const tests = upcomingTests(days, schedule ?? [], now);
-
-  return (
-    <Section
-      title="Jāsagatavo"
-      aside={
-        <Link to="/tests" className={s.aside}>
-          Pārbaudes darbi
-        </Link>
-      }
-    >
-      <h3 className={s.sub}>{nextSchool ? `Mājasdarbi ${forDay(parseDate(nextSchool.date), now)}` : "Mājasdarbi"}</h3>
-      {homework.length ? (
-        <Ruled>
-          {homework.map(({ task, lesson, date }) => {
-            const text = plainText(task.task?.text);
-            const files = task.task?.attachments?.length ?? 0;
-            return (
-              <Row
-                key={task.id}
-                lead={<span className={s.num}>{task.lessonNumberInDiary != null ? `${task.lessonNumberInDiary}.` : "–"}</span>}
-                onClick={() => onOpen({ lesson, date, test: isTestLesson(lesson) })}
-              >
-                <span className={s.title}>{task.journalName}</span>
-                {text && <span className={s.clamp}>{text}</span>}
-                {files > 0 && <span className={s.meta}>{plural(files, "pielikums", "pielikumi")}</span>}
-              </Row>
-            );
-          })}
-        </Ruled>
-      ) : (
-        <p className={s.none}>{nextSchool ? "Uzdotu mājasdarbu nav." : "Tuvākajā laikā mācību dienu nav."}</p>
-      )}
-
-      <h3 className={s.sub}>Tuvākie pārbaudes darbi</h3>
-      {tests.length ? (
-        <Ruled>
-          {tests.map((t) => (
-            <Row
-              key={`${t.date}-${t.subject}-${t.lessonNumber}`}
-              lead={<span className={s.num}>{t.lessonNumber != null ? `${t.lessonNumber}.` : "–"}</span>}
-              trail={<span className={s.when}>{shortDay(t.date, now)}</span>}
-              onClick={() => onOpen(t.open)}
-            >
-              <span className={s.title}>
-                <Mark>{t.subject}</Mark>
-              </span>
-              {t.text && <span className={s.clamp}>{t.text}</span>}
-            </Row>
-          ))}
-        </Ruled>
-      ) : (
-        <p className={s.none}>{scheduleError ? "Pārbaudes darbu grafiku neizdevās ielādēt." : "Tuvākajās divās nedēļās pārbaudes darbu nav."}</p>
-      )}
-    </Section>
-  );
-}
-
 interface UpcomingTest {
   date: string;
   subject: string;
   lessonNumber?: number;
-  text: string;
   open: OpenLesson;
 }
 
-/** Tests after today within the horizon: the published schedule plus test lessons already in the diary. */
-function upcomingTests(days: DiaryDay[], schedule: TestScheduleDay[], now: Date): UpcomingTest[] {
-  const from = startOfDay(addDays(now, 1));
+/** Tests from `from` within the horizon: the published schedule plus test lessons already in the diary. */
+function upcomingTests(days: DiaryDay[], schedule: TestScheduleDay[], from: Date, now: Date): UpcomingTest[] {
   const to = startOfDay(addDays(now, TEST_HORIZON_DAYS + 1));
   const inRange = (iso: string) => {
     const d = parseDate(iso);
     return d >= from && d < to;
   };
+  const due = homeworkByDue(days);
   const out: UpcomingTest[] = [];
   for (const sd of schedule) {
     if (!inRange(sd.date)) continue;
@@ -213,12 +200,12 @@ function upcomingTests(days: DiaryDay[], schedule: TestScheduleDay[], now: Date)
       const diaryDay = days.find((d) => sameDay(parseDate(d.date), parseDate(sd.date)));
       const lesson =
         diaryDay && lessonsOf(diaryDay).find((l) => l.lessonNumber === t.lessonNumberInDiary && sameSubject(t.discipline.name, l.classJournalName));
+      const l = lesson ?? lessonFromTest(t);
       out.push({
         date: sd.date,
         subject: t.discipline.name,
         lessonNumber: t.lessonNumberInDiary,
-        text: plainText(t.description?.text),
-        open: { lesson: lesson ?? lessonFromTest(t), date: sd.date, test: true, scheduled: t },
+        open: { lesson: l, date: sd.date, test: true, scheduled: t, homework: homeworkFor(l, sd.date, due) },
       });
     }
   }
@@ -227,13 +214,7 @@ function upcomingTests(days: DiaryDay[], schedule: TestScheduleDay[], now: Date)
     for (const l of lessonsOf(d)) {
       if (!isTestLesson(l)) continue;
       if (out.some((t) => sameDay(parseDate(t.date), parseDate(d.date)) && sameSubject(t.subject, l.classJournalName))) continue;
-      out.push({
-        date: d.date,
-        subject: l.classJournalName,
-        lessonNumber: l.lessonNumber,
-        text: plainText(l.scheduledTests?.[0]?.description?.text),
-        open: { lesson: l, date: d.date, test: true },
-      });
+      out.push({ date: d.date, subject: l.classJournalName, lessonNumber: l.lessonNumber, open: { lesson: l, date: d.date, test: true, homework: homeworkFor(l, d.date, due) } });
     }
   }
   return out.sort((a, b) => parseDate(a.date).getTime() - parseDate(b.date).getTime() || (a.lessonNumber ?? 0) - (b.lessonNumber ?? 0));
@@ -252,50 +233,48 @@ const lessonFromTest = (t: ScheduledTest): Lesson => ({
   videoMeetings: [],
 });
 
-function NewGrades() {
+function NewGrades({ className }: { className?: string }) {
+  useSubjectColors();
   const q = useEvaluationsSummary();
   const navigate = useNavigate();
   return (
-    <Section
-      title="Jaunās atzīmes"
-      aside={
-        <Link to="/grades" className={s.aside}>
-          Visas atzīmes
-        </Link>
-      }
-    >
-      <Query q={q} lines={3}>
-        {(data) => {
-          const since = startOfDay(addDays(new Date(), -NEW_GRADE_DAYS));
-          const recent: SummaryEvaluation[] = (data?.evaluations ?? [])
-            .filter((e) => !e.isNonAttendance && (e.isNew || parseDate(e.timeCreated) >= since))
-            .sort((a, b) => parseDate(b.timeCreated).getTime() - parseDate(a.timeCreated).getTime());
-          if (!recent.length) return <p className={s.none}>Pēdējās {NEW_GRADE_DAYS} dienās jaunu atzīmju nav.</p>;
-          return (
-            <Ruled>
-              {recent.map((e) => {
-                const type = e.lesson?.type?.name;
-                return (
-                  <Row
-                    key={e.id}
-                    marked={e.isNew}
-                    lead={<Grade value={e.value} test={e.lesson?.isTest} size="sm" label={e.disciplineName} />}
-                    trail={<span className={s.when}>{dayMonthShort(e.timeCreated)}</span>}
-                    onClick={() => navigate(`/grades?g=${e.id}`)}
-                  >
-                    <span className={s.title}>{e.disciplineName}</span>
-                    <span className={s.meta}>
-                      {type && type !== "Mācību stunda" ? `${type}, ` : ""}
-                      {dayMonthShort(e.lesson.date)} stundā
+    <Card className={className} flush title="Jaunās atzīmes" action={{ to: "/grades", label: "Visas" }}>
+      <div className={s.flushBody}>
+        <Query q={q} lines={3}>
+          {(data) => {
+            const since = startOfDay(addDays(new Date(), -NEW_GRADE_DAYS));
+            const recent: SummaryEvaluation[] = (data?.evaluations ?? [])
+              .filter((e) => !e.isNonAttendance && (e.isNew || parseDate(e.timeCreated) >= since))
+              .sort((a, b) => parseDate(b.timeCreated).getTime() - parseDate(a.timeCreated).getTime());
+            if (!recent.length) return <p className={s.none}>Pēdējās {NEW_GRADE_DAYS} dienās jaunu atzīmju nav.</p>;
+            const shown = recent.slice(0, MAX_GRADES);
+            return (
+              <>
+                <Ruled>
+                  {shown.map((e) => (
+                    <Row
+                      key={e.id}
+                      lead={<Grade value={e.value} test={e.lesson?.isTest} label={e.disciplineName} />}
+                      trail={
+                        <span className={s.when}>
+                          {e.isNew && <span className={s.newDot} title="Jauna" />}
+                          {dayMonthShort(e.timeCreated)}
+                        </span>
+                      }
+                      onClick={() => navigate(`/grades?g=${e.id}`)}
+                    >
+                      <Subject name={e.disciplineName} className={s.rowSubject} />
+                      {e.lesson?.type?.name && e.lesson.type.name !== "Mācību stunda" && <span className={s.meta}>{e.lesson.type.name}</span>}
                       {e.isNew && <span className="visually-hidden">, jauna</span>}
-                    </span>
-                  </Row>
-                );
-              })}
-            </Ruled>
-          );
-        }}
-      </Query>
-    </Section>
+                    </Row>
+                  ))}
+                </Ruled>
+                {recent.length > shown.length && <p className={s.hint}>Un vēl {plural(recent.length - shown.length, "atzīme", "atzīmes")} sadaļā Atzīmes.</p>}
+              </>
+            );
+          }}
+        </Query>
+      </div>
+    </Card>
   );
 }

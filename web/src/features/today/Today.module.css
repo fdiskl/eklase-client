@@ -1,42 +1,33 @@
-.layout { display: grid; gap: var(--s6); }
-.main, .side { min-width: 0; align-self: start; }
-
+/* Phone: one column in reading order. Desktop: hero across, lessons on the left, the rest on the right. */
+.grid { display: grid; gap: var(--s4); }
+.grid > * { min-width: 0; }
 @media (min-width: 900px) {
-  .layout { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: var(--s6); }
+  .grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "hero hero"
+      "lessons homework"
+      "lessons tests"
+      "lessons grades"
+      "lessons .";
+    grid-template-rows: auto auto auto auto 1fr;
+    gap: var(--s5);
+    align-items: start;
+  }
+  .hero { grid-area: hero; }
+  .lessons { grid-area: lessons; }
+  .homework { grid-area: homework; }
+  .tests { grid-area: tests; }
+  .grades { grid-area: grades; }
 }
 
-.aside {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  margin: -12px 0;
-  color: var(--pencil);
-  text-decoration: underline;
-  text-decoration-color: var(--rule-strong);
-  text-underline-offset: 3px;
-}
-.aside:hover { color: var(--ink); text-decoration-color: currentColor; }
+.flushBody { padding: 0 var(--s2) var(--s2); }
 
-.sub {
-  margin-top: var(--s4);
-  font-size: var(--t-sm);
-  font-weight: 600;
-  color: var(--pencil);
-}
+.count { margin-left: var(--s2); font-size: var(--t-sm); font-weight: 500; color: var(--pencil); }
+.rowSubject { font-weight: 600; max-width: 100%; }
+.meta { display: block; font-size: var(--t-sm); color: var(--pencil); margin-left: 18px; }
+.when { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.newDot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 
-.num { color: var(--pencil); font-variant-numeric: tabular-nums; }
-.title { display: block; font-weight: 600; }
-.clamp {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
-  font-size: var(--t-sm);
-  color: var(--ink);
-  overflow-wrap: anywhere;
-}
-.meta { display: block; font-size: var(--t-sm); color: var(--pencil); }
-.when { white-space: nowrap; }
-
-.none { padding: var(--s3) var(--s1); color: var(--pencil); border-bottom: 1px solid var(--rule); }
+.none { padding: var(--s3) var(--s2) var(--s4); color: var(--pencil); }
+.hint { padding: var(--s2) var(--s2) var(--s2); font-size: var(--t-xs); color: var(--pencil); border-top: 1px solid var(--rule); }

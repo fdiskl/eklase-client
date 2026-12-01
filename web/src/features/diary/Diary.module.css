@@ -12,24 +12,15 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-.thisWeek { margin-left: auto; min-height: 44px; }
+.todayBtn { margin-left: auto; min-height: 44px; }
 
-/* The only transition: when the user switches weeks */
-.week[data-dir="next"] { animation: fromRight 0.24s var(--ease); }
-.week[data-dir="prev"] { animation: fromLeft 0.24s var(--ease); }
-@keyframes fromRight { from { transform: translateX(18px); opacity: 0; } }
-@keyframes fromLeft { from { transform: translateX(-18px); opacity: 0; } }
+/* The only transitions: when the user switches week or day */
+.week[data-dir="next"] { animation: fromRight 0.22s var(--ease); }
+.week[data-dir="prev"] { animation: fromLeft 0.22s var(--ease); }
+@keyframes fromRight { from { transform: translateX(16px); opacity: 0; } }
+@keyframes fromLeft { from { transform: translateX(-16px); opacity: 0; } }
 
-/* Day headings */
-.dayTitle {
-  display: flex;
-  align-items: baseline;
-  gap: var(--s2);
-  padding-bottom: var(--s2);
-  border-bottom: 2px solid var(--ink);
-}
-.dayDate { color: var(--pencil); font-weight: 400; font-size: var(--t-sm); }
-.todayWord { margin-left: auto; color: var(--pencil); font-weight: 500; font-size: var(--t-sm); }
+.desktop { display: grid; gap: var(--s5); }
 
 /* Phone day strip */
 .strip {
@@ -37,16 +28,16 @@
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
   gap: var(--s1);
-  margin-bottom: var(--s5);
+  margin-bottom: var(--s4);
 }
 .dayTab {
   display: grid;
   justify-items: center;
   gap: 2px;
-  min-height: 56px;
+  min-height: 60px;
   padding: 6px 0;
   background: none;
-  border: 1px solid transparent;
+  border: 0;
   border-radius: var(--r-md);
   color: var(--pencil);
 }
@@ -55,44 +46,18 @@
 .dayNum {
   display: grid;
   place-items: center;
-  min-width: 2rem;
-  height: 1.6rem;
-  padding: 0 4px;
-  border-radius: 3px;
-  font-weight: 600;
+  min-width: 2.1rem;
+  height: 2.1rem;
+  border-radius: var(--r-pill);
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
 }
+.today .dayShort { color: var(--ink); }
 .today .dayNum { background: var(--hl); color: var(--hl-ink); }
-.dayTab[aria-selected="true"] { background: var(--sheet); border-color: var(--ink); color: var(--ink); box-shadow: var(--shadow-sheet); }
-.emptyTab .dayNum { color: var(--pencil); font-weight: 400; }
+.dayTab[aria-selected="true"] { background: var(--sheet); color: var(--ink); box-shadow: var(--shadow-card), inset 0 -3px 0 var(--accent); }
+.emptyTab .dayNum { color: var(--faint); font-weight: 500; }
 
-.panel { display: grid; gap: 0; }
-
-/* Desktop: an opened paper diary */
-.spread {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-items: stretch;
-  filter: drop-shadow(0 10px 18px #1e2b4a1f);
-}
-.page {
-  min-width: 0;
-  padding: var(--s5) var(--s5) var(--s6);
-  background: var(--sheet);
-  display: flex;
-  flex-direction: column;
-  gap: var(--s6);
-}
-.page:first-child {
-  border-radius: var(--r-md) 0 0 var(--r-md);
-  /* the fold: a soft shade towards the binding */
-  background-image: linear-gradient(to left, color-mix(in srgb, var(--ink) 7%, transparent), transparent 28px);
-}
-.page:last-child {
-  border-radius: 0 var(--r-md) var(--r-md) 0;
-  border-left: 1px solid var(--rule);
-  background-image: linear-gradient(to right, color-mix(in srgb, var(--ink) 7%, transparent), transparent 28px);
-}
-.day { display: flex; flex-direction: column; }
-.day .dayTitle { font-size: var(--t-base); }
+.panel { touch-action: pan-y; display: grid; gap: var(--s3); min-height: 50vh; }
+.dayTitle { font-size: var(--t-base); }
+.dayBody { padding: 0 var(--s2) var(--s2); }

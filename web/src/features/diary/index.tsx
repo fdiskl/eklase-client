@@ -1,14 +1,17 @@
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { addDays, dayMonth, dayMonthShort, fullDate, isoDate, parseDate, sameDay, startOfWeek, weekday } from "../../lib/format";
-import { Button, Chevron, Mark } from "../../ui/Controls";
+import { Card } from "../../ui/Card";
+import { Button, Chevron } from "../../ui/Controls";
 import { Page } from "../../ui/Page";
-import { ErrorState, Loading } from "../../ui/States";
-import { cap, hasContent, weekdayAbbr, useTestSchedules, usePrefetchAround, useWeek } from "./data";
-import { DayLessons } from "./DayLessons";
+import { Empty, ErrorState, Loading } from "../../ui/States";
+import { cap, hasContent, realLessons, weekdayAbbr, useTestSchedules, usePrefetchAround, useWeek } from "./data";
+import { DayExtras, DayLessons } from "./DayLessons";
 import { LessonSheet, type OpenLesson } from "./LessonSheet";
+import { homeworkByDue, useNow, type DueTask } from "./plan";
 import type { DiaryDay } from "./types";
 import { useMedia } from "./useMedia";
+import { WeekGrid } from "./WeekGrid";
 import s from "./Diary.module.css";
 
 /** `?week=YYYY-MM-DD` → that week's Monday (any date in the week is accepted). */
@@ -25,7 +28,7 @@ const weekdayIndex = (d: Date) => (d.getDay() + 6) % 7;
 
 export default function Diary() {
   const [params, setParams] = useSearchParams();
-  const now = new Date();
+  const now = useNow();
   const thisMonday = startOfWeek(now);
   const monday = parseWeek(params.get("week")) ?? thisMonday;
   const isCurrent = sameDay(monday, thisMonday);
@@ -34,20 +37,30 @@ export default function Diary() {
   const q = useWeek(monday);
   const schedule = useTestSchedules().data;
   usePrefetchAround(monday, q.isSuccess);
+  const due = useMemo(() => homeworkByDue(q.data ?? []), [q.data]);
 
-  // Direction of the last user-initiated week switch; drives the only transition on this page.
+  // Direction of the last user-initiated switch; drives the only transition on this page.
   const [dir, setDir] = useState<"prev" | "next" | null>(null);
-  // Selected weekday on phones (0 = Monday). Starts on today in the current week.
-  const [dayIdx, setDayIdx] = useState(() => (isCurrent ? weekdayIndex(now) : 0));
+  // Selected weekday on phones (0 = Monday). Starts on today in the current week (Monday on weekends).
+  const [dayIdx, setDayIdx] = useState(() => (isCurrent ? Math.min(weekdayIndex(now), 4) : 0));
   const [open, setOpen] = useState<OpenLesson | null>(null);
 
-  const goTo = (m: Date, d: "prev" | "next") => {
+  const goTo = (m: Date, d: "prev" | "next", idx?: number) => {
     setDir(d);
     const next = new URLSearchParams(params);
     if (sameDay(m, thisMonday)) next.delete("week");
     else next.set("week", isoDate(m));
     setParams(next);
-    if (sameDay(m, thisMonday)) setDayIdx(weekdayIndex(now));
+    setDayIdx(idx ?? (sameDay(m, thisMonday) ? weekdayIndex(now) : 0));
+  };
+
+  const todayIdx = weekdayIndex(now);
+  const onToday = isCurrent && (desktop || dayIdx === todayIdx);
+  const goToday = () => {
+    if (isCurrent) {
+      setDir(dayIdx < todayIdx ? "next" : "prev");
+      setDayIdx(todayIdx);
+    } else goTo(thisMonday, monday < thisMonday ? "next" : "prev", todayIdx);
   };
 
   const friday = addDays(monday, 4);
@@ -67,22 +80,36 @@ export default function Diary() {
         <Button variant="icon" className={s.navBtn} aria-label="Nākamā nedēļa" onClick={() => goTo(addDays(monday, 7), "next")}>
           <Chevron />
         </Button>
-        {!isCurrent && (
-          <Button className={s.thisWeek} onClick={() => goTo(thisMonday, monday < thisMonday ? "next" : "prev")}>
-            Šī nedēļa
+        {!onToday && (
+          <Button className={s.todayBtn} onClick={goToday}>
+            Šodien
           </Button>
         )}
       </nav>
 
-      <div key={isoDate(monday)} className={s.week} data-dir={dir ?? undefined}>
-        {q.isError ? (
-          <ErrorState error={q.error} retry={() => q.refetch()} />
-        ) : desktop ? (
-          <Spread days={q.data} schedule={schedule} onOpen={setOpen} />
-        ) : (
-          <PhoneWeek monday={monday} days={q.data} schedule={schedule} dayIdx={dayIdx} setDayIdx={setDayIdx} onOpen={setOpen} />
-        )}
-      </div>
+      {q.isError ? (
+        <ErrorState error={q.error} retry={() => q.refetch()} />
+      ) : desktop ? (
+        <div key={isoDate(monday)} className={s.week} data-dir={dir ?? undefined}>
+          <DesktopWeek days={q.data} schedule={schedule} due={due} onOpen={setOpen} now={now} />
+        </div>
+      ) : (
+        <PhoneWeek
+          monday={monday}
+          days={q.data}
+          schedule={schedule}
+          due={due}
+          dayIdx={dayIdx}
+          dir={dir}
+          now={now}
+          setDay={(i, d) => {
+            setDir(d);
+            setDayIdx(i);
+          }}
+          goWeek={(step) => goTo(addDays(monday, step * 7), step > 0 ? "next" : "prev", step > 0 ? 0 : 4)}
+          onOpen={setOpen}
+        />
+      )}
 
       <LessonSheet open={open} onClose={() => setOpen(null)} />
     </Page>
@@ -91,62 +118,52 @@ export default function Diary() {
 
 type Schedule = ReturnType<typeof useTestSchedules>["data"];
 
-function DayTitle({ day, long }: { day: DiaryDay; long?: boolean }) {
-  const today = sameDay(parseDate(day.date), new Date());
-  const name = long ? fullDate(day.date) : cap(weekday(day.date));
-  return (
-    <h2 className={s.dayTitle}>
-      {today && !long ? <Mark>{name}</Mark> : name}
-      {!long && <span className={s.dayDate}>{dayMonthShort(day.date)}</span>}
-      {today && <span className={s.todayWord}>šodien</span>}
-    </h2>
-  );
+interface WeekProps {
+  days?: DiaryDay[];
+  schedule: Schedule;
+  due: Map<string, DueTask[]>;
+  onOpen: (o: OpenLesson) => void;
+  now: Date;
 }
 
-/** Desktop: an opened paper diary, Mon–Wed on the left page, the rest on the right. */
-function Spread({ days, schedule, onOpen }: { days?: DiaryDay[]; schedule: Schedule; onOpen: (o: OpenLesson) => void }) {
-  if (!days) {
-    return (
-      <div className={s.spread}>
-        <div className={s.page}>
-          <Loading lines={9} />
-        </div>
-        <div className={s.page}>
-          <Loading lines={6} />
-        </div>
-      </div>
-    );
-  }
+/** Desktop: the week as a timetable grid, then any notes. */
+function DesktopWeek({ days, schedule, due, onOpen, now }: WeekProps) {
+  if (!days) return <Loading lines={10} />;
   const shown = visibleDays(days);
-  const pages = [shown.slice(0, 3), shown.slice(3)];
+  const withExtras = shown.filter((d) => d.diaryNotes?.length || d.behaviourEntries?.length);
+  const anyLessons = shown.some((d) => realLessons(d).length);
   return (
-    <div className={s.spread}>
-      {pages.map((p, i) => (
-        <div key={i} className={s.page}>
-          {p.map((d) => (
-            <section key={d.date} className={s.day} aria-label={fullDate(d.date)}>
-              <DayTitle day={d} />
-              <DayLessons day={d} schedule={schedule} onOpen={onOpen} dense />
-            </section>
+    <div className={s.desktop}>
+      {anyLessons ? (
+        <WeekGrid days={shown} schedule={schedule} due={due} onOpen={onOpen} now={now} />
+      ) : (
+        <Card>
+          <Empty title={shown.some((d) => d.isEmptyDay || d.lessons?.length) ? "Šonedēļ ir brīvdienas." : "Šai nedēļai stundas nav ierakstītas."} hint="Pārej uz citu nedēļu ar bultiņām augšā." />
+        </Card>
+      )}
+      {withExtras.length > 0 && (
+        <Card title="Piezīmes">
+          {withExtras.map((d) => (
+            <DayExtras key={d.date} day={d} label={cap(weekday(d.date))} />
           ))}
-        </div>
-      ))}
+        </Card>
+      )}
     </div>
   );
 }
 
-interface PhoneProps {
+interface PhoneProps extends WeekProps {
   monday: Date;
-  days?: DiaryDay[];
-  schedule: Schedule;
   dayIdx: number;
-  setDayIdx: (i: number) => void;
-  onOpen: (o: OpenLesson) => void;
+  dir: "prev" | "next" | null;
+  setDay: (i: number, dir: "prev" | "next") => void;
+  goWeek: (step: 1 | -1) => void;
 }
 
-/** Phone: a day strip and the selected day's lessons. */
-function PhoneWeek({ monday, days, schedule, dayIdx, setDayIdx, onOpen }: PhoneProps) {
+/** Phone: a day strip with date numbers, then the selected day's lessons. Swipe sideways to change the day. */
+function PhoneWeek({ monday, days, schedule, due, dayIdx, dir, now, setDay, goWeek, onOpen }: PhoneProps) {
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
+  const start = useRef<{ x: number; y: number } | null>(null);
   // Before data arrives, show the five weekdays so the strip doesn't jump.
   const strip = days
     ? visibleDays(days).map((d) => ({ date: parseDate(d.date), day: d as DiaryDay | undefined }))
@@ -155,23 +172,41 @@ function PhoneWeek({ monday, days, schedule, dayIdx, setDayIdx, onOpen }: PhoneP
   // If the selected weekday isn't shown (e.g. an empty Sunday), fall back to the nearest shown day.
   const selPos = idxs.includes(dayIdx) ? idxs.indexOf(dayIdx) : Math.min(dayIdx, strip.length - 1);
   const selected = strip[selPos];
-  const today = new Date();
+
+  const step = (by: 1 | -1) => {
+    const n = selPos + by;
+    if (n < 0 || n >= strip.length) goWeek(by);
+    else setDay(idxs[n], by > 0 ? "next" : "prev");
+  };
 
   const onKey = (e: KeyboardEvent) => {
-    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-    if (!step) return;
+    const by = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (!by) return;
     e.preventDefault();
-    const n = (selPos + step + strip.length) % strip.length;
-    setDayIdx(idxs[n]);
+    const n = (selPos + by + strip.length) % strip.length;
+    setDay(idxs[n], by > 0 ? "next" : "prev");
     tabs.current[n]?.focus();
+  };
+
+  // Horizontal swipe on the day panel: pointer events only, vertical scrolling stays native (touch-action: pan-y).
+  const onDown = (e: PointerEvent) => {
+    if (e.pointerType !== "mouse") start.current = { x: e.clientX, y: e.clientY };
+  };
+  const onUp = (e: PointerEvent) => {
+    const st = start.current;
+    start.current = null;
+    if (!st) return;
+    const dx = e.clientX - st.x;
+    const dy = e.clientY - st.y;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) step(dx < 0 ? 1 : -1);
   };
 
   return (
     <>
       <div className={s.strip} role="tablist" aria-label="Nedēļas dienas" onKeyDown={onKey}>
         {strip.map((x, i) => {
-          const isToday = sameDay(x.date, today);
-          const empty = x.day ? !hasContent(x.day) : false;
+          const isToday = sameDay(x.date, now);
+          const empty = x.day ? !realLessons(x.day).length : false;
           return (
             <button
               key={i}
@@ -185,7 +220,7 @@ function PhoneWeek({ monday, days, schedule, dayIdx, setDayIdx, onOpen }: PhoneP
               aria-controls="day-panel"
               tabIndex={i === selPos ? 0 : -1}
               className={[s.dayTab, isToday && s.today, empty && s.emptyTab].filter(Boolean).join(" ")}
-              onClick={() => setDayIdx(idxs[i])}
+              onClick={() => setDay(idxs[i], i > selPos ? "next" : "prev")}
             >
               <span className={s.dayShort}>{weekdayAbbr(x.date)}</span>
               <span className={s.dayNum}>{x.date.getDate()}</span>
@@ -194,15 +229,27 @@ function PhoneWeek({ monday, days, schedule, dayIdx, setDayIdx, onOpen }: PhoneP
           );
         })}
       </div>
-      <section id="day-panel" role="tabpanel" aria-labelledby={`day-tab-${selPos}`} className={s.panel}>
-        {selected?.day ? (
-          <>
-            <DayTitle day={selected.day} long />
-            <DayLessons day={selected.day} schedule={schedule} onOpen={onOpen} />
-          </>
-        ) : (
-          <Loading lines={7} />
-        )}
+      <section
+        id="day-panel"
+        role="tabpanel"
+        aria-labelledby={`day-tab-${selPos}`}
+        className={s.panel}
+        onPointerDown={onDown}
+        onPointerUp={onUp}
+        onPointerCancel={() => (start.current = null)}
+      >
+        <div key={`${isoDate(monday)}-${selPos}`} className={s.week} data-dir={dir ?? undefined}>
+          {selected?.day ? (
+            <Card flush title={<span className={s.dayTitle}>{fullDate(selected.day.date)}</span>}>
+              <div className={s.dayBody}>
+                <DayLessons day={selected.day} schedule={schedule} due={due} onOpen={onOpen} now={now} />
+              </div>
+            </Card>
+          ) : (
+            <Loading lines={7} />
+          )}
+          {selected?.day && <DayExtras day={selected.day} />}
+        </div>
       </section>
     </>
   );
