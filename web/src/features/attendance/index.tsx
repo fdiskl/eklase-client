@@ -1,8 +1,10 @@
 import { useSearchParams } from "react-router-dom";
 import { dayMonth, fmtNum, fullDate, parseDate, plural, sameDay } from "../../lib/format";
+import { useSubjectColors } from "../../lib/subjects";
+import { Card, Subject } from "../../ui/Card";
 import { Segmented, Tag } from "../../ui/Controls";
 import { Row, Ruled } from "../../ui/List";
-import { Page, Section } from "../../ui/Page";
+import { Page } from "../../ui/Page";
 import { Sheet } from "../../ui/Sheet";
 import { Empty, Query } from "../../ui/States";
 import { bySubject, defaultPeriod, DISCIPLINE_TYPE, EXCUSE_TYPE, flatten, REASON, useExcuses, usePeriods, useStats, type SubjectTally } from "./data";
@@ -57,21 +59,29 @@ function PeriodView({ period, subject, onSubject }: { period: StudyPeriod; subje
       <Query q={stats} lines={6}>
         {(st) => <Stats stats={st} period={period} subject={subject} onSubject={onSubject} />}
       </Query>
-      <Section title="Attaisnojumi" aside={excuses.data?.length ? plural(excuses.data.length, "ieraksts", "ieraksti") : undefined}>
+      <Card
+        flush
+        className={s.card}
+        title={
+          <span className={s.cardTitle}>
+            Attaisnojumi {!!excuses.data?.length && <span className={s.cardCount}>{excuses.data.length}</span>}
+          </span>
+        }
+      >
         <Query q={excuses} lines={2}>
           {(xs) =>
             xs.length ? (
-              <Ruled>
+              <Ruled className={s.list}>
                 {xs.map((x, i) => (
                   <Excuse key={`${x.timeCreated}-${i}`} x={x} />
                 ))}
               </Ruled>
             ) : (
-              <Empty title="Šajā periodā nav reģistrētu attaisnojumu." hint="Attaisnojumus ieraksta vecāki vai klases audzinātājs." />
+              <p className={s.cardEmpty}>Šajā periodā nav reģistrētu attaisnojumu. Tos ieraksta vecāki vai klases audzinātājs.</p>
             )
           }
         </Query>
-      </Section>
+      </Card>
     </>
   );
 }
@@ -82,37 +92,43 @@ function Stats({ stats, period, subject, onSubject }: { stats: AttendanceStats; 
   const total = sum("total");
   const attendable = sum("attendableLessonsCount");
   const subjects = bySubject(flatten(stats));
+  useSubjectColors();
   const open = subjects.find((x) => x.subject === subject);
 
   if (!total && !subjects.length) {
     return (
-      <div className={s.allClear}>
-        <p className={s.allClearTitle}>Neviena kavēta stunda.</p>
-        <p className={s.muted}>
-          {period.name}: {attendable ? `visas ${attendable} stundas apmeklētas.` : "kavējumu nav."}
-        </p>
-      </div>
+      <Card className={`${s.hero} ${s.card}`}>
+        <p className={s.heroLabel}>{period.name}</p>
+        <p className={s.allClearTitle}>Neviena kavēta stunda</p>
+        <p className={s.muted}>{attendable ? `Visas ${attendable} stundas apmeklētas.` : "Kavējumu nav."}</p>
+      </Card>
     );
   }
 
   const max = Math.max(...subjects.map((x) => x.total), 1);
   const otherTypes = types.filter((t) => t.type !== "MandatoryContent" && t.total > 0);
+  const where = period.name === "Gads" ? "šajā mācību gadā" : period.name.replace("semestris", "semestrī");
+  const reasons = { sickness: sum("sicknessCount"), other: sum("otherCount"), unjustified: sum("nonJustifiedCount") };
 
   return (
     <>
-      <section className={s.summary} aria-labelledby="att-total">
-        <p id="att-total" className={s.total}>
-          <span className={s.totalNum}>{total}</span> <span>{total % 10 === 1 && total % 100 !== 11 ? "kavēta stunda" : "kavētas stundas"}</span>
-        </p>
-        {attendable > 0 && (
-          <p className={s.muted}>
-            no {attendable} stundām {period.name === "Gads" ? "šajā mācību gadā" : `${period.name.replace("semestris", "semestrī")}`} ({fmtNum((total / attendable) * 100)}%)
+      <Card className={`${s.hero} ${s.card}`}>
+        <div className={s.heroMain}>
+          <p className={s.total}>
+            <span className={s.totalNum}>{total}</span>
+            <span>{total % 10 === 1 && total % 100 !== 11 ? "kavēta stunda" : "kavētas stundas"}</span>
           </p>
-        )}
-        <dl className={s.kinds}>
-          <Kind k="sickness" n={sum("sicknessCount")} />
-          <Kind k="other" n={sum("otherCount")} />
-          <Kind k="unjustified" n={sum("nonJustifiedCount")} />
+          {attendable > 0 && (
+            <p className={s.share}>
+              <span className={s.sharePct}>{fmtNum((total / attendable) * 100)}%</span> no {attendable} stundām {where}
+            </p>
+          )}
+        </div>
+        {attendable > 0 && <ShareBar reasons={reasons} attendable={attendable} />}
+        <dl className={s.tiles}>
+          <Kind k="sickness" n={reasons.sickness} />
+          <Kind k="other" n={reasons.other} />
+          <Kind k="unjustified" n={reasons.unjustified} />
         </dl>
         {otherTypes.length > 0 && (
           <ul className={s.types}>
@@ -126,42 +142,62 @@ function Stats({ stats, period, subject, onSubject }: { stats: AttendanceStats; 
               ))}
           </ul>
         )}
-      </section>
+      </Card>
 
-      <Section title="Pa priekšmetiem" aside={plural(subjects.length, "priekšmets", "priekšmeti")}>
+      <Card
+        flush
+        className={s.card}
+        title={
+          <span className={s.cardTitle}>
+            Pa priekšmetiem <span className={s.cardCount}>{subjects.length}</span>
+          </span>
+        }
+      >
         <Legend />
-        <Ruled>
+        <Ruled className={s.list}>
           {subjects.map((x) => (
             <Row key={x.subject} onClick={() => onSubject(x.subject)} trail={<span className={s.count}>{x.total}</span>}>
-              <span className={s.subject}>{x.subject}</span>
+              <Subject name={x.subject} className={s.subject} />
               <Bar t={x} max={max} />
             </Row>
           ))}
         </Ruled>
-      </Section>
+      </Card>
 
-      <Section title="Ko nozīmē apzīmējumi">
-        <dl className={s.codes}>
-          <div>
-            <dt>
-              <Tag>n</Tag>
-            </dt>
-            <dd>Nebija stundā. Tā kavējumu ieraksta žurnālā.</dd>
-          </div>
-          <div>
-            <dt>{REASON.sickness.label}</dt>
-            <dd>Kavējums attaisnots slimības dēļ.</dd>
-          </div>
-          <div>
-            <dt>{REASON.other.label}</dt>
-            <dd>Attaisnots cita iemesla dēļ, piemēram, ārsta apmeklējums vai sacensības.</dd>
-          </div>
-          <div>
-            <dt>{REASON.unjustified.label}</dt>
-            <dd>Skola nav saņēmusi attaisnojumu. Vecāki to var iesniegt klases audzinātājam.</dd>
-          </div>
-        </dl>
-      </Section>
+      <Card className={s.card}>
+        <details className={s.codesBox}>
+          <summary>Ko nozīmē apzīmējumi?</summary>
+          <dl className={s.codes}>
+            <div>
+              <dt>
+                <Tag>n</Tag>
+              </dt>
+              <dd>Nebija stundā. Tā kavējumu ieraksta žurnālā.</dd>
+            </div>
+            <div>
+              <dt>
+                <span className={`${s.swatch} ${s.sickness}`} aria-hidden />
+                {REASON.sickness.label}
+              </dt>
+              <dd>Kavējums attaisnots slimības dēļ.</dd>
+            </div>
+            <div>
+              <dt>
+                <span className={`${s.swatch} ${s.other}`} aria-hidden />
+                {REASON.other.label}
+              </dt>
+              <dd>Attaisnots cita iemesla dēļ, piemēram, ārsta apmeklējums vai sacensības.</dd>
+            </div>
+            <div>
+              <dt>
+                <span className={`${s.swatch} ${s.unjustified}`} aria-hidden />
+                {REASON.unjustified.label}
+              </dt>
+              <dd>Skola nav saņēmusi attaisnojumu. Vecāki to var iesniegt klases audzinātājam.</dd>
+            </div>
+          </dl>
+        </details>
+      </Card>
 
       <Sheet open={!!open} onClose={() => onSubject(null)} title={open?.subject ?? ""}>
         {open && <SubjectDetail t={open} />}
@@ -170,9 +206,21 @@ function Stats({ stats, period, subject, onSubject }: { stats: AttendanceStats; 
   );
 }
 
+/** Missed share of all lessons, split by reason, on a full-width track. */
+function ShareBar({ reasons, attendable }: { reasons: Record<keyof typeof REASON, number>; attendable: number }) {
+  const parts = (Object.keys(REASON) as (keyof typeof REASON)[]).filter((k) => reasons[k] > 0);
+  return (
+    <span className={s.shareBar} aria-hidden>
+      {parts.map((k) => (
+        <span key={k} className={`${s.seg} ${s[k]}`} style={{ width: `${(reasons[k] / attendable) * 100}%` }} />
+      ))}
+    </span>
+  );
+}
+
 function Kind({ k, n }: { k: keyof typeof REASON; n: number }) {
   return (
-    <div className={s.kind}>
+    <div className={`${s.kind} ${n ? "" : s.kindZero}`}>
       <dt>
         <span className={`${s.swatch} ${s[k]}`} aria-hidden />
         {REASON[k].label}
@@ -231,7 +279,7 @@ function Excuse({ x }: { x: AbsenceExcuse }) {
   const when = sameDay(from, to) ? fullDate(from) : `${dayMonth(from)} – ${dayMonth(to)}`;
   return (
     <Row trail={<Tag>{EXCUSE_TYPE[x.type] ?? x.type}</Tag>}>
-      <span className={s.subject}>{when}</span>
+      <span className={s.when}>{when}</span>
       {x.notes && <span className={s.note}>{x.notes.trim()}</span>}
       <span className={s.by}>
         Ierakstīja {x.authorName}, {dayMonth(x.timeCreated)}

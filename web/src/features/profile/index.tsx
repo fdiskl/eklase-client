@@ -1,12 +1,16 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { ek, getProfile, logout, setProfile, type ProfileIdentity } from "../../lib/api";
 import { parseDate } from "../../lib/format";
 import { useUser } from "../../lib/queries";
 import type { User } from "../../lib/types";
+import { Card } from "../../ui/Card";
 import { Button, Tag } from "../../ui/Controls";
 import { Ruled } from "../../ui/List";
-import { Page, Section } from "../../ui/Page";
+import { Page } from "../../ui/Page";
+import { Bells } from "./Bells";
+import { Colors } from "./Colors";
 import { Empty, Query } from "../../ui/States";
 import type { Link, Links, NotificationSettings, ProfilesByYear, YearProfile } from "./types";
 import s from "./Profile.module.css";
@@ -19,18 +23,42 @@ const numDate = (x: string) => {
 
 export default function Profile() {
   const user = useUser();
+  const { hash } = useLocation();
+  const ready = user.isSuccess;
+  // /profile#zvani: scroll to that card, and again while the cards above it finish loading (they change height).
+  useEffect(() => {
+    if (!ready || !hash) return;
+    const id = decodeURIComponent(hash.slice(1));
+    let userScrolled = false;
+    const stop = () => (userScrolled = true);
+    const go = () => !userScrolled && document.getElementById(id)?.scrollIntoView({ block: "start" });
+    const timers = [0, 250, 600, 1200].map((ms) => setTimeout(go, ms));
+    window.addEventListener("wheel", stop, { passive: true });
+    window.addEventListener("touchmove", stop, { passive: true });
+    window.addEventListener("keydown", stop);
+    return () => {
+      timers.forEach(clearTimeout);
+      window.removeEventListener("wheel", stop);
+      window.removeEventListener("touchmove", stop);
+      window.removeEventListener("keydown", stop);
+    };
+  }, [ready, hash]);
   return (
-    <Query q={user}>
-      {(u) => (
-        <Page title={`${u.firstName} ${u.lastName}`} subtitle={`${cap(u.personTypeName)}, ${u.class.name}`}>
-          <Details u={u} />
-          <Years u={u} />
-          <LinksSection />
-          <Notifications id={u.userPublicId} />
-          <About />
-        </Page>
-      )}
-    </Query>
+    <Page title="Profils">
+      <Query q={user}>
+        {(u) => (
+          <div className={s.stack}>
+            <Details u={u} />
+            <Years u={u} />
+            <Bells />
+            <Colors />
+            <LinksSection />
+            <Notifications id={u.userPublicId} />
+            <About />
+          </div>
+        )}
+      </Query>
+    </Page>
   );
 }
 
@@ -55,26 +83,36 @@ type Premium = NonNullable<User["premiumSubscription"]> & { isActiveTillEndOfYea
 
 function Details({ u }: { u: User }) {
   const p = u.premiumSubscription as Premium | undefined;
-  const plus = p?.isActive ? (
-    <>
-      Aktīvs{p.endDate ? ` līdz ${numDate(p.endDate)}` : ""}
-    </>
-  ) : (
-    "Nav aktīvs"
-  );
+  const name = `${u.firstName} ${u.lastName}`;
+  const initials = `${u.firstName.charAt(0)}${u.lastName.charAt(0)}`.toLocaleUpperCase("lv-LV");
   return (
-    <Section title="Dati">
+    <Card className={s.me}>
+      <div className={s.meHead}>
+        <span className={s.meAvatar} aria-hidden>
+          {initials}
+        </span>
+        <div className={s.meText}>
+          <h2 className={s.meName}>{name}</h2>
+          <p className={s.meClass}>
+            {cap(u.personTypeName)}, {u.class.name}
+          </p>
+          <p className={s.meSchool}>{u.school.name.trim()}</p>
+        </div>
+      </div>
+      <p className={`${s.plus} ${p?.isActive ? s.plusOn : ""}`}>
+        <span className={s.plusDot} aria-hidden />
+        <span>
+          E-klase Pluss: <b>{p?.isActive ? `aktīvs${p.endDate ? ` līdz ${numDate(p.endDate)}` : ""}` : "nav aktīvs"}</b>
+        </span>
+      </p>
       <Facts
         rows={[
-          ["Skola", u.school.name.trim()],
-          ["Klase", u.class.name],
           ["Lietotājvārds", u.username],
           ["E-pasts", u.emailAddress],
           ["Tālrunis", u.phoneNumber],
-          ["E-klase Pluss", plus],
         ]}
       />
-    </Section>
+    </Card>
   );
 }
 
@@ -96,7 +134,7 @@ function Years({ u }: { u: User }) {
   };
 
   return (
-    <Section title="Mācību gads">
+    <Card title="Mācību gads">
       <Query q={q} lines={3}>
         {(data) => {
           const rows = (data.studyYears ?? []).flatMap((y) => (y.profiles ?? []).map((p) => ({ year: y, p })));
@@ -143,7 +181,7 @@ function Years({ u }: { u: User }) {
           );
         }}
       </Query>
-    </Section>
+    </Card>
   );
 }
 
@@ -152,7 +190,7 @@ function Years({ u }: { u: User }) {
 function LinksSection() {
   const q = useQuery({ queryKey: ["profile", "links"], queryFn: () => ek<Links>("/links"), staleTime: 30 * 60_000 });
   return (
-    <Section title="Saites">
+    <Card title="Saites">
       <Query q={q} lines={4}>
         {(l) => {
           const school = l.schoolLinks ?? [];
@@ -184,7 +222,7 @@ function LinksSection() {
           );
         }}
       </Query>
-    </Section>
+    </Card>
   );
 }
 
@@ -258,7 +296,7 @@ function Notifications({ id }: { id: string }) {
     return on.length ? cap(on.join(", ")) : "Izslēgti";
   };
   return (
-    <Section title="Paziņojumi">
+    <Card title="Paziņojumi">
       <Query q={q} lines={2}>
         {() => (
           <>
@@ -267,7 +305,7 @@ function Notifications({ id }: { id: string }) {
           </>
         )}
       </Query>
-    </Section>
+    </Card>
   );
 }
 
@@ -277,7 +315,7 @@ function About() {
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
   return (
-    <Section title="Par lietotni">
+    <Card title="Par lietotni">
       <p className={s.about}>
         Šī ir neoficiāla E-klases lietotne. Visi dati nāk no E-klases; lietotne tos tikai parāda un E-klasē neko nemaina. Ja kaut kas
         izskatās nepareizi, pārbaudi oficiālajā E-klasē.
@@ -297,6 +335,6 @@ function About() {
       >
         {busy ? "Iziet…" : "Iziet"}
       </Button>
-    </Section>
+    </Card>
   );
 }

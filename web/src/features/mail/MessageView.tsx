@@ -5,6 +5,7 @@ import { plural } from "../../lib/format";
 import { Attachments, Rich } from "../../ui/Rich";
 import { Empty, ErrorState, Loading } from "../../ui/States";
 import type { FolderDef } from "./folders";
+import { Avatar } from "./Avatar";
 import { FAMILY_EKLASE, inlineRecipients, isSystem, longDate, person, rewriteBody, splitQuote } from "./format";
 import { useMessage, useRecipients } from "./queries";
 import type { Attachment } from "../../lib/types";
@@ -102,10 +103,13 @@ export function MessageView({ id, folder, primary }: { id: number; folder: Folde
               <span className={s.draftNote}>Melnraksts</span>
             </p>
           ) : (
-            <p className={s.from}>
-              <span className={s.fromName}>{from.name || "Nezināms sūtītājs"}</span>
-              {from.role && <span className={s.fromRole}>{from.role}</span>}
-            </p>
+            <div className={s.fromRow}>
+              <Avatar name={from.name || "?"} size="lg" />
+              <p className={s.from}>
+                <span className={s.fromName}>{from.name || "Nezināms sūtītājs"}</span>
+                {from.role && <span className={s.fromRole}>{from.role}</span>}
+              </p>
+            </div>
           )}
           <Recipients m={m} folder={folder} />
           <p className={s.metaLine}>

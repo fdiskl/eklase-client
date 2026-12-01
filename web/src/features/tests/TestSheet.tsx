@@ -1,20 +1,24 @@
 import { fmtNum, fullDate, num, time } from "../../lib/format";
+import { subjectStyle, useSubjectColors } from "../../lib/subjects";
 import { Mark } from "../../ui/Controls";
 import { Grade } from "../../ui/Grade";
 import { Rich } from "../../ui/Rich";
 import { Sheet } from "../../ui/Sheet";
 import { Loading } from "../../ui/States";
-import { daysFromToday, untilLabel, useEvaluation, useTestReport } from "./data";
+import { daysFromToday, SOON_DAYS, untilLabel, useEvaluation, useTestReport } from "./data";
 import type { PastTest, TestReport, UpcomingTest } from "./types";
 import s from "./Tests.module.css";
 
 /** Detail sheet for an upcoming or a past test. */
 export function TestSheet({ upcoming, past, onClose }: { upcoming?: UpcomingTest; past?: PastTest; onClose: () => void }) {
   const t = upcoming ?? past;
+  useSubjectColors();
   return (
     <Sheet open={!!t} onClose={onClose} title={t?.subject ?? ""}>
-      {upcoming && <UpcomingDetail t={upcoming} />}
-      {past && <PastDetail t={past} />}
+      <div style={t ? subjectStyle(t.subject) : undefined}>
+        {upcoming && <UpcomingDetail t={upcoming} />}
+        {past && <PastDetail t={past} />}
+      </div>
     </Sheet>
   );
 }
@@ -33,7 +37,7 @@ function Facts({ items }: { items: [string, React.ReactNode][] }) {
 }
 
 function UpcomingDetail({ t }: { t: UpcomingTest }) {
-  const soon = daysFromToday(t.date) <= 3;
+  const soon = daysFromToday(t.date) <= SOON_DAYS;
   const when = untilLabel(t.date);
   return (
     <>
