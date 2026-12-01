@@ -1,28 +1,28 @@
 import { useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
-import { dayMonthShort, fullDate, parseDate, plural, stripHtml } from "../../lib/format";
-import { Mark, Segmented } from "../../ui/Controls";
+import { fullDate, parseDate, plural, stripHtml, weekdayShort } from "../../lib/format";
+import { useSubjectColors } from "../../lib/subjects";
+import { Card, SubjectDot } from "../../ui/Card";
+import { Segmented } from "../../ui/Controls";
 import { Grade } from "../../ui/Grade";
 import { Row, Ruled } from "../../ui/List";
-import { Page, Section } from "../../ui/Page";
+import { Page } from "../../ui/Page";
 import { Empty, Query } from "../../ui/States";
-import { currentTerm, daysFromToday, groupByWeek, untilLabel, usePastTests, usePeriods, useSchedule } from "./data";
+import { countdown, currentTerm, daysFromToday, groupByWeek, SOON_DAYS, untilLabel, usePastTests, usePeriods, useSchedule } from "./data";
 import { TestSheet } from "./TestSheet";
 import type { PastTest, UpcomingTest } from "./types";
 import s from "./Tests.module.css";
 
 type View = "upcoming" | "past";
 
-/** Two-letter weekday, as written in a paper diary. */
-const WD = ["Sv", "Pr", "Ot", "Tr", "Ce", "Pk", "Se"];
 const MONTH = new Intl.DateTimeFormat("lv-LV", { month: "long" });
 
-function byMonth(tests: PastTest[]) {
+function byMonth(items: PastTest[]) {
   const m = new Map<string, PastTest[]>();
-  for (const t of tests) m.set(t.date.slice(0, 7), [...(m.get(t.date.slice(0, 7)) ?? []), t]);
-  return [...m.entries()].map(([k, items]) => {
-    const name = MONTH.format(parseDate(items[0].date));
-    return { key: k, label: name.charAt(0).toUpperCase() + name.slice(1), items };
+  for (const t of items) m.set(t.date.slice(0, 7), [...(m.get(t.date.slice(0, 7)) ?? []), t]);
+  return [...m.entries()].map(([k, list]) => {
+    const name = MONTH.format(parseDate(list[0].date));
+    return { key: k, label: name.charAt(0).toUpperCase() + name.slice(1), items: list };
   });
 }
 
@@ -30,6 +30,7 @@ export default function Tests() {
   const [params, setParams] = useSearchParams();
   const view: View = params.get("view") === "past" ? "past" : "upcoming";
   const open = params.get("test");
+  useSubjectColors();
 
   const update = (patch: Record<string, string | null>, replace = false) => {
     const next = new URLSearchParams(params);
@@ -65,18 +66,49 @@ interface ListProps {
   onClose: () => void;
 }
 
-/** Compact date for the row's lead: weekday over day number. */
+/** Card heading with the count on the right. */
+function GroupTitle({ label, n }: { label: string; n: number }) {
+  return (
+    <span className={s.groupTitle}>
+      <span>{label}</span>
+      <span className={s.groupCount} aria-label={plural(n, "darbs", "darbi")}>
+        {n}
+      </span>
+    </span>
+  );
+}
+
+/** "Šonedēļ 2 pārbaudes darbi, nākamais rīt — Fizika" */
+function Summary({ upcoming }: { upcoming: UpcomingTest[] }) {
+  const thisWeek = groupByWeek(upcoming).find((g) => g.label === "Šonedēļ")?.items.length ?? 0;
+  const next = upcoming[0];
+  const soon = daysFromToday(next.date) <= SOON_DAYS;
+  const when = untilLabel(next.date);
+  return (
+    <p className={s.summary}>
+      {thisWeek ? (
+        <>
+          Šonedēļ <b className={s.summaryNum}>{plural(thisWeek, "pārbaudes darbs", "pārbaudes darbi")}</b>, nākamais{" "}
+        </>
+      ) : (
+        <>Šonedēļ pārbaudes darbu nav, nākamais </>
+      )}
+      {soon ? <mark className={s.hl}>{when}</mark> : when} —{" "}
+      <span className={s.summarySubj}>
+        <SubjectDot name={next.subject} />
+        <b>{next.subject}</b>
+      </span>
+    </p>
+  );
+}
+
+/** Compact date for the row's right side: weekday over day number. */
 function DateBlock({ date }: { date: string }) {
   const d = parseDate(date);
   return (
-    <span className={s.date}>
-      <span className={s.wd} aria-hidden>
-        {WD[d.getDay()]}
-      </span>
-      <span className={s.day} aria-hidden>
-        {d.getDate()}.
-      </span>
-      <span className="visually-hidden">{fullDate(d)}</span>
+    <span className={s.date} aria-hidden>
+      <span className={s.wd}>{weekdayShort(d)}</span>
+      <span className={s.day}>{d.getDate()}</span>
     </span>
   );
 }
@@ -85,22 +117,27 @@ function Upcoming({ openKey, onOpen, onClose }: ListProps) {
   const q = useSchedule();
   return (
     <Query q={q}>
-      {(tests) => {
-        const upcoming = tests.filter((t) => daysFromToday(t.date) >= 0);
+      {(all) => {
+        const upcoming = all
+          .filter((t) => daysFromToday(t.date) >= 0)
+          .sort((a, b) => a.date.localeCompare(b.date) || (a.lessonNumber ?? 0) - (b.lessonNumber ?? 0));
         if (!upcoming.length)
           return <Empty title="Nav ieplānotu pārbaudes darbu." hint="Kad skolotāji ierakstīs pārbaudes darbu grafikā, tas parādīsies šeit." />;
         const selected = upcoming.find((t) => t.key === openKey);
         return (
           <>
-            {groupByWeek(upcoming).map((g) => (
-              <Section key={g.key} title={g.label} aside={plural(g.items.length, "darbs", "darbi")}>
-                <Ruled>
-                  {g.items.map((t) => (
-                    <UpcomingRow key={t.key} t={t} onClick={() => onOpen(t.key)} />
-                  ))}
-                </Ruled>
-              </Section>
-            ))}
+            <Summary upcoming={upcoming} />
+            <div className={s.stack}>
+              {groupByWeek(upcoming).map((g) => (
+                <Card key={g.key} flush title={<GroupTitle label={g.label} n={g.items.length} />}>
+                  <Ruled className={s.list}>
+                    {g.items.map((t) => (
+                      <UpcomingRow key={t.key} t={t} onClick={() => onOpen(t.key)} />
+                    ))}
+                  </Ruled>
+                </Card>
+              ))}
+            </div>
             <TestSheet upcoming={selected} onClose={onClose} />
           </>
         );
@@ -110,14 +147,22 @@ function Upcoming({ openKey, onOpen, onClose }: ListProps) {
 }
 
 function UpcomingRow({ t, onClick }: { t: UpcomingTest; onClick: () => void }) {
-  const soon = daysFromToday(t.date) <= 3;
-  const desc = stripHtml(t.description?.text);
-  const when = untilLabel(t.date);
+  const soon = daysFromToday(t.date) <= SOON_DAYS;
+  const topic = stripHtml(t.description?.text);
   return (
-    <Row marked={soon} lead={<DateBlock date={t.date} />} onClick={onClick} trail={soon ? <Mark>{when}</Mark> : when}>
+    <Row
+      subject={t.subject}
+      onClick={onClick}
+      trail={
+        <span className={s.when}>
+          <span className={[s.chip, soon && s.chipSoon].filter(Boolean).join(" ")}>{countdown(t.date)}</span>
+          <DateBlock date={t.date} />
+        </span>
+      }
+    >
       <span className={s.subject}>{t.subject}</span>
-      <span className={s.desc}>{desc || "Tēma nav norādīta"}</span>
-      <span className={s.type}>Pārbaudes darbs{t.lessonNumber ? `, ${t.lessonNumber}. stunda` : ""}</span>
+      <span className={topic ? s.topic : `${s.topic} ${s.none}`}>{topic || "Tēma nav norādīta"}</span>
+      <span className="visually-hidden">, {fullDate(t.date)}</span>
     </Row>
   );
 }
@@ -139,24 +184,26 @@ function Past({ openKey, onOpen, onClose }: ListProps) {
   if (!range) return <Query q={periods}>{() => null}</Query>;
   return (
     <Query q={q} lines={8}>
-      {(tests) => {
-        if (!tests.length) return <Empty title="Šajā semestrī vēl nav bijis neviena pārbaudes darba." />;
-        const graded = tests.filter((t) => t.grade).length;
-        const selected = tests.find((t) => t.key === openKey);
+      {(list) => {
+        if (!list.length) return <Empty title="Šajā semestrī vēl nav bijis neviena pārbaudes darba." />;
+        const graded = list.filter((t) => t.grade).length;
+        const selected = list.find((t) => t.key === openKey);
         return (
           <>
-            <p className={s.summary}>
-              {term?.name ?? "Šis semestris"}: {plural(tests.length, "darbs", "darbi")}, {graded} no tiem ar vērtējumu.
+            <p className={s.pastNote}>
+              {term?.name ?? "Šis semestris"}: {plural(list.length, "darbs", "darbi")}, {graded} no tiem ar vērtējumu.
             </p>
-            {byMonth(tests).map((g) => (
-              <Section key={g.key} title={g.label} aside={plural(g.items.length, "darbs", "darbi")}>
-                <Ruled>
-                  {g.items.map((t) => (
-                    <PastRow key={t.key} t={t} onClick={() => onOpen(t.key)} />
-                  ))}
-                </Ruled>
-              </Section>
-            ))}
+            <div className={s.stack}>
+              {byMonth(list).map((g) => (
+                <Card key={g.key} flush title={<GroupTitle label={g.label} n={g.items.length} />}>
+                  <Ruled className={s.list}>
+                    {g.items.map((t) => (
+                      <PastRow key={t.key} t={t} onClick={() => onOpen(t.key)} />
+                    ))}
+                  </Ruled>
+                </Card>
+              ))}
+            </div>
             <TestSheet past={selected} onClose={onClose} />
           </>
         );
@@ -169,21 +216,24 @@ function PastRow({ t, onClick }: { t: PastTest; onClick: () => void }) {
   const topic = stripHtml(t.topic?.text);
   return (
     <Row
+      subject={t.subject}
       onClick={onClick}
-      lead={
-        <span className={s.gradeSlot}>
-          {t.grade ? (
-            <Grade value={t.grade.value} test size="sm" label="Vērtējums" />
-          ) : (
-            <span className={s.noGrade} role="img" aria-label="Vēl nav vērtējuma" title="Vēl nav vērtējuma" />
-          )}
+      trail={
+        <span className={s.when}>
+          <span className={s.gradeSlot}>
+            {t.grade ? (
+              <Grade value={t.grade.value} test label="Vērtējums" />
+            ) : (
+              <span className={s.noGrade} role="img" aria-label="Vēl nav vērtējuma" title="Vēl nav vērtējuma" />
+            )}
+          </span>
+          <DateBlock date={t.date} />
         </span>
       }
-      trail={<span className="tnum">{dayMonthShort(t.date)}</span>}
     >
       <span className={s.subject}>{t.subject}</span>
-      <span className={s.desc}>{topic || "Tēma nav norādīta"}</span>
-      <span className={s.type}>{t.typeName}</span>
+      <span className={topic ? s.topic : `${s.topic} ${s.none}`}>{topic || t.typeName}</span>
+      <span className="visually-hidden">, {fullDate(t.date)}</span>
     </Row>
   );
 }

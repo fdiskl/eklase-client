@@ -5,6 +5,7 @@ import { Button } from "../../ui/Controls";
 import { Ruled } from "../../ui/List";
 import { Empty, ErrorState, Loading } from "../../ui/States";
 import type { FolderDef } from "./folders";
+import { Avatar } from "./Avatar";
 import { inlineRecipients, isSystem, isUnread, listDate, person, preview } from "./format";
 import { useFolderIds, useFolderMessages } from "./queries";
 import type { MailMessage } from "./types";
@@ -28,9 +29,19 @@ const Clip = () => (
   </svg>
 );
 
+/** Whose initials the row shows. */
+function avatarName(m: MailMessage, folder: FolderDef): string {
+  if (folder.slug === "sent" || folder.slug === "drafts") {
+    const r = inlineRecipients(m);
+    return r.length ? person(r[0].name).name : "?";
+  }
+  return isSystem(m) ? "E-klase" : person(m.authorName).name || "?";
+}
+
 interface Item {
   m: MailMessage;
   who: string;
+  face: string;
   /** Prefix the name with "Kam" (Sent/Drafts with known recipients). */
   to: boolean;
   subject: string;
@@ -53,6 +64,7 @@ export function MailList({ folder, selectedId }: { folder: FolderDef; selectedId
       (list.data?.pages.flat() ?? []).map((m) => ({
         m,
         who: counterpart(m, folder),
+        face: avatarName(m, folder),
         to: (folder.slug === "sent" || folder.slug === "drafts") && inlineRecipients(m).length > 0,
         subject: m.subject?.trim() || "Bez tēmas",
         text: preview(m),
@@ -149,7 +161,7 @@ export function MailList({ folder, selectedId }: { folder: FolderDef; selectedId
           {shown.length > 0 && (
             <div ref={listRef} onKeyDown={onKeyDown}>
               <Ruled>
-                {shown.map(({ m, who, to, subject, text }) => {
+                {shown.map(({ m, who, face, to, subject, text }) => {
                   const unread = isUnread(m);
                   const sel = m.id === selectedId;
                   const files = m.attachments?.length ?? 0;
@@ -163,6 +175,8 @@ export function MailList({ folder, selectedId }: { folder: FolderDef; selectedId
                         aria-current={sel ? "page" : undefined}
                         onClick={() => (savedScroll = { key: scrollKey, y: window.scrollY, id: m.id })}
                       >
+                        <Avatar name={face} />
+                        <span className={s.rowMain}>
                         <span className={s.rowTop}>
                           <span className={s.who}>
                             {unread && <span className="visually-hidden">Nelasīta. </span>}
@@ -183,6 +197,8 @@ export function MailList({ folder, selectedId }: { folder: FolderDef; selectedId
                           )}
                         </span>
                         {text && <span className={s.preview}>{text}</span>}
+                        </span>
+                        {unread && <span className={s.dot} aria-hidden />}
                       </Link>
                     </li>
                   );

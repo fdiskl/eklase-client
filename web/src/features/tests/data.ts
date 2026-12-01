@@ -87,6 +87,17 @@ export function untilLabel(date: string) {
   return `pēc ${plural(n, "dienas", "dienām")}`;
 }
 
+/** Compact countdown for chips: "šodien" / "rīt" / "pēc 3 d.". */
+export function countdown(date: string) {
+  const n = daysFromToday(date);
+  if (n <= 0) return "šodien";
+  if (n === 1) return "rīt";
+  return `pēc ${n} d.`;
+}
+
+/** Tests within this many days get the highlighter. */
+export const SOON_DAYS = 2;
+
 /** Group by Monday-based week, labelled "Šonedēļ", "Nākamnedēļ" or "14.–18. dec.". */
 export function groupByWeek<T extends { date: string }>(items: T[]) {
   const thisWeek = startOfWeek(new Date()).getTime();
