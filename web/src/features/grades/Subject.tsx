@@ -1,19 +1,23 @@
+import type { ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { dayMonthShort, fmtNum, plural, weekdayShort } from "../../lib/format";
-import { plainText } from "./text";
+import { subjectStyle, useSubjectColors } from "../../lib/subjects";
+import { Card } from "../../ui/Card";
 import { Chevron, Segmented, Tag } from "../../ui/Controls";
-import { Grade } from "../../ui/Grade";
-import { Page, Section } from "../../ui/Page";
+import { Grade, gradeColor } from "../../ui/Grade";
 import { Empty, ErrorState, Loading } from "../../ui/States";
 import { GradeChart } from "./Chart";
-import { Compare } from "./Compare";
+import { Arrow, deltaText, diffOf } from "./Compare";
 import { averages, gradesOf, ratingsByDiscipline, useJournalReport, useJournals, useRatings, useSelectedPeriod, type Comparison, type Scale } from "./data";
 import { fmtAvg } from "./format";
 import { GradeSheet, useGradeParam } from "./GradeSheet";
+import { plainText } from "./text";
 import type { JournalChartData } from "./types";
+import { WhatIf } from "./WhatIf";
 import s from "./Subject.module.css";
 
 export default function Subject() {
+  useSubjectColors();
   const { id } = useParams();
   const period = useSelectedPeriod();
   const journals = useJournals();
@@ -29,24 +33,25 @@ export default function Subject() {
     </Link>
   );
 
-  if (journals.isPending || period.isPending)
-    return (
-      <Page title="Atzīmes">
-        <Loading lines={8} />
-      </Page>
-    );
-  if (journals.isError)
-    return (
-      <Page title="Atzīmes">
-        <ErrorState error={journals.error} retry={() => journals.refetch()} />
-      </Page>
-    );
+  const frame = (title: string, children: ReactNode, band?: ReactNode) => (
+    <div className={s.page}>
+      {band ?? (
+        <header className={s.plainHead}>
+          {back}
+          <h1>{title}</h1>
+        </header>
+      )}
+      {children}
+      <GradeSheet />
+    </div>
+  );
+
+  if (journals.isPending || period.isPending) return frame("Atzīmes", <Loading lines={8} />);
+  if (journals.isError) return frame("Atzīmes", <ErrorState error={journals.error} retry={() => journals.refetch()} />);
   if (!journal)
-    return (
-      <Page title="Priekšmets nav atrasts">
-        {back}
-        <Empty title="Šāda priekšmeta tavā žurnālu sarakstā nav." hint="Varbūt saite ir no cita mācību gada. Atgriezies pie visiem priekšmetiem." />
-      </Page>
+    return frame(
+      "Priekšmets nav atrasts",
+      <Empty title="Šāda priekšmeta tavā žurnālu sarakstā nav." hint="Varbūt saite ir no cita mācību gada. Atgriezies pie visiem priekšmetiem." />,
     );
 
   const teachers = (journal.journalTeachers ?? []).map((t) => `${t.firstName} ${t.lastName}`).join(", ");
@@ -56,15 +61,34 @@ export default function Subject() {
   // Wait for ratings before falling back to the journal chart, so the class numbers don't jump.
   const charts = ratings.isPending ? null : report.data?.charts;
   const newestFirst = [...grades].reverse();
+  const numericValues = grades.filter((g) => g.scale === "numeric" && g.n != null).map((g) => g.n!);
 
-  return (
-    <Page title={journal.name} subtitle={teachers || undefined}>
+  const band = (
+    <header className={s.band} style={subjectStyle(journal.name)}>
       {back}
-      <div className={s.toolbar}>
-        {period.options.length > 1 && period.selected && (
+      <h1 className={s.title}>{journal.name}</h1>
+      {teachers && <p className={s.teacher}>{teachers}</p>}
+      {report.isSuccess && (avg.numeric != null || avg.percent != null) && (
+        <div className={s.stats}>
+          {avg.numeric != null && (
+            <Stat scale="numeric" value={avg.numeric} count={avg.numericCount} chart={charts?.decimalChartData} cmp={fromRatings?.numeric} pending={ratings.isPending} />
+          )}
+          {avg.percent != null && (
+            <Stat scale="percent" value={avg.percent} count={avg.percentCount} chart={charts?.percentChartData} cmp={fromRatings?.percent} pending={ratings.isPending} />
+          )}
+        </div>
+      )}
+    </header>
+  );
+
+  return frame(
+    journal.name,
+    <>
+      {period.options.length > 1 && period.selected && (
+        <div className={s.toolbar}>
           <Segmented label="Periods" value={period.selected.key} onChange={period.select} options={period.options.map((o) => ({ value: o.key, label: o.label }))} />
-        )}
-      </div>
+        </div>
+      )}
 
       {report.isPending ? (
         <Loading lines={8} />
@@ -73,16 +97,8 @@ export default function Subject() {
       ) : !grades.length ? (
         <Empty title="Šajā periodā šajā priekšmetā atzīmju nav." hint="Izvēlies citu periodu vai skaties dienasgrāmatā, kas notika stundās." />
       ) : (
-        <>
-          <div className={s.stats}>
-            {avg.numeric != null && (
-              <Stat scale="numeric" value={avg.numeric} count={avg.numericCount} chart={charts?.decimalChartData} cmp={fromRatings?.numeric} />
-            )}
-            {avg.percent != null && (
-              <Stat scale="percent" value={avg.percent} count={avg.percentCount} chart={charts?.percentChartData} cmp={fromRatings?.percent} />
-            )}
-            {avg.numeric == null && avg.percent == null && <p className={s.noAvg}>Vērtējumi bez skaitļa, tāpēc vidējās atzīmes nav.</p>}
-          </div>
+        <div className={s.stack}>
+          {avg.numeric == null && avg.percent == null && <p className={s.noAvg}>Vērtējumi bez skaitļa, tāpēc vidējās atzīmes nav.</p>}
 
           {(["numeric", "percent"] as const).map((sc) => {
             const gs = grades.filter((g) => g.scale === sc);
@@ -91,13 +107,22 @@ export default function Subject() {
             const chart = sc === "numeric" ? charts?.decimalChartData : charts?.percentChartData;
             const klass = fromRatings?.[sc]?.klass ?? chart?.averageClassEvaluation?.value ?? null;
             return (
-              <Section key={sc} title={sc === "numeric" ? "Atzīmes laika gaitā" : "Procentu vērtējumi laika gaitā"}>
+              <Card key={sc} title={sc === "numeric" ? "Atzīmes laika gaitā" : "Procentu vērtējumi laika gaitā"}>
                 <GradeChart grades={gs} scale={sc} from={period.selected.from} to={period.selected.to} studentAvg={own} classAvg={klass} onPick={open} />
-              </Section>
+              </Card>
             );
           })}
 
-          <Section title="Visi vērtējumi" aside={plural(grades.length, "vērtējums", "vērtējumi")}>
+          {numericValues.length > 0 && <WhatIf key={`${id}-${period.selected?.key}`} values={numericValues} />}
+
+          <Card
+            flush
+            title={
+              <>
+                Visi vērtējumi <span className={s.count}>{grades.length}</span>
+              </>
+            }
+          >
             <ul className={s.list}>
               {newestFirst.map((g) => {
                 const topic = plainText(g.topic);
@@ -113,7 +138,7 @@ export default function Subject() {
                           <span className="tnum">
                             {weekdayShort(g.date)}, {dayMonthShort(g.date)}
                           </span>
-                          <Tag>{g.lessonType}</Tag>
+                          <Tag>{g.isTest ? "pārbaudes darbs" : g.lessonType.toLowerCase()}</Tag>
                         </span>
                       </span>
                       <Chevron />
@@ -122,33 +147,48 @@ export default function Subject() {
                 );
               })}
             </ul>
-          </Section>
-        </>
+          </Card>
+        </div>
       )}
-      <GradeSheet />
-    </Page>
+    </>,
+    band,
   );
 }
 
-function Stat({ scale, value, count, chart, cmp }: { scale: Scale; value: number; count: number; chart?: JournalChartData | null; cmp?: Comparison }) {
+function Stat({ scale, value, count, chart, cmp, pending }: { scale: Scale; value: number; count: number; chart?: JournalChartData | null; cmp?: Comparison; pending: boolean }) {
   // Prefer /evaluation-ratings so the numbers match the overview; the journal report's chart is the fallback.
   const klass = cmp?.klass ?? chart?.averageClassEvaluation?.value ?? null;
   const classSize = cmp ? (cmp.classSize ?? 0) : (chart?.chartItems?.length ?? 0);
   const place = cmp ? (cmp.place ?? 0) : (chart?.studentPlace ?? 0);
+  const shown = fmtAvg(value, scale);
   return (
     <div className={s.stat}>
-      <p className={s.statLabel}>{scale === "percent" ? "Vidēji procentos" : "Vidējā atzīme"}</p>
-      <p className={s.statValue}>{fmtAvg(value, scale)}</p>
-      <p className={s.statMeta}>no {plural(count, scale === "percent" ? "vērtējuma" : "atzīmes", scale === "percent" ? "vērtējumiem" : "atzīmēm")}</p>
-      {klass != null && (
-        <div className={s.statCompare}>
-          <Compare student={value} klass={klass} scale={scale} wide hideText />
-          <p className={s.statMeta}>
-            Klases vidējā {fmtAvg(klass, scale)}
-            {place > 0 && classSize > 0 && <>, tu esi {fmtNum(place, 0)}. vietā no {classSize}</>}
+      <div>
+        <p className={s.statLabel}>{scale === "percent" ? "Vidēji procentos" : "Vidējā atzīme"}</p>
+        <p className={[s.statValue, scale === "percent" && s.statValuePct].filter(Boolean).join(" ")} style={{ color: gradeColor(scale === "percent" ? `${value}%` : shown) }}>
+          {shown}
+        </p>
+        <p className={s.statMeta}>no {plural(count, scale === "percent" ? "vērtējuma" : "atzīmes", scale === "percent" ? "vērtējumiem" : "atzīmēm")}</p>
+      </div>
+      {klass != null ? (
+        <div className={s.statClass}>
+          <p className={s.statLabel}>Klases vidējā</p>
+          <p className={s.statClassValue}>{fmtAvg(klass, scale)}</p>
+          <p className={s.delta}>
+            <Arrow d={diffOf(value, klass, scale)} />
+            {deltaText(value, klass, scale)}
           </p>
+          {place > 0 && classSize > 0 && (
+            <p className={s.statMeta}>
+              {fmtNum(place, 0)}. vieta no {classSize}
+            </p>
+          )}
         </div>
-      )}
+      ) : pending ? (
+        <div className={s.statClass} aria-hidden>
+          <span className={s.statSkeleton} />
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -1,8 +1,17 @@
 .detail { --ring: var(--sheet); }
 
-.hero { display: flex; align-items: center; gap: var(--s4); padding-bottom: var(--s4); }
+/* Header band in the subject's colour, bleeding to the sheet's edges. */
+.hero {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  margin: calc(-1 * var(--s4)) calc(-1 * var(--s5)) var(--s2);
+  padding: var(--s5) var(--s5) var(--s5);
+  background: color-mix(in srgb, var(--subj) 13%, var(--sheet));
+  border-top: 6px solid var(--subj);
+}
 .heroText { min-width: 0; }
-.type { font-weight: 600; }
+.type { font-weight: 650; font-size: var(--t-md); }
 .meta { color: var(--pencil); font-size: var(--t-sm); }
 
 .block { padding: var(--s4) 0; border-top: 1px solid var(--rule); }
@@ -18,23 +27,24 @@
 .statLine { font-size: var(--t-sm); color: var(--pencil); margin-bottom: var(--s3); }
 .statLine b { color: var(--ink); }
 
-/* class distribution */
+/* class distribution: bars in their grade colours, yours solid */
 .hist {
   display: grid;
   grid-template-columns: repeat(10, 1fr);
-  gap: 2px;
-  height: 120px;
+  gap: 4px;
+  height: 140px;
   align-items: end;
 }
 .col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; min-width: 0; }
 .count { font-size: var(--t-xs); color: var(--pencil); min-height: 1.2em; font-variant-numeric: tabular-nums; }
 .bar {
-  width: min(100%, 26px);
+  width: min(100%, 28px);
   min-height: 0;
-  background: var(--rule-strong);
-  border-radius: 4px 4px 0 0;
+  background: color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: 5px 5px 0 0;
 }
-.barMine { background: var(--red); }
+.colMine .bar { background: currentColor; box-shadow: 0 0 0 2px var(--sheet), 0 0 0 3.5px currentColor; }
+.colMine .count { color: var(--ink); font-weight: 700; margin-bottom: 5px; }
 .binLabel {
   margin-top: 4px;
   padding-top: 2px;
@@ -45,7 +55,8 @@
   border-top: 1px solid var(--rule-strong);
   font-variant-numeric: tabular-nums;
 }
-.binMine { color: var(--red); font-weight: 700; }
+.colMine .binLabel { color: currentColor; font-weight: 700; }
+.you { font-size: var(--t-xs); font-weight: 700; min-height: 1.2em; line-height: 1.2; }
 
 /* test breakdown */
 .tableWrap { overflow-x: auto; margin: 0 calc(-1 * var(--s1)); }
@@ -56,7 +67,7 @@
   color: var(--pencil);
   font-size: var(--t-xs);
   padding: var(--s2) var(--s1);
-  border-bottom: 2px solid var(--ink);
+  border-bottom: 1px solid var(--rule-strong);
   vertical-align: bottom;
 }
 .table td { padding: var(--s2) var(--s1); border-bottom: 1px solid var(--rule); vertical-align: top; }
