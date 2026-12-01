@@ -36,6 +36,7 @@
   border-bottom: 1px solid var(--rule);
 }
 .head h2 { padding-top: 6px; }
+.title:focus { outline: none; }
 .close { background: none; border: 0; padding: 8px; border-radius: var(--r-sm); color: var(--pencil); }
 .close:hover { color: var(--ink); }
 .body { flex: 1; overflow-y: auto; padding: var(--s4) var(--s5) var(--s7); overscroll-behavior: contain; }

@@ -48,16 +48,19 @@ const F = {
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const d = (x: Date | string) => (typeof x === "string" ? parseDate(x) : x);
 
-/** "pirmdiena" */
-export const weekday = (x: Date | string) => F.weekday.format(d(x));
-/** "Pr" */
-export const weekdayShort = (x: Date | string) => cap(F.weekdayShort.format(d(x)).replace(".", ""));
+const low = (s: string) => s.toLocaleLowerCase("lv-LV");
+const WEEKDAY_2 = ["Sv", "Pr", "Ot", "Tr", "Ce", "Pk", "Se"];
+
+/** "pirmdiena" (always lowercase, safe mid-sentence) */
+export const weekday = (x: Date | string) => low(F.weekday.format(d(x)));
+/** "Pr", "Ot", "Tr", "Ce", "Pk", "Se", "Sv" — the abbreviations used in Latvian school diaries. */
+export const weekdayShort = (x: Date | string) => WEEKDAY_2[d(x).getDay()];
 /** "30. novembris" */
-export const dayMonth = (x: Date | string) => F.dayMonth.format(d(x));
+export const dayMonth = (x: Date | string) => low(F.dayMonth.format(d(x)));
 /** "30. nov." */
-export const dayMonthShort = (x: Date | string) => F.dayMonthShort.format(d(x));
+export const dayMonthShort = (x: Date | string) => low(F.dayMonthShort.format(d(x)));
 /** "Pirmdiena, 30. novembris" */
-export const fullDate = (x: Date | string) => cap(F.full.format(d(x)));
+export const fullDate = (x: Date | string) => cap(low(F.full.format(d(x))));
 /** "16:43" */
 export const time = (x: Date | string) => F.time.format(d(x));
 
@@ -74,7 +77,9 @@ export function relativeDay(x: Date | string, now = new Date()): string {
 /** Plain text from an HTML snippet (for previews). */
 export function stripHtml(html: string | null | undefined): string {
   if (!html) return "";
-  const doc = new DOMParser().parseFromString(html, "text/html");
+  // Separate block elements and line breaks so paragraphs don't run together ("ogļūdeņražiSasniedzamais").
+  const spaced = html.replace(/<br\s*\/?>/gi, " ").replace(/<\/(p|div|li|h[1-6]|tr|td|th|blockquote)>/gi, "$& ");
+  const doc = new DOMParser().parseFromString(spaced, "text/html");
   return (doc.body.textContent ?? "").replace(/\s+/g, " ").trim();
 }
 

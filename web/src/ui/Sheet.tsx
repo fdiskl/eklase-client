@@ -24,7 +24,9 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
       {open && (
         <div className={s.inner}>
           <header className={s.head}>
-            <h2 id="sheet-title">{title}</h2>
+            <h2 id="sheet-title" tabIndex={-1} autoFocus className={s.title}>
+              {title}
+            </h2>
             <button type="button" className={s.close} onClick={onClose} aria-label="Aizvērt">
               <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                 <path d="M6 6l12 12M18 6L6 18" />

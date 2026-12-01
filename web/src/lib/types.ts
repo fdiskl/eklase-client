@@ -29,7 +29,7 @@ export interface User {
   emailAddress?: string;
   phoneNumber?: string;
   isArchived: boolean;
-  premiumSubscription?: { isActive: boolean; endDate?: string };
+  premiumSubscription?: { isActive: boolean; endDate?: string; hasDiscount?: boolean; isActiveTillEndOfYear?: boolean };
 }
 
 export interface Attachment {

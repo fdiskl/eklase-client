@@ -281,7 +281,7 @@ function NewGrades() {
                     marked={e.isNew}
                     lead={<Grade value={e.value} test={e.lesson?.isTest} size="sm" label={e.disciplineName} />}
                     trail={<span className={s.when}>{dayMonthShort(e.timeCreated)}</span>}
-                    onClick={() => navigate("/grades")}
+                    onClick={() => navigate(`/grades?g=${e.id}`)}
                   >
                     <span className={s.title}>{e.disciplineName}</span>
                     <span className={s.meta}>
