@@ -1,0 +1,98 @@
+/* Week navigation */
+.weekNav {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  margin: calc(-1 * var(--s2)) 0 var(--s4);
+}
+.navBtn { width: 44px; min-height: 44px; }
+.range {
+  min-width: 9.5rem;
+  text-align: center;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.thisWeek { margin-left: auto; min-height: 44px; }
+
+/* The only transition: when the user switches weeks */
+.week[data-dir="next"] { animation: fromRight 0.24s var(--ease); }
+.week[data-dir="prev"] { animation: fromLeft 0.24s var(--ease); }
+@keyframes fromRight { from { transform: translateX(18px); opacity: 0; } }
+@keyframes fromLeft { from { transform: translateX(-18px); opacity: 0; } }
+
+/* Day headings */
+.dayTitle {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+  padding-bottom: var(--s2);
+  border-bottom: 2px solid var(--ink);
+}
+.dayDate { color: var(--pencil); font-weight: 400; font-size: var(--t-sm); }
+.todayWord { margin-left: auto; color: var(--pencil); font-weight: 500; font-size: var(--t-sm); }
+
+/* Phone day strip */
+.strip {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: var(--s1);
+  margin-bottom: var(--s5);
+}
+.dayTab {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-height: 56px;
+  padding: 6px 0;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  color: var(--pencil);
+}
+.dayTab:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.dayShort { font-size: var(--t-xs); font-weight: 600; }
+.dayNum {
+  display: grid;
+  place-items: center;
+  min-width: 2rem;
+  height: 1.6rem;
+  padding: 0 4px;
+  border-radius: 3px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.today .dayNum { background: var(--hl); color: var(--hl-ink); }
+.dayTab[aria-selected="true"] { background: var(--sheet); border-color: var(--ink); color: var(--ink); box-shadow: var(--shadow-sheet); }
+.emptyTab .dayNum { color: var(--pencil); font-weight: 400; }
+
+.panel { display: grid; gap: 0; }
+
+/* Desktop: an opened paper diary */
+.spread {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: stretch;
+  filter: drop-shadow(0 10px 18px #1e2b4a1f);
+}
+.page {
+  min-width: 0;
+  padding: var(--s5) var(--s5) var(--s6);
+  background: var(--sheet);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s6);
+}
+.page:first-child {
+  border-radius: var(--r-md) 0 0 var(--r-md);
+  /* the fold: a soft shade towards the binding */
+  background-image: linear-gradient(to left, color-mix(in srgb, var(--ink) 7%, transparent), transparent 28px);
+}
+.page:last-child {
+  border-radius: 0 var(--r-md) var(--r-md) 0;
+  border-left: 1px solid var(--rule);
+  background-image: linear-gradient(to right, color-mix(in srgb, var(--ink) 7%, transparent), transparent 28px);
+}
+.day { display: flex; flex-direction: column; }
+.day .dayTitle { font-size: var(--t-base); }
