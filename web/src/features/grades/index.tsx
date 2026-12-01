@@ -1,11 +1,13 @@
-import { Page } from "../../ui/Page";
-import { Empty } from "../../ui/States";
+import { Route, Routes } from "react-router-dom";
+import Overview from "./Overview";
+import Subject from "./Subject";
 
-// Placeholder — replaced by the feature implementation.
-export default function Placeholder() {
+/** /grades — all subjects for a period; /grades/<disciplineId> — one subject. `?p=` period, `?g=` open grade. */
+export default function Grades() {
   return (
-    <Page title="Atzīmes">
-      <Empty title="Šī sadaļa vēl tiek veidota." />
-    </Page>
+    <Routes>
+      <Route index element={<Overview />} />
+      <Route path=":id" element={<Subject />} />
+    </Routes>
   );
 }

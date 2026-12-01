@@ -1,0 +1,27 @@
+.figure { margin: var(--s3) 0 0; }
+.plot { width: 100%; min-height: 180px; }
+.plot svg { display: block; overflow: visible; }
+
+.grid { stroke: var(--rule); stroke-width: 1; }
+.axis { fill: var(--pencil); font-size: 11px; font-family: var(--font-ui); font-variant-numeric: tabular-nums; }
+
+.path { fill: none; stroke: color-mix(in srgb, var(--red) 45%, transparent); stroke-width: 1.5; stroke-linejoin: round; }
+.avgLine { stroke: var(--ink); stroke-width: 2; opacity: 0.85; }
+.classLine { stroke: var(--pencil); stroke-width: 2; stroke-dasharray: 5 4; }
+
+.mark { fill: var(--red); stroke: var(--paper); stroke-width: 2; paint-order: stroke; }
+.ring { fill: none; stroke: var(--red); stroke-width: 1.75; }
+.hit { fill: transparent; }
+.dot { cursor: pointer; }
+.dot:hover .mark { r: 6; }
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s4);
+  margin-top: var(--s2);
+  font-size: var(--t-xs);
+  color: var(--pencil);
+}
+.key { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.key svg { overflow: visible; }
