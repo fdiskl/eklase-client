@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.wrangler/
+.dev.vars
+__pycache__/
+# contains personal data from the API
+explore/samples/
