@@ -5,7 +5,14 @@ import { API, clearCookies, getCookie, refresh, REFRESH_COOKIE, sessionCookies, 
 export const onRequestGet: PagesFunction = async ({ request, params }) => {
   const path = ([] as string[]).concat(params.path ?? []).map(encodeURIComponent).join("/");
   const url = `${API}/${path}${new URL(request.url).search}`;
-  const get = (token: string) => fetch(url, { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } });
+  // Forward the profile/study-year selection headers used by the official app.
+  const extra: Record<string, string> = {};
+  for (const h of ["x-profile-id", "x-class-id"]) {
+    const v = request.headers.get(h);
+    if (v) extra[h] = v;
+  }
+  const get = (token: string) =>
+    fetch(url, { headers: { ...extra, Authorization: `Bearer ${token}`, Accept: "application/json, */*" } });
 
   const token = getCookie(request, TOKEN_COOKIE);
   const rt = getCookie(request, REFRESH_COOKIE);
@@ -21,9 +28,11 @@ export const onRequestGet: PagesFunction = async ({ request, params }) => {
   }
   if (!upstream) return withCookies(Response.json({ error: "Not logged in" }, { status: 401 }), cookies);
 
-  const res = new Response(upstream.body, {
-    status: upstream.status,
-    headers: { "Content-Type": upstream.headers.get("Content-Type") ?? "application/json" },
-  });
+  const headers = new Headers({ "Cache-Control": "private, no-store" });
+  for (const h of ["Content-Type", "Content-Disposition", "Content-Length"]) {
+    const v = upstream.headers.get(h);
+    if (v) headers.set(h, v);
+  }
+  const res = new Response(upstream.body, { status: upstream.status, headers });
   return withCookies(res, cookies);
 };

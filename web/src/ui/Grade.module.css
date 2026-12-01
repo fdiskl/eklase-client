@@ -1,0 +1,28 @@
+.grade {
+  --size: 2rem;
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--size);
+  height: var(--size);
+  font-family: var(--font-hand);
+  font-weight: 700;
+  font-size: calc(var(--size) * 0.72);
+  line-height: 1;
+  color: var(--red);
+  transform: rotate(var(--tilt, 0deg));
+  flex-shrink: 0;
+  padding-top: 0.08em;
+}
+.sm { --size: 1.6rem; }
+.md { --size: 2.1rem; }
+.lg { --size: 3.4rem; }
+
+.word { font-size: calc(var(--size) * 0.5); }
+.long { font-size: calc(var(--size) * 0.42); }
+
+/* Tests get the teacher's circle: a slightly uneven ring */
+.test {
+  border: 2px solid var(--red);
+  border-radius: 52% 48% 55% 45% / 50% 55% 45% 50%;
+  padding-inline: 0.18em;
+}

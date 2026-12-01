@@ -1,0 +1,23 @@
+.rich { overflow-wrap: anywhere; }
+.rich > :first-child { margin-top: 0; }
+.rich > :last-child { margin-bottom: 0; }
+.rich p { margin: 0 0 0.5em; }
+.rich ul, .rich ol { margin: 0 0 0.5em; padding-left: 1.25em; }
+.rich a { color: var(--focus); }
+.rich img { height: auto; border-radius: var(--r-sm); }
+.rich table { border-collapse: collapse; max-width: 100%; display: block; overflow-x: auto; }
+.rich td, .rich th { border: 1px solid var(--rule); padding: 4px 8px; }
+
+.files { list-style: none; padding: 0; margin: var(--s2) 0 0; display: flex; flex-wrap: wrap; gap: var(--s2); }
+.file {
+  display: inline-flex; align-items: center; gap: var(--s2);
+  max-width: 100%;
+  padding: 6px 10px;
+  font-size: var(--t-sm);
+  background: var(--sheet);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-sm);
+}
+.file:hover { border-color: var(--ink); }
+.fileName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 28ch; }
+.fileSize { color: var(--pencil); }

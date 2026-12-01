@@ -1,0 +1,77 @@
+/* Design tokens — "exercise book".
+   Cool squared-paper ground, fountain-pen navy ink, teacher-red handwriting reserved for grades,
+   highlighter yellow reserved for tests and "today". Everything else stays quiet. */
+
+:root {
+  /* Colour */
+  --paper: #eef2f5;        /* page ground: cool squared paper */
+  --sheet: #ffffff;        /* raised surfaces: the page you write on */
+  --ink: #1e2b4a;          /* primary text, fountain-pen navy */
+  --pencil: #6a7689;       /* secondary text */
+  --rule: #d5dee7;         /* ruled lines, borders, grid */
+  --rule-strong: #b7c4d2;
+  --red: #c62f3a;          /* teacher's pen — grades only */
+  --red-soft: #c62f3a14;
+  --hl: #f2e25c;           /* highlighter — tests, today */
+  --hl-ink: #1e2b4a;
+  --focus: #2f6fdb;
+  --ok: #2c7a55;           /* sparing: excused absence, success */
+
+  /* Type */
+  --font-ui: "Commissioner", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-hand: "Kalam", "Segoe Print", cursive;
+
+  /* Scale (≈1.2 minor third, 16px base) */
+  --t-xs: 0.75rem;
+  --t-sm: 0.875rem;
+  --t-base: 1rem;
+  --t-md: 1.2rem;
+  --t-lg: 1.44rem;
+  --t-xl: 1.728rem;
+  --t-2xl: 2.488rem;
+
+  /* Space (4px grid — the squares of the paper) */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+  --s8: 64px;
+
+  /* Shape — small radii; hierarchy by rules, not by boxes */
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 14px;
+
+  --shadow-sheet: 0 1px 0 var(--rule), 0 8px 24px -16px #1e2b4a40;
+  --grid-size: 24px;
+
+  --nav-w: 232px;
+  --tabbar-h: 64px;
+  --content-w: 880px;
+
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #121a2b;
+    --sheet: #1a2438;
+    --ink: #e4eaf3;
+    --pencil: #95a2b8;
+    --rule: #2a3650;
+    --rule-strong: #3b4968;
+    --red: #ff7a7a;
+    --red-soft: #ff7a7a1a;
+    --hl: #e6d54a;
+    --hl-ink: #121a2b;
+    --focus: #7fa8ff;
+    --ok: #6cc59b;
+    --shadow-sheet: 0 1px 0 var(--rule), 0 8px 24px -16px #000a;
+    color-scheme: dark;
+  }
+}

@@ -1,0 +1,19 @@
+.ruled { list-style: none; margin: 0; padding: 0; }
+.row { border-bottom: 1px solid var(--rule); }
+.inner {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--s3) var(--s1);
+  background: none;
+  border: 0;
+  text-align: left;
+}
+button.inner { border-radius: 0; }
+button.inner:hover { background: var(--red-soft); background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.lead { flex-shrink: 0; min-width: 2.25rem; display: grid; place-items: center; color: var(--pencil); }
+.body { flex: 1; min-width: 0; }
+.trail { flex-shrink: 0; color: var(--pencil); font-size: var(--t-sm); text-align: right; }
+.marked { box-shadow: inset 3px 0 0 var(--hl); }
