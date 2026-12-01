@@ -1,0 +1,77 @@
+.switch { margin: calc(-1 * var(--s2)) 0 var(--s5); }
+
+/* Row content */
+.date {
+  display: grid;
+  justify-items: center;
+  width: 2.5rem;
+  line-height: 1.1;
+  color: var(--ink);
+}
+.wd { font-size: var(--t-xs); color: var(--pencil); font-weight: 500; }
+.day { font-size: var(--t-md); font-weight: 650; font-variant-numeric: tabular-nums; }
+
+.subject { display: block; font-weight: 600; }
+.desc {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.type { display: block; font-size: var(--t-sm); color: var(--pencil); margin-top: 2px; }
+
+.noGrade {
+  display: inline-block;
+  width: 1.6rem;
+  height: 1.6rem;
+  border: 1.5px dashed var(--rule-strong);
+  border-radius: 50%;
+}
+.noGradeLg { composes: noGrade; width: 3rem; height: 3rem; }
+
+/* Sheet */
+.when { font-weight: 600; }
+.muted { color: var(--pencil); }
+.h3 { margin: var(--s5) 0 var(--s2); }
+.footnote { margin-top: var(--s4); font-size: var(--t-sm); color: var(--pencil); }
+
+.gradeHead { display: flex; align-items: center; gap: var(--s4); margin-bottom: var(--s3); }
+
+.facts { margin: var(--s3) 0 0; }
+.facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s4);
+  padding: var(--s2) 0;
+  border-bottom: 1px solid var(--rule);
+}
+.facts dt { color: var(--pencil); }
+.facts dd { margin: 0; text-align: right; font-weight: 500; }
+
+.report { margin-top: var(--s2); }
+.questions { list-style: none; margin: var(--s3) 0 0; padding: 0; }
+.questions li { padding: var(--s2) 0 var(--s3); border-bottom: 1px solid var(--rule); }
+.qHead { display: flex; justify-content: space-between; gap: var(--s3); font-size: var(--t-sm); }
+.qText { min-width: 0; overflow-wrap: anywhere; }
+.qPts { flex-shrink: 0; font-weight: 600; }
+.qBar {
+  position: relative;
+  height: 6px;
+  margin-top: var(--s2);
+  border-radius: 3px;
+  background: var(--rule);
+}
+.qMine { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--ink); }
+.qAvg {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--pencil);
+  box-shadow: 0 0 0 1px var(--sheet);
+}
+
+.gradeSlot { display: grid; place-items: center; width: 3.5rem; }
+.summary { color: var(--pencil); margin-bottom: var(--s5); }
