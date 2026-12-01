@@ -12,12 +12,14 @@ interface CardProps {
   flush?: boolean;
   className?: string;
   style?: CSSProperties;
+  /** Anchor id, e.g. for /profile#zvani. */
+  id?: string;
 }
 
 /** A module on a page: dashboard widgets, grouped lists. One level only — don't nest cards. */
-export function Card({ title, action, children, flush, className, style }: CardProps) {
+export function Card({ title, action, children, flush, className, style, id }: CardProps) {
   return (
-    <section className={[s.card, flush && s.flush, className].filter(Boolean).join(" ")} style={style}>
+    <section id={id} className={[s.card, flush && s.flush, className].filter(Boolean).join(" ")} style={style}>
       {(title || action) && (
         <header className={s.head}>
           {title && <h2 className={s.title}>{title}</h2>}

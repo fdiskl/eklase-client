@@ -44,6 +44,6 @@ homework you can tick off, a big average with its trend, and highlight only for 
 - Read-only app: never call POST/PUT/PATCH/DELETE endpoints.
 
 ## Checking your work
-`npm run build` must pass (tsc strict). Run locally: `npx wrangler pages dev dist --port <yourPort>`, then
+`npm run build` must pass (tsc strict). When several builds run in parallel (worktrees sharing node_modules), use `npx tsc -p tsconfig.app.json --noEmit && npx vite build` instead. Run locally: `npx wrangler pages dev dist --port <yourPort>`, then
 `EKLASE_USER=.. EKLASE_PASS=.. node scripts/shot.mjs http://localhost:<port> <outDir> /path ...` (phone + desktop;
 `SHOT_DARK=1` for dark) and look at the PNGs. Rebuild after changes; wrangler serves `dist/`.
