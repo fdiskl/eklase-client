@@ -15,9 +15,6 @@ export const minOf = (d: Date) => d.getHours() * 60 + d.getMinutes();
 /** Is a bell schedule set? */
 export const hasBells = (b: BellSchedule) => Object.keys(b).length > 0;
 
-/** Start time "08:30" of a lesson number, or null. */
-export const startTime = (b: BellSchedule, n: number | undefined) => (n != null && b[n] ? b[n][0] : null);
-
 /** ["08:30", "10:00"] of a run of lessons, or null when the bells aren't known. */
 export function runTimes(b: BellSchedule, run: Lesson[]): [string, string] | null {
   const first = run[0].lessonNumber;
@@ -39,12 +36,6 @@ export function lessonState(b: BellSchedule, n: number | undefined, now: Date): 
   const [s, e] = b[n].map(toMin);
   const m = minOf(now);
   return m >= e ? "past" : m >= s ? "current" : "upcoming";
-}
-
-/** Minutes from `now` until the start ("start") or end ("end") of lesson `n`. */
-export function minutesUntil(b: BellSchedule, n: number | undefined, which: "start" | "end", now: Date): number | null {
-  if (n == null || !b[n]) return null;
-  return toMin(b[n][which === "start" ? 0 : 1]) - minOf(now);
 }
 
 /** "12 min" / "1 h 5 min" */

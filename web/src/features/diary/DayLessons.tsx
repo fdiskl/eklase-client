@@ -15,12 +15,10 @@ interface Props {
   due?: Map<string, DueTask[]>;
   onOpen: (o: OpenLesson) => void;
   now: Date;
-  /** Leave out lessons that are over (needs a bell schedule). */
-  hidePast?: boolean;
 }
 
 /** A day from top to bottom: times on the left, lessons as blocks, the one on now outlined. */
-export function DayLessons({ day, schedule, due, onOpen, now, hidePast }: Props) {
+export function DayLessons({ day, schedule, due, onOpen, now }: Props) {
   useSubjectColors();
   const bells = useBells();
   const isToday = sameDay(parseDate(day.date), now);
@@ -31,7 +29,6 @@ export function DayLessons({ day, schedule, due, onOpen, now, hidePast }: Props)
   return (
     <ol className="grid gap-2">
       {runs.map(({ run, state, times }, i) => {
-        if (hidePast && state === "past") return null;
         const o = openRun(run, day.date, schedule, due);
         const l = o.lesson;
         const room = l.roomNumber?.trim();

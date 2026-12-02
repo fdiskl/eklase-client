@@ -1,6 +1,6 @@
-// What's coming: tests, homework lessons, timetable changes, notes and the week's workload.
-import { addDays, isoDate, parseDate, sameDay, startOfDay } from "../../lib/format";
-import { isTestLesson, lessonsOf, plainText, sameSubject, scheduledTestFor, topicText } from "../diary/data";
+// What's coming: tests and homework lessons; and recent notes.
+import { addDays, parseDate, sameDay, startOfDay } from "../../lib/format";
+import { isTestLesson, plainText, sameSubject, topicText } from "../diary/data";
 import { openRun, orderedLessons, runsOf, type DueTask } from "../diary/plan";
 import type { DiaryDay, Lesson, OpenLesson, TestScheduleDay } from "../diary/types";
 
@@ -70,41 +70,8 @@ export function upcomingTests(days: DiaryDay[], schedule: TestScheduleDay[], due
   return out.sort((a, b) => parseDate(a.date).getTime() - parseDate(b.date).getTime() || (a.lessonNumber ?? 0) - (b.lessonNumber ?? 0));
 }
 
-/** Runs from `from` on that differ from the usual timetable (this week and next). */
-export const changesIn = (days: DiaryDay[], from: Date) =>
-  days
-    .filter((d) => parseDate(d.date) >= from)
-    .flatMap((d) =>
-      runsOf(orderedLessons(d))
-        .filter((r) => r.some((l) => l.isOnlyForCurrentWeek))
-        .map((run) => ({ day: d, run })),
-    );
-
 /** Days from the last week (or ahead) with a teacher's note or a behaviour entry, newest first. */
 export const noteDays = (days: DiaryDay[], now: Date) =>
   days
     .filter((d) => (d.diaryNotes?.length || d.behaviourEntries?.length) && parseDate(d.date) >= addDays(startOfDay(now), -6))
     .sort((a, b) => b.date.localeCompare(a.date));
-
-export interface DayLoad {
-  day: DiaryDay;
-  lessons: number;
-  tests: number;
-  homework: number;
-}
-
-/** Lessons, tests and homework of each school day in `days`. */
-export function workload(days: DiaryDay[], schedule: TestScheduleDay[] | undefined, due: Map<string, DueTask[]>): DayLoad[] {
-  return days
-    .map((day) => {
-      const lessons = orderedLessons(day);
-      return {
-        day,
-        lessons: lessons.length,
-        // A test in a double period counts once.
-        tests: runsOf(lessons).filter((r) => r.some((l) => isTestLesson(l, scheduledTestFor(schedule, day.date, l)))).length,
-        homework: [...due.values()].flat().filter((x) => x.date === isoDate(parseDate(day.date))).length,
-      };
-    })
-    .filter((x) => x.lessons > 0 || lessonsOf(x.day).length > 0);
-}
