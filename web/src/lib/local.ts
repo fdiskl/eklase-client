@@ -33,22 +33,26 @@ function store<T>(key: string, initial: T) {
 /** Lesson number → [start, end] as "HH:MM". */
 export type BellSchedule = Record<number, [string, string]>;
 
-/** Common Latvian secondary-school bell schedule (40-min lessons). Offered as a starting point in Profile. */
+/** 40-min lessons with 10-min breaks; lunch takes a lesson slot (4th or 5th), not a longer break. Offered as a starting point in Profile. */
 export const DEFAULT_BELLS: BellSchedule = {
   1: ["08:30", "09:10"],
   2: ["09:20", "10:00"],
   3: ["10:10", "10:50"],
   4: ["11:00", "11:40"],
-  5: ["12:10", "12:50"],
-  6: ["13:00", "13:40"],
-  7: ["13:50", "14:30"],
-  8: ["14:40", "15:20"],
-  9: ["15:30", "16:10"],
-  10: ["16:20", "17:00"],
+  5: ["11:50", "12:30"],
+  6: ["12:40", "13:20"],
+  7: ["13:30", "14:10"],
+  8: ["14:20", "15:00"],
+  9: ["15:10", "15:50"],
+  10: ["16:00", "16:40"],
 };
 
 export const bells = store<BellSchedule>("ek.bells", {});
 export const useBells = bells.use;
+
+/** The preset used to leave 30 minutes before the 5th lesson. Devices that saved it untouched get the corrected times. */
+const OLD_PRESET_FROM_5 = ["12:10", "13:00", "13:50", "14:40", "15:30", "16:20"];
+if (OLD_PRESET_FROM_5.every((t, i) => bells.get()[5 + i]?.[0] === t) && [1, 2, 3, 4].every((n) => bells.get()[n]?.join() === DEFAULT_BELLS[n].join())) bells.set(DEFAULT_BELLS);
 
 const toMin = (hhmm: string) => {
   const [h, m] = hhmm.split(":").map(Number);

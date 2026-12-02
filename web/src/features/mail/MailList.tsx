@@ -1,41 +1,33 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, type KeyboardEvent } from "react";
+import { Paperclip, Search } from "lucide-react";
+import { useEffect, useMemo, useRef, type KeyboardEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { plural } from "../../lib/format";
+import { cn } from "@/lib/utils";
 import { Button } from "../../ui/Controls";
-import { Ruled } from "../../ui/List";
 import { Empty, ErrorState, Loading } from "../../ui/States";
-import type { FolderDef } from "./folders";
 import { Avatar } from "./Avatar";
-import { inlineRecipients, isSystem, isUnread, listDate, person, preview } from "./format";
+import type { FolderDef } from "./folders";
+import { inlineRecipients, isUnread, listDate, person, preview, sender, subjectOf } from "./format";
 import { useFolderIds, useFolderMessages } from "./queries";
 import type { MailMessage } from "./types";
-import s from "./Mail.module.css";
+
+/** Sent and Drafts show who the message is to. */
+const byRecipient = (folder: FolderDef) => folder.slug === "sent" || folder.slug === "drafts";
 
 /** Who the row is about: the sender, or the recipients in Sent/Drafts. */
 function counterpart(m: MailMessage, folder: FolderDef): string {
-  if (folder.slug === "sent" || folder.slug === "drafts") {
-    const r = inlineRecipients(m);
-    if (!r.length) return folder.slug === "drafts" ? "Bez adresāta" : "Adresāti paslēpti";
-    const first = person(r[0].name).name;
-    return r.length > 1 ? `${first} un vēl ${r.length - 1}` : first;
-  }
-  if (isSystem(m)) return "E-klase";
-  return person(m.authorName).name || "Nezināms sūtītājs";
+  if (!byRecipient(folder)) return sender(m).name || "Nezināms sūtītājs";
+  const r = inlineRecipients(m);
+  if (!r.length) return folder.slug === "drafts" ? "Bez adresāta" : "Adresāti paslēpti";
+  const first = person(r[0].name).name;
+  return r.length > 1 ? `${first} un vēl ${r.length - 1}` : first;
 }
-
-const Clip = () => (
-  <svg className={s.clip} aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-    <path d="M21 12.5l-8.5 8.5a5.5 5.5 0 01-7.8-7.8l9-9a3.7 3.7 0 015.2 5.2l-9 9a1.8 1.8 0 01-2.6-2.6l8.3-8.3" />
-  </svg>
-);
 
 /** Whose initials the row shows. */
 function avatarName(m: MailMessage, folder: FolderDef): string {
-  if (folder.slug === "sent" || folder.slug === "drafts") {
-    const r = inlineRecipients(m);
-    return r.length ? person(r[0].name).name : "?";
-  }
-  return isSystem(m) ? "E-klase" : person(m.authorName).name || "?";
+  if (!byRecipient(folder)) return sender(m).name || "?";
+  const r = inlineRecipients(m);
+  return r.length ? person(r[0].name).name : "?";
 }
 
 interface Item {
@@ -48,15 +40,12 @@ interface Item {
   text: string;
 }
 
-// Remember the phone list's scroll position across opening a message and coming back.
-let savedScroll: { key: string; y: number; id: number } | null = null;
-
-export function MailList({ folder, selectedId }: { folder: FolderDef; selectedId: number | null }) {
+export function MailList({ folder, selectedId, onOpenDraft }: { folder: FolderDef; selectedId: number | null; onOpenDraft: (id: number) => void }) {
   const [sp, setSp] = useSearchParams();
   const search = sp.get("q") ?? "";
   const ids = useFolderIds(folder.type);
   const list = useFolderMessages(folder.type, ids.data);
-  const listRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
   const sentinel = useRef<HTMLDivElement>(null);
 
   const items: Item[] = useMemo(
@@ -65,8 +54,8 @@ export function MailList({ folder, selectedId }: { folder: FolderDef; selectedId
         m,
         who: counterpart(m, folder),
         face: avatarName(m, folder),
-        to: (folder.slug === "sent" || folder.slug === "drafts") && inlineRecipients(m).length > 0,
-        subject: m.subject?.trim() || "Bez tēmas",
+        to: byRecipient(folder) && inlineRecipients(m).length > 0,
+        subject: subjectOf(m),
         text: preview(m),
       })),
     [list.data, folder],
@@ -92,18 +81,6 @@ export function MailList({ folder, selectedId }: { folder: FolderDef; selectedId
     return () => io.disconnect();
   }, [hasNextPage, isFetchingNextPage, fetchNextPage, needle]);
 
-  // Phone: restore scroll and focus the row we came back from.
-  const scrollKey = `${folder.slug}`;
-  const ready = !!list.data;
-  useLayoutEffect(() => {
-    if (!ready || selectedId !== null) return;
-    if (savedScroll?.key === scrollKey) {
-      window.scrollTo(0, savedScroll.y);
-      listRef.current?.querySelector<HTMLElement>(`[data-id="${savedScroll.id}"]`)?.focus({ preventScroll: true });
-    }
-    savedScroll = null;
-  }, [ready]);
-
   // While searching, load the rest of the folder on request (20 per request, like the official app).
   const loadAll = async () => {
     let r = await fetchNextPage();
@@ -112,13 +89,12 @@ export function MailList({ folder, selectedId }: { folder: FolderDef; selectedId
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
-    const links = Array.from(listRef.current?.querySelectorAll<HTMLElement>("a[data-id]") ?? []);
-    if (!links.length) return;
-    const i = links.indexOf(document.activeElement as HTMLElement);
-    const next =
-      e.key === "Home" ? 0 : e.key === "End" ? links.length - 1 : e.key === "ArrowDown" ? Math.min(links.length - 1, i + 1) : Math.max(0, i - 1);
+    const rows = Array.from(listRef.current?.querySelectorAll<HTMLElement>("[data-id]") ?? []);
+    if (!rows.length) return;
+    const i = rows.indexOf(document.activeElement as HTMLElement);
+    const next = e.key === "Home" ? 0 : e.key === "End" ? rows.length - 1 : e.key === "ArrowDown" ? Math.min(rows.length - 1, i + 1) : Math.max(0, i - 1);
     e.preventDefault();
-    links[next].focus();
+    rows[next].focus();
   };
 
   const qs = sp.toString();
@@ -126,19 +102,17 @@ export function MailList({ folder, selectedId }: { folder: FolderDef; selectedId
   const loaded = items.length;
 
   return (
-    <div className={s.listPane}>
-      <div className={s.searchBox}>
-        <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-          <circle cx="11" cy="11" r="7" />
-          <path d="M20 20l-3.5-3.5" />
-        </svg>
+    <div className="min-w-0">
+      <div className="relative mb-3">
+        <Search aria-hidden size={17} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground" />
         <input
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Meklēt pēc sūtītāja, tēmas vai teksta"
-          aria-label="Meklēt vēstulēs"
+          placeholder="Meklēt vēstulēs"
+          aria-label="Meklēt pēc sūtītāja, tēmas vai teksta"
           enterKeyHint="search"
+          className="h-11 w-full rounded-lg bg-muted pr-3 pl-10 outline-offset-0 placeholder:text-muted-foreground"
         />
       </div>
 
@@ -153,71 +127,80 @@ export function MailList({ folder, selectedId }: { folder: FolderDef; selectedId
       ) : (
         <>
           {needle && (
-            <p className={s.searchNote} role="status">
+            <p className="px-3 pb-2 text-sm text-muted-foreground" role="status">
               {shown.length ? plural(shown.length, "atrasta vēstule", "atrastas vēstules") : "Nekas netika atrasts"}
               {loaded < total ? ` starp ${loaded} ielādētajām no ${total}.` : "."}
             </p>
           )}
           {shown.length > 0 && (
-            <div ref={listRef} onKeyDown={onKeyDown}>
-              <Ruled>
-                {shown.map(({ m, who, face, to, subject, text }) => {
-                  const unread = isUnread(m);
-                  const sel = m.id === selectedId;
-                  const files = m.attachments?.length ?? 0;
-                  return (
-                    <li key={m.id} className={[s.row, unread && s.unread, sel && s.selected].filter(Boolean).join(" ")}>
-                      <Link
-                        to={`/mail/${m.id}${qs ? `?${qs}` : ""}`}
-                        state={{ fromList: true }}
-                        data-id={m.id}
-                        className={s.rowLink}
-                        aria-current={sel ? "page" : undefined}
-                        onClick={() => (savedScroll = { key: scrollKey, y: window.scrollY, id: m.id })}
-                      >
-                        <Avatar name={face} />
-                        <span className={s.rowMain}>
-                        <span className={s.rowTop}>
-                          <span className={s.who}>
-                            {unread && <span className="visually-hidden">Nelasīta. </span>}
-                            {to && <span className={s.to}>Kam </span>}
-                            {who}
-                          </span>
-                          <time className={s.rowDate} dateTime={m.timeCreated}>
-                            {listDate(m.timeCreated)}
-                          </time>
+            <ul ref={listRef} onKeyDown={onKeyDown} className="grid gap-px">
+              {shown.map(({ m, who, face, to, subject, text }) => {
+                const unread = isUnread(m);
+                const files = m.attachments?.length ?? 0;
+                const props = {
+                  "data-id": m.id,
+                  "aria-current": m.id === selectedId ? ("page" as const) : undefined,
+                  className: cn(
+                    "relative flex w-full items-start gap-3 rounded-lg py-2.5 pr-3 pl-3 text-left -outline-offset-2 hover:bg-accent aria-[current]:bg-primary/8",
+                    // Highlighter stroke down the margin, like a mark in an exercise book.
+                    unread && "before:absolute before:inset-y-2.5 before:left-0 before:w-1 before:rounded-full before:bg-urgent before:content-['']",
+                  ),
+                };
+                const row = (
+                  <>
+                    <Avatar name={face} className="mt-0.5" />
+                    <span className="grid min-w-0 flex-1">
+                      <span className="flex items-baseline gap-3">
+                        <span className={cn("min-w-0 flex-1 truncate", unread ? "font-semibold" : "font-medium")}>
+                          {unread && <span className="sr-only">Nelasīta. </span>}
+                          {to && <span className="font-normal text-muted-foreground">Kam: </span>}
+                          {who}
                         </span>
-                        <span className={s.rowSubject}>
-                          <span className={s.subjectText}>{subject}</span>
-                          {files > 0 && (
-                            <>
-                              <Clip />
-                              <span className="visually-hidden">{plural(files, "pielikums", "pielikumi")}</span>
-                            </>
-                          )}
-                        </span>
-                        {text && <span className={s.preview}>{text}</span>}
-                        </span>
-                        {unread && <span className={s.dot} aria-hidden />}
+                        <time className="shrink-0 text-sm text-muted-foreground tabular-nums" dateTime={m.timeCreated}>
+                          {listDate(m.timeCreated)}
+                        </time>
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <span className={cn("truncate text-sm", unread && "font-semibold")}>{subject}</span>
+                        {files > 0 && (
+                          <>
+                            <Paperclip aria-hidden size={13} className="shrink-0 text-muted-foreground" />
+                            <span className="sr-only">{plural(files, "pielikums", "pielikumi")}</span>
+                          </>
+                        )}
+                      </span>
+                      {text && <span className="truncate text-sm text-muted-foreground">{text}</span>}
+                    </span>
+                  </>
+                );
+                return (
+                  <li key={m.id}>
+                    {m.draft ? (
+                      <button type="button" {...props} onClick={() => onOpenDraft(m.id)}>
+                        {row}
+                      </button>
+                    ) : (
+                      <Link to={`/mail/${m.id}${qs ? `?${qs}` : ""}`} state={{ fromList: true }} {...props}>
+                        {row}
                       </Link>
-                    </li>
-                  );
-                })}
-              </Ruled>
-            </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
           )}
           {hasNextPage && (
-            <div ref={sentinel} className={s.more}>
+            <div ref={sentinel} className="flex items-center gap-3 p-3">
               {needle ? (
-                <Button onClick={loadAll} disabled={isFetchingNextPage}>
+                <Button onClick={loadAll} disabled={isFetchingNextPage} className="pointer-coarse:h-11">
                   {isFetchingNextPage ? "Meklē…" : "Meklēt visās vēstulēs"}
                 </Button>
               ) : (
-                <Button onClick={() => fetchNextPage()} disabled={isFetchingNextPage}>
+                <Button onClick={() => fetchNextPage()} disabled={isFetchingNextPage} className="pointer-coarse:h-11">
                   {isFetchingNextPage ? "Ielādē…" : "Rādīt vēl"}
                 </Button>
               )}
-              <span className={s.count}>
+              <span className="text-sm text-muted-foreground tabular-nums">
                 {loaded} no {total}
               </span>
             </div>

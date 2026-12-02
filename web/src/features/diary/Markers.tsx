@@ -1,6 +1,6 @@
+import { BookOpen } from "lucide-react";
 import { Grade } from "../../ui/Grade";
 import type { Evaluation } from "./types";
-import s from "./Markers.module.css";
 
 interface Props {
   subject: string;
@@ -13,22 +13,17 @@ interface Props {
 export function Markers({ subject, homework, test, evaluations }: Props) {
   if (!homework && !test && !evaluations.length) return null;
   return (
-    <span className={s.markers}>
-      {test && (
-        <span className={s.test} title="Pārbaudes darbs">
-          <span aria-hidden>PD</span>
-          <span className="visually-hidden">pārbaudes darbs</span>
-        </span>
-      )}
+    <span className="inline-flex flex-wrap items-center justify-end gap-1">
+      {test && <TestMark />}
       {homework > 0 && (
-        <span className={s.hw} title="Mājasdarbs">
-          <BookIcon />
+        <span className="grid size-5.5 place-items-center text-muted-foreground" title="Mājasdarbs">
+          <BookOpen aria-hidden size={16} />
           <span className="visually-hidden">mājasdarbs</span>
         </span>
       )}
       {evaluations.map((e) =>
         e.isNonAttendance ? (
-          <span key={e.id} className={s.absent} title="Kavējums">
+          <span key={e.id} className="grid size-6 place-items-center text-sm font-semibold text-muted-foreground" title="Kavējums">
             {e.value}
             <span className="visually-hidden"> (kavējums)</span>
           </span>
@@ -40,9 +35,10 @@ export function Markers({ subject, homework, test, evaluations }: Props) {
   );
 }
 
-export const BookIcon = () => (
-  <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z" />
-    <path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5" />
-  </svg>
+/** "PD": a test. */
+export const TestMark = () => (
+  <span className="grid h-5.5 place-items-center rounded-sm border-[1.5px] border-current px-1.5 text-[0.6875rem] leading-none font-bold text-foreground" title="Pārbaudes darbs">
+    <span aria-hidden>PD</span>
+    <span className="visually-hidden">pārbaudes darbs</span>
+  </span>
 );

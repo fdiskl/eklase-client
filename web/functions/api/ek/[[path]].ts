@@ -1,30 +1,101 @@
-// Read-only proxy: GET /api/ek/<path>?<query>  ->  GET https://my.e-klase.lv/family/api/<path>?<query>
-// Transparently refreshes the access token when it is missing/expired or rejected upstream.
+// Proxy: /api/ek/<path>?<query>  ->  https://my.e-klase.lv/family/api/<path>?<query>
+// GET is open; writes are limited to the few calls mail needs (WRITES). Transparently refreshes the access token
+// when it is missing/expired or rejected upstream.
 import { API, clearCookies, getCookie, refresh, REFRESH_COOKIE, sessionCookies, TOKEN_COOKIE, withCookies } from "../../_eklase";
 
-export const onRequestGet: PagesFunction = async ({ request, params }) => {
-  const path = ([] as string[]).concat(params.path ?? []).map(encodeURIComponent).join("/");
-  const url = `${API}/${path}${new URL(request.url).search}`;
-  // Forward the profile/study-year selection headers used by the official app.
-  const extra: Record<string, string> = {};
-  for (const h of ["x-profile-id", "x-class-id"]) {
-    const v = request.headers.get(h);
-    if (v) extra[h] = v;
+const JSON_TYPE = /^application\/json\b/i;
+const FORM_TYPE = /^multipart\/form-data\b/i;
+
+/** Every write the proxy forwards: method, exact path, required content type. Anything else is refused. */
+const WRITES: { method: string; path: RegExp; type: RegExp }[] = [
+  { method: "POST", path: /^mail\/messages$/, type: JSON_TYPE }, // create a draft
+  { method: "PUT", path: /^mail\/messages\/\d+$/, type: JSON_TYPE }, // update a draft
+  { method: "PUT", path: /^mail\/messages\/\d+\/send$/, type: JSON_TYPE }, // send a draft
+  { method: "POST", path: /^attachments$/, type: FORM_TYPE }, // upload one mail attachment
+];
+
+/** E-klase accepts files up to 30 MB; leave room for the multipart envelope. */
+const MAX_BODY = 31 * 1024 * 1024;
+
+const refuse = (status: number, message: string, type: string) => Response.json({ message, type }, { status });
+
+const SEND = /^mail\/messages\/\d+\/send$/;
+const ATTEMPT = /^[0-9a-f-]{36}$/;
+const attempts = new Set<string>();
+
+/**
+ * Browsers silently repeat a request when a reused connection drops before the answer arrives, whatever the method,
+ * which could send a letter twice. Every press of "Nosūtīt" carries its own id and each id is let through once.
+ * Memory covers this isolate, the cache the rest of the data centre.
+ */
+async function firstAttempt(origin: string, id: string): Promise<boolean> {
+  if (attempts.has(id)) return false;
+  if (attempts.size > 1000) attempts.clear();
+  attempts.add(id);
+  try {
+    const key = `${origin}/api/ek/attempt/${id}`;
+    const cache = (caches as unknown as { default: Cache }).default;
+    if (await cache.match(key)) return false;
+    await cache.put(key, new Response("1", { headers: { "Cache-Control": "max-age=600" } }));
+  } catch {
+    /* no cache here: memory still applies */
   }
-  const get = (token: string) =>
-    fetch(url, { headers: { ...extra, Authorization: `Bearer ${token}`, Accept: "application/json, */*" } });
+  return true;
+}
+
+/** Null if the write may go ahead. */
+function checkWrite(request: Request, path: string): Response | null {
+  if (!WRITES.some((w) => w.method === request.method && w.path.test(path))) return refuse(405, "Not allowed", "MethodNotAllowed");
+  const url = new URL(request.url);
+  // Cookies are SameSite=Strict already; browsers always send Origin with POST and PUT.
+  if (request.headers.get("Origin") !== url.origin) return refuse(403, "Wrong origin", "BadOrigin");
+  if (url.search) return refuse(400, "Query not allowed", "BadRequest");
+  const type = request.headers.get("Content-Type") ?? "";
+  if (!WRITES.some((w) => w.method === request.method && w.path.test(path) && w.type.test(type))) return refuse(415, "Wrong content type", "BadContentType");
+  if (Number(request.headers.get("Content-Length") ?? 0) > MAX_BODY) return refuse(413, "Too large", "FileIsTooLarge");
+  if (SEND.test(path) && !ATTEMPT.test(request.headers.get("x-attempt-id") ?? "")) return refuse(400, "Attempt id missing", "BadRequest");
+  return null;
+}
+
+export const onRequest: PagesFunction = async ({ request, params }) => {
+  const path = ([] as string[]).concat(params.path ?? []).map(encodeURIComponent).join("/");
+  const isGet = request.method === "GET";
+  const refused = isGet ? null : checkWrite(request, path);
+  if (refused) return refused;
+
+  const url = `${API}/${path}${isGet ? new URL(request.url).search : ""}`;
+  // Forward the profile/study-year selection headers used by the official app.
+  const base: Record<string, string> = { Accept: "application/json, */*" };
+  for (const h of ["x-profile-id", "x-class-id", ...(isGet ? [] : ["content-type"])]) {
+    const v = request.headers.get(h);
+    if (v) base[h] = v;
+  }
+  // A request body can be read only once, so buffer it: it may have to be sent again after a token refresh.
+  const body = isGet ? undefined : await request.arrayBuffer();
+  if (body && body.byteLength > MAX_BODY) return refuse(413, "Too large", "FileIsTooLarge");
+  const call = (token: string) => fetch(url, { method: request.method, body, redirect: isGet ? "follow" : "manual", headers: { ...base, Authorization: `Bearer ${token}` } });
+  if (!isGet && SEND.test(path) && !(await firstAttempt(new URL(request.url).origin, request.headers.get("x-attempt-id")!)))
+    return refuse(409, "Already being sent", "DuplicateAttempt");
 
   const token = getCookie(request, TOKEN_COOKIE);
   const rt = getCookie(request, REFRESH_COOKIE);
-  let upstream = token ? await get(token) : undefined;
   let cookies: string[] = [];
-
-  if ((!upstream || upstream.status === 401) && rt) {
-    const tokens = await refresh(rt).catch(() => undefined); // undefined = transient error, keep cookies
-    if (tokens) {
-      cookies = sessionCookies(tokens);
-      upstream = await get(tokens.access_token);
-    } else if (tokens === null) cookies = clearCookies();
+  let upstream: Response | undefined;
+  try {
+    if (token) upstream = await call(token);
+    // The only case where a request is repeated. A 401 is refused before E-klase acts on the request, so a write
+    // can't happen twice. Network errors and 5xx are never retried: there the first attempt may have gone through.
+    if ((!upstream || upstream.status === 401) && rt) {
+      const tokens = await refresh(rt).catch(() => undefined); // undefined = transient error, keep cookies
+      if (tokens) {
+        cookies = sessionCookies(tokens);
+        upstream = undefined;
+        upstream = await call(tokens.access_token);
+      } else if (tokens === null) cookies = clearCookies();
+    }
+  } catch {
+    // Keep the rotated refresh token even when the call after it failed.
+    return withCookies(refuse(502, "E-klase did not answer", "UpstreamUnreachable"), cookies);
   }
   if (!upstream) return withCookies(Response.json({ error: "Not logged in" }, { status: 401 }), cookies);
 

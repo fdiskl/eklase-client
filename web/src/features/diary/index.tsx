@@ -1,18 +1,21 @@
 import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { useSearchParams } from "react-router-dom";
-import { addDays, dayMonth, dayMonthShort, fullDate, isoDate, parseDate, sameDay, startOfWeek, weekday } from "../../lib/format";
-import { Card } from "../../ui/Card";
+import { Link, useSearchParams } from "react-router-dom";
+import { cn } from "@/lib/utils";
+import { addDays, dayMonth, dayMonthShort, fullDate, isoDate, parseDate, sameDay, startOfWeek } from "../../lib/format";
+import { useBells } from "../../lib/local";
 import { Button, Chevron } from "../../ui/Controls";
+import { Modal } from "../../ui/Modal";
 import { Page } from "../../ui/Page";
 import { Empty, ErrorState, Loading } from "../../ui/States";
-import { cap, hasContent, realLessons, weekdayAbbr, useTestSchedules, usePrefetchAround, useWeek } from "./data";
-import { DayExtras, DayLessons } from "./DayLessons";
-import { LessonSheet, type OpenLesson } from "./LessonSheet";
-import { homeworkByDue, useNow, type DueTask } from "./plan";
-import type { DiaryDay } from "./types";
+import { GradeSheet } from "../grades/GradeSheet";
+import { hasContent, realLessons, weekdayAbbr, useTestSchedules, usePrefetchAround, useWeek } from "./data";
+import { DayExtras } from "./DayExtras";
+import { DayLessons } from "./DayLessons";
+import { LessonSheet } from "./LessonSheet";
+import { hasBells, homeworkByDue, useNow, type DueTask } from "./plan";
+import type { DiaryDay, OpenLesson } from "./types";
 import { useMedia } from "./useMedia";
 import { WeekGrid } from "./WeekGrid";
-import s from "./Diary.module.css";
 
 /** `?week=YYYY-MM-DD` → that week's Monday (any date in the week is accepted). */
 function parseWeek(v: string | null): Date | null {
@@ -67,31 +70,49 @@ export default function Diary() {
   const range =
     monday.getMonth() === friday.getMonth() ? `${monday.getDate()}.–${dayMonth(friday)}` : `${dayMonthShort(monday)} – ${dayMonthShort(friday)}`;
 
-  return (
-    <Page title="Dienasgrāmata">
-      <nav className={s.weekNav} aria-label="Nedēļas">
-        <Button variant="icon" className={s.navBtn} aria-label="Iepriekšējā nedēļa" onClick={() => goTo(addDays(monday, -7), "prev")}>
-          <Chevron dir="left" />
-        </Button>
-        <p className={s.range} aria-live="polite">
-          {range}
-          {isCurrent && <span className="visually-hidden">, šī nedēļa</span>}
-        </p>
-        <Button variant="icon" className={s.navBtn} aria-label="Nākamā nedēļa" onClick={() => goTo(addDays(monday, 7), "next")}>
-          <Chevron />
-        </Button>
-        {!onToday && (
-          <Button className={s.todayBtn} onClick={goToday}>
-            Šodien
-          </Button>
-        )}
-      </nav>
+  const bells = useBells();
+  const [notes, setNotes] = useState<DiaryDay | null>(null);
 
+  const rangeText = (
+    <span aria-live="polite" className="tabular-nums">
+      {range}
+      {isCurrent && <span className="visually-hidden">, šī nedēļa</span>}
+    </span>
+  );
+
+  return (
+    <Page
+      wide
+      title={<span className="leading-11">Dienasgrāmata</span>}
+      subtitle={desktop ? undefined : rangeText}
+      actions={
+        <nav className="flex items-center gap-1" aria-label="Nedēļas">
+          {desktop && !hasBells(bells) && (
+            <Link to="/profile#zvani" className="mr-3 text-sm font-semibold text-primary hover:underline">
+              Iestatīt zvanu laikus
+            </Link>
+          )}
+          {!onToday && (
+            <Button className="h-11 px-4" onClick={goToday}>
+              Šodien
+            </Button>
+          )}
+          <Button variant="icon" className="size-11" aria-label="Iepriekšējā nedēļa" onClick={() => goTo(addDays(monday, -7), "prev")}>
+            <Chevron dir="left" />
+          </Button>
+          {desktop && <span className="min-w-38 text-center text-[1.0625rem] font-semibold">{rangeText}</span>}
+          <Button variant="icon" className="size-11" aria-label="Nākamā nedēļa" onClick={() => goTo(addDays(monday, 7), "next")}>
+            <Chevron />
+          </Button>
+        </nav>
+      }
+    >
       {q.isError ? (
         <ErrorState error={q.error} retry={() => q.refetch()} />
       ) : desktop ? (
-        <div key={isoDate(monday)} className={s.week} data-dir={dir ?? undefined}>
-          <DesktopWeek days={q.data} schedule={schedule} due={due} onOpen={setOpen} now={now} />
+        // Fill the window under the 44px header row (page padding 32px, header margin 24px), leaving 24px at the bottom.
+        <div key={isoDate(monday)} className={cn("-mb-10 h-[calc(100dvh-124px)] min-h-fit", slide(dir))}>
+          <DesktopWeek days={q.data} schedule={schedule} due={due} onOpen={setOpen} onNotes={setNotes} now={now} />
         </div>
       ) : (
         <PhoneWeek
@@ -112,9 +133,16 @@ export default function Diary() {
       )}
 
       <LessonSheet open={open} onClose={() => setOpen(null)} />
+      <Modal open={!!notes} onClose={() => setNotes(null)} title="Piezīmes" description={notes ? fullDate(notes.date) : undefined}>
+        {notes && <DayExtras day={notes} />}
+      </Modal>
+      <GradeSheet />
     </Page>
   );
 }
+
+/** The only transition: when the user switches week or day, the new one slides in from that side. */
+const slide = (dir: "prev" | "next" | null) => dir && cn("animate-in fade-in duration-200", dir === "next" ? "slide-in-from-right-4" : "slide-in-from-left-4");
 
 type Schedule = ReturnType<typeof useTestSchedules>["data"];
 
@@ -126,29 +154,17 @@ interface WeekProps {
   now: Date;
 }
 
-/** Desktop: the week as a timetable grid, then any notes. */
-function DesktopWeek({ days, schedule, due, onOpen, now }: WeekProps) {
+function DesktopWeek({ days, schedule, due, onOpen, onNotes, now }: WeekProps & { onNotes: (d: DiaryDay) => void }) {
   if (!days) return <Loading lines={10} />;
   const shown = visibleDays(days);
-  const withExtras = shown.filter((d) => d.diaryNotes?.length || d.behaviourEntries?.length);
-  const anyLessons = shown.some((d) => realLessons(d).length);
-  return (
-    <div className={s.desktop}>
-      {anyLessons ? (
-        <WeekGrid days={shown} schedule={schedule} due={due} onOpen={onOpen} now={now} />
-      ) : (
-        <Card>
-          <Empty title={shown.some((d) => d.isEmptyDay || d.lessons?.length) ? "Šonedēļ ir brīvdienas." : "Šai nedēļai stundas nav ierakstītas."} hint="Pārej uz citu nedēļu ar bultiņām augšā." />
-        </Card>
-      )}
-      {withExtras.length > 0 && (
-        <Card title="Piezīmes">
-          {withExtras.map((d) => (
-            <DayExtras key={d.date} day={d} label={cap(weekday(d.date))} />
-          ))}
-        </Card>
-      )}
-    </div>
+  return shown.some((d) => realLessons(d).length) ? (
+    <WeekGrid days={shown} schedule={schedule} due={due} onOpen={onOpen} onNotes={onNotes} now={now} />
+  ) : (
+    <Empty title={shown.some((d) => d.isEmptyDay || d.lessons?.length) ? "Šonedēļ ir brīvdienas." : "Šai nedēļai stundas nav ierakstītas."} hint="Pārej uz citu nedēļu ar bultiņām augšā.">
+      {shown.map((d) => (
+        <DayExtras key={d.date} day={d} />
+      ))}
+    </Empty>
   );
 }
 
@@ -203,7 +219,7 @@ function PhoneWeek({ monday, days, schedule, due, dayIdx, dir, now, setDay, goWe
 
   return (
     <>
-      <div className={s.strip} role="tablist" aria-label="Nedēļas dienas" onKeyDown={onKey}>
+      <div className="mb-6 grid auto-cols-fr grid-flow-col gap-1" role="tablist" aria-label="Nedēļas dienas" onKeyDown={onKey}>
         {strip.map((x, i) => {
           const isToday = sameDay(x.date, now);
           const empty = x.day ? !realLessons(x.day).length : false;
@@ -219,11 +235,18 @@ function PhoneWeek({ monday, days, schedule, due, dayIdx, dir, now, setDay, goWe
               aria-selected={i === selPos}
               aria-controls="day-panel"
               tabIndex={i === selPos ? 0 : -1}
-              className={[s.dayTab, isToday && s.today, empty && s.emptyTab].filter(Boolean).join(" ")}
+              className="grid min-h-18 justify-items-center gap-1 rounded-xl pt-2 pb-2.5 text-muted-foreground hover:bg-accent aria-selected:bg-muted aria-selected:text-foreground"
               onClick={() => setDay(idxs[i], i > selPos ? "next" : "prev")}
             >
-              <span className={s.dayShort}>{weekdayAbbr(x.date)}</span>
-              <span className={s.dayNum}>{x.date.getDate()}</span>
+              <span className={cn("text-sm font-semibold", isToday && "text-foreground")}>{weekdayAbbr(x.date)}</span>
+              <span
+                className={cn(
+                  "grid h-8.5 min-w-8.5 place-items-center rounded-full text-lg font-bold tabular-nums",
+                  isToday ? "bg-urgent text-urgent-foreground" : empty ? "font-medium text-muted-foreground" : "text-foreground",
+                )}
+              >
+                {x.date.getDate()}
+              </span>
               {isToday && <span className="visually-hidden">, šodien</span>}
             </button>
           );
@@ -233,22 +256,21 @@ function PhoneWeek({ monday, days, schedule, due, dayIdx, dir, now, setDay, goWe
         id="day-panel"
         role="tabpanel"
         aria-labelledby={`day-tab-${selPos}`}
-        className={s.panel}
+        className="min-h-[50vh] touch-pan-y"
         onPointerDown={onDown}
         onPointerUp={onUp}
         onPointerCancel={() => (start.current = null)}
       >
-        <div key={`${isoDate(monday)}-${selPos}`} className={s.week} data-dir={dir ?? undefined}>
+        <div key={`${isoDate(monday)}-${selPos}`} className={cn("grid gap-6", slide(dir))}>
           {selected?.day ? (
-            <Card flush title={<span className={s.dayTitle}>{fullDate(selected.day.date)}</span>}>
-              <div className={s.dayBody}>
-                <DayLessons day={selected.day} schedule={schedule} due={due} onOpen={onOpen} now={now} />
-              </div>
-            </Card>
+            <>
+              <h2>{fullDate(selected.day.date)}</h2>
+              <DayLessons day={selected.day} schedule={schedule} due={due} onOpen={onOpen} now={now} />
+              <DayExtras day={selected.day} />
+            </>
           ) : (
             <Loading lines={7} />
           )}
-          {selected?.day && <DayExtras day={selected.day} />}
         </div>
       </section>
     </>

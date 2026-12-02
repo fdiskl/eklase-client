@@ -1,7 +1,8 @@
-// Mail data. Strictly read-only: nothing here calls PATCH /mail/messages/read or any other write.
-import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
+// Reading mail. Nothing here writes: in particular PATCH /mail/messages/read is never called, so opening a message
+// doesn't mark it as read. Writing is in letter.ts.
+import { useInfiniteQuery, useQueries, useQuery, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
 import { ApiError, ek } from "../../lib/api";
-import type { FolderType, MailFolder, MailMessage, Recipient } from "./types";
+import type { FolderType, GroupMember, MailFolder, MailMessage, Recipient, RecipientGroup } from "./types";
 
 export const PAGE_SIZE = 20;
 
@@ -50,13 +51,13 @@ function findLoaded(qc: QueryClient, id: number): MailMessage | undefined {
  * cache and GET /mail/messages/{id} is only used for direct links. That also avoids any chance of the
  * GET changing the read state on the server.
  */
-export function useMessage(id: number) {
+export function useMessage(id: number | null) {
   const qc = useQueryClient();
-  const loaded = findLoaded(qc, id);
+  const loaded = id === null ? undefined : findLoaded(qc, id);
   const q = useQuery({
     queryKey: ["mail", "message", id],
     queryFn: () => ek<MailMessage>(`/mail/messages/${id}`),
-    enabled: !loaded,
+    enabled: id !== null && !loaded,
   });
   return { ...q, data: loaded ?? q.data, isPending: !loaded && q.isPending, isError: !loaded && q.isError };
 }
@@ -77,4 +78,28 @@ export function useRecipients(m: MailMessage | undefined) {
       }
     },
   });
+}
+
+/** Everyone the user may write to, by group. Loaded when the recipient picker opens. */
+export function useRecipientGroups(studyYearId: number | undefined, enabled: boolean) {
+  const on = enabled && studyYearId !== undefined;
+  const groups = useQuery({
+    queryKey: ["mail", "groups", studyYearId],
+    enabled: on,
+    staleTime: Infinity,
+    queryFn: async () => (await ek<RecipientGroup[] | null>("/mail/recipient-groups", { studyYearId })) ?? [],
+  });
+  const members = useQueries({
+    queries: (groups.data ?? []).map((g) => ({
+      queryKey: ["mail", "members", studyYearId, g.id],
+      enabled: on,
+      staleTime: Infinity,
+      queryFn: async () => {
+        const list = (await ek<GroupMember[] | null>(`/mail/recipient-groups/${g.id}/members`, { studyYearId })) ?? [];
+        // The API repeats people.
+        return [...new Map(list.map((m) => [m.id, m])).values()];
+      },
+    })),
+  });
+  return { groups, members };
 }

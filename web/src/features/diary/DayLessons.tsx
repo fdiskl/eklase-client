@@ -1,14 +1,12 @@
-import { parseDate, sameDay, time } from "../../lib/format";
+import { cn } from "@/lib/utils";
+import { parseDate, sameDay } from "../../lib/format";
 import { useBells } from "../../lib/local";
-import { useSubjectColors } from "../../lib/subjects";
-import { Row, Ruled } from "../../ui/List";
-import { Rich } from "../../ui/Rich";
-import { isTestLesson, lessonsOf, scheduledTestFor } from "./data";
-import type { OpenLesson } from "./LessonSheet";
+import { subjectStyle, useSubjectColors } from "../../lib/subjects";
+import { Mark } from "../../ui/Controls";
+import { lessonsOf } from "./data";
 import { Markers } from "./Markers";
-import { hasBells, homeworkForRun, mergeRun, orderedLessons, runNumbers, runsOf, runState, startTime, type DueTask } from "./plan";
-import type { DiaryDay, TestScheduleDay } from "./types";
-import s from "./DayLessons.module.css";
+import { duration, minOf, openRun, orderedLessons, runNumbers, runsOf, runState, runTimes, tintOf, toMin, type DueTask } from "./plan";
+import type { DiaryDay, OpenLesson, TestScheduleDay } from "./types";
 
 interface Props {
   day: DiaryDay;
@@ -19,109 +17,62 @@ interface Props {
   now: Date;
 }
 
-/** A day's lessons as coloured-stripe rows: time or number, subject, room, markers. Past lessons dim, the current one is marked. */
+/** A day from top to bottom: times on the left, lessons as blocks, the one on now outlined. */
 export function DayLessons({ day, schedule, due, onOpen, now }: Props) {
   useSubjectColors();
   const bells = useBells();
-  const timed = hasBells(bells);
   const isToday = sameDay(parseDate(day.date), now);
   const lessons = orderedLessons(day);
+  if (!lessons.length) return <p className="py-10 text-center text-muted-foreground">{emptyText(day)}</p>;
 
-  if (!lessons.length) return <p className={s.empty}>{emptyText(day)}</p>;
-
+  const runs = runsOf(lessons).map((run) => ({ run, state: isToday ? runState(bells, run, now) : null, times: runTimes(bells, run) }));
   return (
-    <Ruled>
-      {runsOf(lessons).map((run, i) => {
-        const l = mergeRun(run);
-        const last = run[run.length - 1].lessonNumber;
-        const scheduled = run.map((x) => scheduledTestFor(schedule, day.date, x)).find(Boolean);
-        const test = run.some((x) => isTestLesson(x, scheduledTestFor(schedule, day.date, x)));
-        const homework = homeworkForRun(run, day.date, due);
-        const state = isToday && timed ? runState(bells, run, now) : null;
-        const start = timed ? startTime(bells, l.lessonNumber) : null;
+    <ol className="grid gap-2">
+      {runs.map(({ run, state, times }, i) => {
+        const o = openRun(run, day.date, schedule, due);
+        const l = o.lesson;
         const room = l.roomNumber?.trim();
+        const meta = [room && `kab. ${room}`, times && `${runNumbers(run)} stunda`, l.isOnlyForCurrentWeek && "izmaiņa"].filter(Boolean).join(", ");
         return (
-          <Row
-            key={`${l.lessonNumber ?? "x"}-${i}`}
-            subject={l.classJournalName}
-            marked={state === "current"}
-            lead={
-              <span className={[s.lead, state === "past" && s.past].filter(Boolean).join(" ")}>
-                {start ? (
-                  <>
-                    <span className={s.time}>{start}</span>
-                    <span className={s.num}>{runNumbers(run)}</span>
-                  </>
-                ) : (
-                  <span className={s.bigNum}>{runNumbers(run)}</span>
-                )}
-                {l.lessonNumber != null && <span className="visually-hidden"> stunda</span>}
-              </span>
-            }
-            trail={
-              <span className={[s.trail, state === "past" && s.past].filter(Boolean).join(" ")}>
-                <Markers subject={l.classJournalName} homework={homework.length} test={test} evaluations={l.evaluations ?? []} />
-                {room && (
-                  <span className={s.room}>
-                    <span className="visually-hidden">kabinets </span>
-                    {room}
-                  </span>
-                )}
-              </span>
-            }
-            onClick={() => onOpen({ lesson: l, date: day.date, test, scheduled, homework, to: last })}
-          >
-            <span className={[s.body, state === "past" && s.past].filter(Boolean).join(" ")}>
-              <span className={s.subject}>{l.classJournalName}</span>
-              {(state === "current" || l.isOnlyForCurrentWeek) && (
-                <span className={s.meta}>
-                  {state === "current" && <b className={s.now}>Tagad</b>}
-                  {state === "current" && l.isOnlyForCurrentWeek && " · "}
-                  {l.isOnlyForCurrentWeek && <span className={s.change}>izmaiņa</span>}
+          <li key={`${l.lessonNumber ?? "x"}-${i}`} className="grid grid-cols-[3.25rem_minmax(0,1fr)] gap-3">
+            <span className="pt-3 leading-tight tabular-nums">
+              {times ? (
+                <>
+                  <span className={cn("block font-semibold", state === "past" && "text-muted-foreground")}>{times[0]}</span>
+                  <span className="block text-sm text-muted-foreground">{times[1]}</span>
+                </>
+              ) : (
+                <span className="block text-lg font-semibold text-muted-foreground">
+                  {runNumbers(run)}
+                  <span className="visually-hidden"> stunda</span>
                 </span>
               )}
-              {state === "past" && <span className="visually-hidden">, beigusies</span>}
             </span>
-          </Row>
+            <button
+              type="button"
+              style={subjectStyle(l.classJournalName)}
+              className={cn("flex min-h-16 items-center gap-3 rounded-xl px-4 py-3 text-left", run.length > 1 && "min-h-22", tintOf(state))}
+              onClick={() => onOpen(o)}
+            >
+              <span className="grid min-w-0 flex-1 gap-0.5">
+                <span className={cn("line-clamp-2 text-[1.0625rem] leading-snug font-semibold wrap-anywhere", state === "past" && "text-muted-foreground")}>{l.classJournalName}</span>
+                {meta && <span className="text-sm text-muted-foreground">{meta}</span>}
+                {state === "current" && times && (
+                  <span className="mt-1 text-sm">
+                    <Mark>Tagad, vēl {duration(toMin(times[1]) - minOf(now))}</Mark>
+                  </span>
+                )}
+                {state === "past" && <span className="visually-hidden">, beigusies</span>}
+              </span>
+              <Markers subject={l.classJournalName} homework={o.homework?.length ?? 0} test={o.test} evaluations={l.evaluations ?? []} />
+            </button>
+          </li>
         );
       })}
-    </Ruled>
+    </ol>
   );
 }
 
 /** Why a day has no lessons. A day whose every slot is "--" is a holiday (e.g. 18 November). */
 export const emptyText = (day: DiaryDay) =>
   day.isEmptyDay || lessonsOf(day).length ? "Brīvdiena, stundu nav." : "Šai dienai stundas nav ierakstītas.";
-
-/** The class teacher's notes and behaviour entries for a day. */
-export function DayExtras({ day, label }: { day: DiaryDay; label?: string }) {
-  const notes = day.diaryNotes ?? [];
-  const behaviour = day.behaviourEntries ?? [];
-  if (!notes.length && !behaviour.length) return null;
-  return (
-    <ul className={s.extras}>
-      {notes.map((n, i) => (
-        <li key={`n${i}`} className={s.extra}>
-          <p className={s.extraHead}>
-            {label && <span className={s.by}>{label}: </span>}Klases audzinātājas piezīme
-          </p>
-          <Rich html={n.text} />
-          <p className={s.by}>
-            {n.teacherName}, {time(n.timeCreated)}
-          </p>
-        </li>
-      ))}
-      {behaviour.map((b, i) => (
-        <li key={`b${i}`} className={[s.extra, b.type === "negative" ? s.negative : s.positive].join(" ")}>
-          <p className={s.extraHead}>
-            {label && <span className={s.by}>{label}: </span>}
-            {b.type === "negative" ? "Aizrādījums" : "Uzslava"}
-            {b.disciplineName && <span className={s.by}> ({b.disciplineName})</span>}
-          </p>
-          <Rich html={b.recordText} />
-          <p className={s.by}>{b.authorName}</p>
-        </li>
-      ))}
-    </ul>
-  );
-}

@@ -13,7 +13,7 @@
   line-height: 1;
   letter-spacing: -0.01em;
   color: var(--c);
-  background: color-mix(in srgb, var(--c) 14%, transparent);
+  background: color-mix(in srgb, var(--c) 13%, var(--sheet));
   flex-shrink: 0;
   white-space: nowrap;
 }

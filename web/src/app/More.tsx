@@ -1,26 +1,24 @@
-import { NavLink } from "react-router-dom";
+import { ChevronRight } from "lucide-react";
+import { Link } from "react-router-dom";
 import { Page } from "../ui/Page";
-import { Ruled } from "../ui/List";
-import { Chevron } from "../ui/Controls";
 import { icons } from "./icons";
 import { NAV } from "./nav";
-import s from "./More.module.css";
 
 /** Phone-only overflow menu for sections not in the tab bar. */
 export default function More() {
   return (
     <Page title="Vairāk">
-      <Ruled>
+      <ul className="overflow-hidden rounded-xl bg-card ring-1 ring-border">
         {NAV.filter((n) => !n.tab).map((n) => (
-          <li key={n.to}>
-            <NavLink to={n.to} className={s.link}>
-              {icons[n.icon]}
-              <span>{n.label}</span>
-              <Chevron />
-            </NavLink>
+          <li key={n.to} className="border-b last:border-b-0">
+            <Link to={n.to} className="flex min-h-15 items-center gap-4 px-4 font-medium hover:bg-accent focus-visible:-outline-offset-2">
+              <span className="text-primary">{icons[n.icon]}</span>
+              <span className="flex-1">{n.label}</span>
+              <ChevronRight aria-hidden size={18} className="text-muted-foreground" />
+            </Link>
           </li>
         ))}
-      </Ruled>
+      </ul>
     </Page>
   );
 }

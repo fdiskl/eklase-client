@@ -1,22 +1,32 @@
 // Time-aware helpers shared by the diary and the Today page: lesson state against the bell schedule,
 // homework by the lesson it's due for, and a ticking clock.
 import { useEffect, useState } from "react";
-import { dayMonthShort, isoDate, parseDate, sameDay, startOfDay } from "../../lib/format";
+import { dayMonthShort, fullDate, isoDate, parseDate, sameDay, startOfDay } from "../../lib/format";
 import type { BellSchedule } from "../../lib/local";
-import { lessonsOf, realLessons, weekdayAbbr } from "./data";
-import type { DiaryDay, HomeTask, Lesson } from "./types";
+import { cap, isTestLesson, lessonsOf, realLessons, scheduledTestFor, weekdayAbbr, weekdayWhen } from "./data";
+import type { DiaryDay, HomeTask, Lesson, OpenLesson, TestScheduleDay } from "./types";
 
-const toMin = (hhmm: string) => {
+export const toMin = (hhmm: string) => {
   const [h, m] = hhmm.split(":").map(Number);
   return h * 60 + m;
 };
-const minOf = (d: Date) => d.getHours() * 60 + d.getMinutes();
+export const minOf = (d: Date) => d.getHours() * 60 + d.getMinutes();
 
 /** Is a bell schedule set? */
 export const hasBells = (b: BellSchedule) => Object.keys(b).length > 0;
 
-/** Start time "08:30" of a lesson number, or null. */
-export const startTime = (b: BellSchedule, n: number | undefined) => (n != null && b[n] ? b[n][0] : null);
+/** ["08:30", "10:00"] of a run of lessons, or null when the bells aren't known. */
+export function runTimes(b: BellSchedule, run: Lesson[]): [string, string] | null {
+  const first = run[0].lessonNumber;
+  const last = run[run.length - 1].lessonNumber;
+  return first != null && last != null && b[first] && b[last] ? [b[first][0], b[last][1]] : null;
+}
+
+/** When a school day starts and ends, or null when the bells aren't known. */
+export const dayTimes = (b: BellSchedule, d: DiaryDay) => {
+  const all = orderedLessons(d).filter((l) => l.lessonNumber != null);
+  return all.length ? runTimes(b, all) : null;
+};
 
 export type LessonState = "past" | "current" | "upcoming";
 
@@ -26,12 +36,6 @@ export function lessonState(b: BellSchedule, n: number | undefined, now: Date): 
   const [s, e] = b[n].map(toMin);
   const m = minOf(now);
   return m >= e ? "past" : m >= s ? "current" : "upcoming";
-}
-
-/** Minutes from `now` until the start ("start") or end ("end") of lesson `n`. */
-export function minutesUntil(b: BellSchedule, n: number | undefined, which: "start" | "end", now: Date): number | null {
-  if (n == null || !b[n]) return null;
-  return toMin(b[n][which === "start" ? 0 : 1]) - minOf(now);
 }
 
 /** "12 min" / "1 h 5 min" */
@@ -58,6 +62,14 @@ export function dueLabel(d: Date | string, now = new Date()) {
   if (n === 2) return "parīt";
   const date = typeof d === "string" ? parseDate(d) : d;
   return `${weekdayAbbr(date)}, ${dayMonthShort(date)}`;
+}
+
+/** "Šodien", "Rīt", "Pirmdien", or the full date. */
+export function dayTitle(iso: string, now: Date) {
+  const n = daysFrom(iso, now);
+  if (n === 0) return "Šodien";
+  if (n === 1) return "Rīt";
+  return n > 1 && n < 7 ? cap(weekdayWhen(parseDate(iso))) : fullDate(iso);
 }
 
 export interface DueTask {
@@ -100,6 +112,13 @@ export function homeworkFor(l: Lesson, date: string, due: Map<string, DueTask[]>
   return list;
 }
 
+/** Subject-tinted surface for lesson blocks (needs `--subj`, see subjectStyle). */
+const TINT = "bg-[color-mix(in_srgb,var(--subj)_16%,var(--sheet))] hover:bg-[color-mix(in_srgb,var(--subj)_26%,var(--sheet))]";
+const TINT_PAST = "bg-[color-mix(in_srgb,var(--subj)_7%,var(--sheet))] hover:bg-[color-mix(in_srgb,var(--subj)_14%,var(--sheet))]";
+const TINT_NOW = "bg-[color-mix(in_srgb,var(--subj)_32%,var(--sheet))] ring-2 ring-foreground";
+
+export const tintOf = (state: LessonState | null) => (state === "current" ? TINT_NOW : state === "past" ? TINT_PAST : TINT);
+
 /** The current time, refreshed every `ms` so "beidzas pēc 12 min" stays right. */
 export function useNow(ms = 30_000) {
   const [now, setNow] = useState(() => new Date());
@@ -109,7 +128,6 @@ export function useNow(ms = 30_000) {
   }, [ms]);
   return now;
 }
-
 
 /**
  * Consecutive lessons of the same subject in the same room (double periods), so compact lists show
@@ -171,3 +189,15 @@ export function runState(b: BellSchedule, run: Lesson[], now: Date): LessonState
 /** Homework for every lesson of a run, without duplicates. */
 export const homeworkForRun = (run: Lesson[], date: string, due: Map<string, DueTask[]> | undefined) =>
   uniq(run.flatMap((l) => homeworkFor(l, date, due)), (h) => h.id);
+
+/** Everything the lesson modal needs for a run of lessons. */
+export function openRun(run: Lesson[], date: string, schedule: TestScheduleDay[] | undefined, due: Map<string, DueTask[]> | undefined): OpenLesson {
+  return {
+    lesson: mergeRun(run),
+    date,
+    test: run.some((l) => isTestLesson(l, scheduledTestFor(schedule, date, l))),
+    scheduled: run.map((l) => scheduledTestFor(schedule, date, l)).find(Boolean),
+    homework: homeworkForRun(run, date, due),
+    to: run[run.length - 1].lessonNumber,
+  };
+}

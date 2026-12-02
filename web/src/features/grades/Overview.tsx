@@ -1,36 +1,41 @@
-import { useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { useState } from "react";
+import { Download, Ellipsis } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
 import { download } from "../../lib/api";
-import { dayMonthShort, fmtNum, plural, relativeDay, startOfDay } from "../../lib/format";
-import { subjectStyle, useSubjectColors } from "../../lib/subjects";
+import { dayMonthShort, plural } from "../../lib/format";
+import { useSubjectColors } from "../../lib/subjects";
 import { SubjectDot } from "../../ui/Card";
 import { Segmented } from "../../ui/Controls";
-import { Grade, gradeColor } from "../../ui/Grade";
+import { Grade } from "../../ui/Grade";
 import { Page } from "../../ui/Page";
 import { Empty, ErrorState, Loading, errorMessage } from "../../ui/States";
-import { Arrow, Compare, deltaText, diffOf } from "./Compare";
+import { ClassView, ScaleSwitch } from "./ClassView";
 import {
-  averages,
+  compareOn,
   gradesOf,
   ratingTotals,
   ratingsByDiscipline,
   subjectSlug,
-  toEntry,
   useJournalReports,
   useJournals,
   useRatings,
   useSelectedPeriod,
-  useSummary,
-  type Comparison,
   type GradeEntry,
   type PeriodOption,
+  type SubjectComparison,
 } from "./data";
+import { Delta, Figure } from "./Delta";
+import { Estimate } from "./Estimate";
 import { fmtAvg } from "./format";
 import { GradeSheet, useGradeParam } from "./GradeSheet";
-import { overallTrend } from "./stats";
-import { Sparkline, TrendChart } from "./Trend";
+import { LineChart } from "./LineChart";
+import { useViewParam } from "./params";
+import { averages, converted, estimate, mean, sortValue, trend, type Averages, type Scored } from "./stats";
+import { GradeList, SubjectModal, useSubjectParam } from "./SubjectModal";
 import type { Journal, JournalReport, RatingsEntry } from "./types";
-import s from "./Overview.module.css";
 
 type SortKey = "abc" | "avg" | "new";
 const SORT_KEY = "ek.grades.sort";
@@ -43,14 +48,17 @@ function loadSort(): SortKey {
   }
 }
 
-interface RowData {
+export interface RowData {
   j: Journal;
   pending: boolean;
   error: unknown;
+  retry: () => void;
   report?: JournalReport;
   grades: GradeEntry[];
-  avg: ReturnType<typeof averages>;
+  avg: Averages;
 }
+
+const ROW = "grid grid-cols-[minmax(0,1fr)_4.75rem_5.25rem] gap-x-2 md:grid-cols-[minmax(0,1fr)_17rem_6rem_6rem] md:gap-x-6";
 
 export default function Overview() {
   useSubjectColors();
@@ -60,6 +68,10 @@ export default function Overview() {
   const list = journals.data ?? [];
   const reports = useJournalReports(list, period.selected);
   const cmp = ratingsByDiscipline(ratings.data);
+  const subject = useSubjectParam();
+  const [, openGrade] = useGradeParam();
+  const [view, setView] = useViewParam("v");
+  const [pickedScale, setScale] = useState<Scored | null>(null);
   const [sort, setSortState] = useState<SortKey>(loadSort);
   const setSort = (k: SortKey) => {
     setSortState(k);
@@ -73,7 +85,7 @@ export default function Overview() {
   const rows: RowData[] = list.map((j, i) => {
     const r = reports[i];
     const grades = gradesOf(r?.data);
-    return { j, pending: !r || r.isPending, error: r?.isError ? r.error : null, report: r?.data, grades, avg: averages(grades) };
+    return { j, pending: !r || r.isPending, error: r?.isError ? r.error : null, retry: () => void r?.refetch(), report: r?.data, grades, avg: averages(grades) };
   });
   const loaded = rows.filter((x) => !x.pending && !x.error);
   const withGrades = sortRows(
@@ -81,14 +93,22 @@ export default function Overview() {
     sort,
   );
   const without = loaded.filter((x) => !x.grades.length);
-  const allLoaded = rows.length > 0 && loaded.length === rows.length;
+  const settled = rows.length > 0 && rows.every((x) => !x.pending);
+  const hasClass = !!ratings.data?.length || (!ratings.isPending && rows.some((r) => r.report?.charts?.decimalChartData || r.report?.charts?.percentChartData));
+  const hasPercent = rows.some((r) => r.avg.percent != null) || !!ratingTotals(ratings.data, "percent");
+  const hasNumeric = rows.some((r) => r.avg.numeric != null) || !!ratingTotals(ratings.data, "numeric");
+  const scale: Scored = hasPercent && hasNumeric ? (pickedScale ?? "numeric") : hasPercent ? "percent" : "numeric";
+  const empty = settled && loaded.length === rows.length && !withGrades.length;
+  const shownView = view === "klase" && (hasClass || ratings.isPending) ? "klase" : view === "jaunakas" ? "jaunakas" : "prieksmeti";
 
   return (
-    <Page title="Atzīmes" actions={period.selected ? <DownloadReport p={period.selected} /> : undefined}>
+    <Page
+      title="Atzīmes"
+      actions={period.selected && !!list.length ? <Menu p={period.selected} sort={sort} setSort={setSort} /> : undefined}
+    >
       {period.options.length > 1 && period.selected && (
-        <div className={s.toolbar}>
+        <div className="mb-7 flex flex-wrap items-center gap-3">
           <Segmented label="Periods" value={period.selected.key} onChange={period.select} options={period.options.map((o) => ({ value: o.key, label: o.label }))} />
-          <span className={s.range}>{periodRange(period.selected)}</span>
         </div>
       )}
 
@@ -100,134 +120,122 @@ export default function Overview() {
         <ErrorState error={journals.error} retry={() => journals.refetch()} />
       ) : !list.length ? (
         <Empty title="Nav neviena priekšmeta žurnāla." hint="Kad skola pievienos tevi priekšmetu žurnāliem, atzīmes parādīsies šeit." />
+      ) : settled && !loaded.length ? (
+        <ErrorState error={rows[0].error} retry={() => rows.forEach((r) => r.retry())} />
+      ) : empty ? (
+        <Empty title="Šajā periodā vēl nav atzīmju." hint={period.options.length > 1 ? "Izvēlies citu periodu augšā." : undefined} />
       ) : (
         <>
-          <Hero rows={rows} allLoaded={allLoaded} ratings={ratings.data} ratingsPending={ratings.isPending} p={period.selected!} />
-          <Recent />
-          <section className={s.section} aria-labelledby="subjects-h">
-            <div className={s.sectionHead}>
-              <h2 id="subjects-h">Priekšmeti</h2>
-              {withGrades.length > 1 && (
-                <Segmented
-                  label="Kārtot priekšmetus"
-                  value={sort}
-                  onChange={setSort}
-                  options={[
-                    { value: "abc", label: "A–Z" },
-                    { value: "avg", label: "Vidējā" },
-                    { value: "new", label: "Jaunākās" },
-                  ]}
-                />
-              )}
-            </div>
-            {allLoaded && !withGrades.length ? (
-              <Empty title="Šajā periodā vēl nav atzīmju." hint="Izvēlies citu periodu augšā." />
-            ) : (
-              <ul className={s.grid}>
+          <Headline rows={rows} settled={settled} ratings={ratings.data} ratingsPending={ratings.isPending} p={period.selected!} scale={scale} setScale={hasPercent && hasNumeric && shownView !== "klase" ? setScale : undefined} />
+
+          <div className="mt-9 mb-3 flex flex-wrap items-center justify-between gap-3">
+            <Segmented
+              label="Skats"
+              value={shownView}
+              onChange={(v) => setView(v === "prieksmeti" ? null : v)}
+              options={[
+                { value: "prieksmeti", label: "Priekšmeti" },
+                ...(hasClass ? [{ value: "klase", label: "Klasē" }] : []),
+                { value: "jaunakas", label: "Jaunākās" },
+              ]}
+            />
+            {shownView === "klase" && hasPercent && hasNumeric && <ScaleSwitch value={scale} onChange={setScale} />}
+          </div>
+
+          {shownView === "klase" ? (
+            <ClassView rows={rows} ratings={ratings.data} pending={ratings.isPending} scale={scale} onOpen={(id) => subject.open(id, { t: "klase" })} />
+          ) : shownView === "jaunakas" ? (
+            <Recent rows={rows} settled={settled} onOpen={openGrade} />
+          ) : (
+            <>
+              <div className={cn(ROW, "border-b py-2 text-xs text-muted-foreground sm:px-2")}>
+                <span>Priekšmets</span>
+                <span className="max-md:hidden">Pēdējie vērtējumi</span>
+                <span className="text-right">Atzīmes</span>
+                <span className="text-right">Procenti</span>
+              </div>
+              <ul className="divide-y">
                 {withGrades.map((x) => (
-                  <SubjectCard key={subjectSlug(x.j)} row={x} p={period.selected!} cmp={cmp.get(x.j.journalId.disciplineId)} />
+                  <SubjectRow key={subjectSlug(x.j)} row={x} cmp={cmp.get(x.j.journalId.disciplineId)} ratingsPending={ratings.isPending} onOpen={() => subject.open(subjectSlug(x.j))} onGrade={openGrade} />
                 ))}
               </ul>
-            )}
-            {without.length > 0 && (
-              <p className={s.without}>
-                Bez atzīmēm šajā periodā:{" "}
-                {without.map((x, i) => (
-                  <span key={subjectSlug(x.j)}>
-                    {i > 0 && ", "}
-                    <Link to={`/grades/${subjectSlug(x.j)}?p=${period.selected!.key}`}>{x.j.name}</Link>
-                  </span>
-                ))}
-                .
-              </p>
-            )}
-          </section>
+              {hasClass && <p className="mt-4 text-xs text-muted-foreground">Zem vidējās redzama starpība ar klases vidējo.</p>}
+              {without.length > 0 && (
+                <p className="mt-4 text-sm text-muted-foreground">
+                  Bez atzīmēm:{" "}
+                  {without.map((x, i) => (
+                    <span key={subjectSlug(x.j)}>
+                      {i > 0 && ", "}
+                      <button type="button" className="underline-offset-2 hover:text-foreground hover:underline" onClick={() => subject.open(subjectSlug(x.j))}>
+                        {x.j.name}
+                      </button>
+                    </span>
+                  ))}
+                </p>
+              )}
+            </>
+          )}
         </>
       )}
+      <SubjectModal />
       <GradeSheet />
     </Page>
   );
 }
 
-const periodRange = (p: PeriodOption) => `${dayMonthShort(p.from)}–${dayMonthShort(p.to)}`;
-
-/** Lead with the 1–10 scale; percent-only subjects lead with the percentage. */
-function primaryOf(avg: RowData["avg"]) {
-  if (avg.numeric != null) return { scale: "numeric" as const, value: avg.numeric };
-  if (avg.percent != null) return { scale: "percent" as const, value: avg.percent };
-  return null;
-}
-
 function sortRows(rows: RowData[], key: SortKey) {
   const byName = (a: RowData, b: RowData) => a.j.name.localeCompare(b.j.name, "lv");
-  const avgOf = (r: RowData) => {
-    const p = primaryOf(r.avg);
-    return p ? (p.scale === "percent" ? p.value / 10 : p.value) : -1;
-  };
   const lastOf = (r: RowData) => r.grades[r.grades.length - 1]?.date ?? "";
   return [...rows].sort((a, b) => {
-    if (key === "avg") return avgOf(b) - avgOf(a) || byName(a, b);
+    if (key === "avg") return sortValue(b.grades) - sortValue(a.grades) || byName(a, b);
     if (key === "new") return lastOf(b).localeCompare(lastOf(a)) || byName(a, b);
     return byName(a, b);
   });
 }
 
-function percentTotal(ratings: RatingsEntry[] | null | undefined): Comparison | null {
-  const c = ratings?.find((r) => r.type === "Percent")?.charts.averageEvaluationsByDisciplineChart;
-  if (!c?.averageStudentEvaluationTotal || !c.averageClassEvaluationTotal) return null;
-  return { student: c.averageStudentEvaluationTotal.value, klass: c.averageClassEvaluationTotal.value };
-}
+// ---------------------------------------------------------------- headline
 
-// ---------------------------------------------------------------- hero
-
-function Hero({ rows, allLoaded, ratings, ratingsPending, p }: { rows: RowData[]; allLoaded: boolean; ratings: RatingsEntry[] | null | undefined; ratingsPending: boolean; p: PeriodOption }) {
-  const subjectAvgs = rows.map((x) => x.avg.numeric).filter((n): n is number => n != null);
-  const own = subjectAvgs.length ? subjectAvgs.reduce((a, b) => a + b, 0) / subjectAvgs.length : null;
-  const totals = ratingTotals(ratings);
-  const pct = percentTotal(ratings);
-  // E-klase's own total (mean of subject averages) when available; ours otherwise, once every subject is in.
-  const value = totals?.student ?? (allLoaded && !ratingsPending ? own : null);
-  const trend = allLoaded ? overallTrend(rows.map((x) => x.grades)) : [];
-
-  if (value == null && (!allLoaded || ratingsPending))
+function Headline({ rows, settled, ratings, ratingsPending, p, scale, setScale }: { rows: RowData[]; settled: boolean; ratings: RatingsEntry[] | null | undefined; ratingsPending: boolean; p: PeriodOption; scale: Scored; setScale?: (s: Scored) => void }) {
+  if (!settled || ratingsPending)
     return (
-      <div className={s.hero} aria-busy>
-        <Loading lines={3} />
+      <div className="min-h-64" aria-busy>
+        <Loading lines={4} />
       </div>
     );
-  if (value == null) return null;
+  const of = (s: Scored) => {
+    const total = ratingTotals(ratings, s);
+    // E-klase's own total (mean of subject averages) when available; the same sum done here otherwise.
+    return { total, value: total?.student ?? mean(rows.map((r) => r.avg[s]).filter((n): n is number => n != null)) };
+  };
+  const numeric = of("numeric");
+  const percent = of("percent");
+  if (numeric.value == null && percent.value == null) return null;
+  // Our estimate, built like the totals: the mean of the subjects' estimates.
+  const hasBoth = numeric.value != null && percent.value != null;
+  const est = hasBoth ? mean(rows.map((r) => estimate(r.grades) ?? mean(converted(r.grades))).filter((n): n is number => n != null)) : null;
+  const line = trend(
+    rows.map((r) => r.grades),
+    scale,
+  );
+  const current = scale === "percent" ? percent : numeric;
 
-  const shown = fmtNum(value, 2);
   return (
-    <section className={s.hero} aria-label="Kopējā vidējā atzīme">
-      <div className={s.heroTop}>
-        <div className={s.heroMain}>
-          <p className={s.heroLabel}>Vidējā atzīme</p>
-          <p className={s.heroValue} style={{ color: gradeColor(shown) }}>
-            {shown}
-          </p>
-          {allLoaded && <p className={s.heroMeta}>no {plural(subjectAvgs.length, "priekšmeta", "priekšmetiem")}</p>}
+    <section aria-label="Vidējie kopā" className="grid gap-x-12 gap-y-6 lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)]">
+      <div className="grid content-start gap-4">
+        <div className="grid grid-cols-2 gap-x-6">
+          {numeric.value != null && <Figure big label="Vidējā atzīme" value={numeric.value} scale="numeric" klass={numeric.total?.klass} />}
+          {percent.value != null && <Figure big label="Vidēji procentos" value={percent.value} scale="percent" klass={percent.total?.klass} />}
         </div>
-        {totals && (
-          <div className={s.heroClass}>
-            <p className={s.heroLabel}>Klases vidējā</p>
-            <p className={s.heroClassValue}>{fmtNum(totals.klass, 2)}</p>
-            <p className={s.delta}>
-              <Arrow d={diffOf(totals.student, totals.klass, "numeric")} />
-              {deltaText(totals.student, totals.klass, "numeric")}
-            </p>
-          </div>
-        )}
+        {est != null && <Estimate value={est} />}
       </div>
-      {trend.length > 1 && (
-        <div className={s.heroChart}>
-          <TrendChart points={trend} from={p.from} to={p.to} />
+      {line.length > 0 && (
+        <div>
+          <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-medium text-muted-foreground">Vidējā laika gaitā</h2>
+            {setScale && <ScaleSwitch value={scale} onChange={setScale} />}
+          </div>
+          <LineChart key={scale} label={scale === "percent" ? "Vidēji procentos laika gaitā" : "Vidējā atzīme laika gaitā"} scale={scale} from={p.from} to={p.to} avg={line} classAvg={current.total?.klass} height={150} />
         </div>
-      )}
-      {pct && (
-        <p className={s.heroPct}>
-          Procentu vērtējumi: tev <b className="tnum">{fmtAvg(pct.student, "percent")}</b>, klasē <span className="tnum">{fmtAvg(pct.klass, "percent")}</span>
-        </p>
       )}
     </section>
   );
@@ -235,147 +243,118 @@ function Hero({ rows, allLoaded, ratings, ratingsPending, p }: { rows: RowData[]
 
 // ---------------------------------------------------------------- subjects
 
-function SubjectCard({ row, p, cmp }: { row: RowData; p: PeriodOption; cmp?: { numeric?: Comparison; percent?: Comparison } }) {
-  const { j, grades, avg, pending, error, report } = row;
-  const primary = primaryOf(avg);
-  const scale = primary?.scale;
-  // Class average: /evaluation-ratings first (matches the hero), the journal report's chart otherwise.
-  const chart = scale === "numeric" ? report?.charts?.decimalChartData : scale === "percent" ? report?.charts?.percentChartData : null;
-  const klass = scale ? (cmp?.[scale]?.klass ?? chart?.averageClassEvaluation?.value ?? null) : null;
-  const series = scale ? grades.filter((g) => g.scale === scale && g.n != null).map((g) => g.n!) : [];
-  const last5 = grades.slice(-5);
-  const lastDate = grades[grades.length - 1]?.date;
-  const shown = primary ? fmtAvg(primary.value, primary.scale) : null;
-
-  let body: ReactNode;
-  if (pending) body = <span className={s.skeleton} aria-label="Ielādē" />;
-  else if (error) body = <span className={s.cardError}>{errorMessage(error)}</span>;
-  else
-    body = (
-      <>
-        <Sparkline values={series} min={scale === "percent" ? 0 : 1} max={scale === "percent" ? 100 : 10} />
-        <span className={s.cardFoot}>
-          <span className={s.pills} aria-hidden>
-            {last5.map((g) => (
-              <Grade key={g.id} value={g.value} test={g.isTest} size="sm" />
+function SubjectRow({ row, cmp, ratingsPending, onOpen, onGrade }: { row: RowData; cmp?: SubjectComparison; ratingsPending: boolean; onOpen: () => void; onGrade: (id: number) => void }) {
+  const { j, grades, avg, pending, error, report, retry } = row;
+  const last = grades.slice(-6);
+  return (
+    <li className={cn(ROW, "relative items-center gap-y-1.5 py-2.5 hover:bg-accent sm:px-2")}>
+      <button type="button" onClick={onOpen} className="flex min-h-8 min-w-0 items-center gap-2.5 text-left font-medium after:absolute after:inset-0">
+        <SubjectDot name={j.name} />
+        <span className="line-clamp-2 leading-snug">{j.name}</span>
+      </button>
+      {pending ? (
+        <span className="col-span-2 h-4 animate-pulse rounded bg-muted md:col-span-3" aria-label="Ielādē" />
+      ) : error ? (
+        <span className="relative z-10 col-span-full flex flex-wrap items-center gap-2 text-sm text-destructive md:col-span-3">
+          {errorMessage(error)}
+          <Button size="sm" variant="outline" onClick={retry} className="text-foreground">
+            Mēģināt vēlreiz
+          </Button>
+        </span>
+      ) : (
+        <>
+          <span className="flex flex-wrap gap-1 max-md:order-last max-md:col-span-3 max-md:pl-5">
+            {last.map((g) => (
+              <button
+                key={g.id}
+                type="button"
+                onClick={() => onGrade(g.id)}
+                aria-label={`${j.name}, ${g.lessonType}, ${dayMonthShort(g.date)}: ${g.value}`}
+                className="relative z-10 rounded-lg hover:ring-2 hover:ring-ring pointer-coarse:pointer-events-none"
+              >
+                <Grade value={g.value} test={g.isTest} size="sm" />
+              </button>
             ))}
           </span>
-          {klass != null && primary && <Compare student={primary.value} klass={klass} scale={primary.scale} />}
-        </span>
-      </>
-    );
-
-  return (
-    <li>
-      <Link to={`/grades/${subjectSlug(j)}?p=${p.key}`} className={s.card} style={subjectStyle(j.name)}>
-        <span className={s.cardHead}>
-          <span className={s.cardTitle}>
-            <span className={s.cardName}>{j.name}</span>
-            {!pending && !error && (
-              <span className={s.cardMeta}>
-                {plural(grades.length, "vērtējums", "vērtējumi")}
-                {lastDate && <>, pēdējais {dayMonthShort(lastDate)}</>}
+          {(["numeric", "percent"] as const).map((s) => {
+            const value = avg[s];
+            const klass = ratingsPending ? undefined : compareOn(s, cmp, report)?.klass;
+            return (
+              <span key={s} className="flex flex-col items-end">
+                {value != null && (
+                  <>
+                    <span className="font-semibold tabular-nums">
+                      <span className="visually-hidden">{s === "numeric" ? "Vidējā atzīme " : "Vidēji procentos "}</span>
+                      {fmtAvg(value, s)}
+                    </span>
+                    {klass != null && (
+                      <span className="text-xs">
+                        <span className="visually-hidden">pret klasi </span>
+                        <Delta from={klass} to={value} scale={s} />
+                      </span>
+                    )}
+                  </>
+                )}
               </span>
-            )}
-          </span>
-          {shown && (
-            <span className={s.cardAvg} style={{ color: gradeColor(shown) }}>
-              <span className="visually-hidden">Vidējā </span>
-              {shown}
-            </span>
-          )}
-        </span>
-        {body}
-        {avg.numeric != null && avg.percent != null && <span className={s.cardPct}>Procentos {fmtAvg(avg.percent, "percent")}</span>}
-        {!pending && !error && (
-          <span className="visually-hidden">
-            Pēdējie vērtējumi: {last5.map((g) => `${g.value}${g.isTest ? " (pārbaudes darbs)" : ""}`).join(", ")}.
-          </span>
-        )}
-      </Link>
+            );
+          })}
+        </>
+      )}
     </li>
   );
 }
 
 // ---------------------------------------------------------------- recent
 
-/** "šodien" / "vakar" / "26. nov." */
-function recentDate(iso: string) {
-  const days = Math.round((startOfDay(new Date()).getTime() - startOfDay(new Date(iso)).getTime()) / 86_400_000);
-  return days <= 1 ? relativeDay(iso) : dayMonthShort(iso);
-}
+const PAGE = 20;
 
-function Recent() {
-  const q = useSummary();
-  const [, open] = useGradeParam();
-  const items = (q.data?.evaluations ?? []).filter((e) => !e.isNonAttendance).slice(0, 12);
-  if (q.isPending) return <Loading lines={2} />;
-  if (q.isError || !items.length) return null;
+/** Every grade of the period, most recently entered first. */
+function Recent({ rows, settled, onOpen }: { rows: RowData[]; settled: boolean; onOpen: (id: number) => void }) {
+  const [n, setN] = useState(PAGE);
+  if (!settled) return <Loading lines={6} />;
+  const items = rows.flatMap((r) => r.grades.map((g) => ({ g, name: r.j.name }))).sort((a, b) => b.g.created.localeCompare(a.g.created) || b.g.id - a.g.id);
+  const names = new Map(items.map(({ g, name }) => [g, name]));
   return (
-    <section className={s.section} aria-labelledby="recent-h">
-      <div className={s.sectionHead}>
-        <h2 id="recent-h">Jaunākās atzīmes</h2>
-      </div>
-      <ul className={s.recent}>
-        {items.map((e) => {
-          const g = toEntry(e);
-          const subject = e.disciplineName ?? "";
-          return (
-            <li key={e.id}>
-              <button type="button" className={s.recentItem} onClick={() => open(e.id)}>
-                <span className={s.recentTop}>
-                  <Grade value={g.value} test={g.isTest} label={`${subject}, ${g.lessonType}`} />
-                  <span className={s.recentDate}>{recentDate(e.timeCreated)}</span>
-                </span>
-                <span className={s.recentSubject}>
-                  <SubjectDot name={subject} size={8} />
-                  <span>{subject}</span>
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
+    <>
+      <GradeList grades={items.slice(0, n).map((x) => x.g)} subjectOf={(g) => names.get(g) ?? ""} onOpen={onOpen} />
+      {items.length > n && (
+        <Button variant="outline" className="mt-4 pointer-coarse:h-11" onClick={() => setN(items.length)}>
+          Rādīt vēl {plural(items.length - n, "vērtējumu", "vērtējumus")}
+        </Button>
+      )}
+    </>
   );
 }
 
-// ---------------------------------------------------------------- PDF
+// ---------------------------------------------------------------- menu
 
-function DownloadReport({ p }: { p: PeriodOption }) {
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const label = busy ? "Gatavo atzīmju izrakstu…" : `Lejupielādēt atzīmju izrakstu (PDF), ${periodRange(p)}`;
+function Menu({ p, sort, setSort }: { p: PeriodOption; sort: SortKey; setSort: (k: SortKey) => void }) {
+  const pdf = () =>
+    toast.promise(download("/evaluation-reports", { from: p.from, to: p.to }, `atzimes-${p.from}-${p.to}.pdf`), {
+      loading: "Gatavo atzīmju izrakstu…",
+      success: "Atzīmju izraksts lejupielādēts.",
+      error: (e) => `Neizdevās lejupielādēt: ${errorMessage(e)}`,
+    });
   return (
-    <div className={s.download}>
-      <button
-        type="button"
-        className={s.iconBtn}
-        disabled={busy}
-        aria-label={label}
-        title={label}
-        onClick={async () => {
-          setBusy(true);
-          setErr(null);
-          try {
-            await download("/evaluation-reports", { from: p.from, to: p.to }, `atzimes-${p.from}-${p.to}.pdf`);
-          } catch (e) {
-            setErr(errorMessage(e));
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
-        </svg>
-        <span className={s.iconText}>{busy ? "Gatavo…" : "PDF"}</span>
-      </button>
-      {err && (
-        <p className={s.downloadErr} role="alert">
-          Neizdevās lejupielādēt: {err}
-        </p>
-      )}
-    </div>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon-lg" aria-label="Kārtošana un izraksts" className="text-muted-foreground pointer-coarse:size-11">
+          <Ellipsis aria-hidden />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-56">
+        <DropdownMenuLabel className="text-muted-foreground">Kārtot priekšmetus</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={sort} onValueChange={(v) => setSort(v as SortKey)}>
+          <DropdownMenuRadioItem value="abc">Pēc nosaukuma</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="avg">Pēc vidējās</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="new">Pēc jaunākās atzīmes</DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={pdf} className="pointer-coarse:min-h-11">
+          <Download aria-hidden />
+          Atzīmju izraksts (PDF)
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

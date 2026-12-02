@@ -50,16 +50,6 @@ export interface Evaluation {
   hasComments: boolean;
 }
 
-/** /evaluations/summary items carry the subject name too. */
-export interface SummaryEvaluation extends Evaluation {
-  disciplineName: string;
-}
-
-export interface EvaluationsSummary {
-  evaluations: SummaryEvaluation[] | null;
-  nonAttendances: unknown[] | null;
-}
-
 export interface ThirdPartyEvent {
   applicationId?: string | number;
   name: string;
@@ -115,4 +105,16 @@ export interface ScheduledTest {
 export interface TestScheduleDay {
   date: string;
   scheduledTests: ScheduledTest[] | null;
+}
+
+/** What a lesson modal shows. */
+export interface OpenLesson {
+  lesson: Lesson;
+  date: string;
+  test: boolean;
+  scheduled?: ScheduledTest;
+  /** Homework due for (or given in) this lesson; defaults to the lesson's own homeTasks. */
+  homework?: HomeTask[];
+  /** Last lesson number when `lesson` stands for a double period (see mergeRun). */
+  to?: number;
 }

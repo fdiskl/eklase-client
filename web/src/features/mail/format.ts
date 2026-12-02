@@ -31,6 +31,11 @@ export function inlineRecipients(m: MailMessage): Recipient[] {
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
+/** Who a message is from, for display. */
+export const sender = (m: MailMessage) => (isSystem(m) ? { name: "E-klase", role: "sistēmas ziņojums" } : person(m.authorName));
+
+export const subjectOf = (m: MailMessage) => m.subject?.trim() || "Bez tēmas";
+
 /** Compact list date: "15:55" today, "vakar", "Pr" this week, "30. nov." this year, "30.11.2025" before. */
 export function listDate(s: string, now = new Date()): string {
   const d = parseDate(s);

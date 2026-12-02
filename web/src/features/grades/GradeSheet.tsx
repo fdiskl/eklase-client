@@ -1,39 +1,39 @@
-import { useSearchParams } from "react-router-dom";
+import { useState } from "react";
 import { dayMonthShort, fmtNum, fullDate, num, time } from "../../lib/format";
 import { plainText } from "./text";
 import { Chevron, Tag } from "../../ui/Controls";
 import { Grade, gradeColor } from "../../ui/Grade";
 import { subjectStyle, useSubjectColors } from "../../lib/subjects";
 import { Rich } from "../../ui/Rich";
-import { Sheet } from "../../ui/Sheet";
+import { Modal } from "../../ui/Modal";
 import { ErrorState, Loading } from "../../ui/States";
-import { scaleOf, useEvaluation, useTestReport } from "./data";
+import { useEvaluation, useTestReport } from "./data";
+import { fmtAvg } from "./format";
+import { useModalParam } from "./params";
+import { scaleOf } from "./stats";
 import type { EvaluationDetail, TestReport } from "./types";
 import s from "./GradeSheet.module.css";
 
-/** The open grade lives in `?g=<evaluationId>` so it survives reloads and can be shared. */
+/** The open grade lives in `?g=<evaluationId>` on any route, so it survives reloads, can be shared, and Back closes it. */
 export function useGradeParam() {
-  const [params, setParams] = useSearchParams();
-  const id = params.get("g");
-  const set = (v: number | null) =>
-    setParams((prev) => {
-      const n = new URLSearchParams(prev);
-      if (v == null) n.delete("g");
-      else n.set("g", String(v));
-      return n;
-    });
-  return [id && /^\d+$/.test(id) ? Number(id) : null, set] as const;
+  const { value, open, close } = useModalParam("g");
+  const set = (v: number | null) => (v == null ? close() : open(String(v)));
+  return [value && /^\d+$/.test(value) ? Number(value) : null, set] as const;
 }
 
+/** One grade in a modal. Mount it after any modal it may open on top of. */
 export function GradeSheet() {
   useSubjectColors();
   const [id, setId] = useGradeParam();
-  const q = useEvaluation(id);
+  // Keep the last grade on screen while the dialog fades out.
+  const [shown, setShown] = useState(id);
+  if (id != null && id !== shown) setShown(id);
+  const q = useEvaluation(shown);
   const title = q.data?.lesson.disciplineName ?? "Atzīme";
   return (
-    <Sheet open={id != null} onClose={() => setId(null)} title={title}>
+    <Modal open={id != null} onClose={() => setId(null)} title={title}>
       {q.isPending ? <Loading lines={6} /> : q.isError ? <ErrorState error={q.error} retry={() => q.refetch()} /> : <Detail d={q.data} />}
-    </Sheet>
+    </Modal>
   );
 }
 
@@ -118,6 +118,7 @@ function Distribution({ stats, value }: { stats: NonNullable<EvaluationDetail["s
   const avg = num(stats.averageClassEvaluation);
   const percent = scaleOf(value) === "percent";
   const mine = num(value);
+  const avgAt = avg == null ? 0 : Math.min(100, Math.max(0, percent ? avg : (avg - 0.5) * 10));
   // Numeric grades: one column per value 1–10. Percent: ten 10%-wide bins.
   const bins = percent
     ? Array.from({ length: 10 }, (_, i) => ({ label: `${i * 10}`, color: gradeColor(`${i * 10 + 5}%`), test: (v: number) => (i === 9 ? v >= 90 : v >= i * 10 && v < i * 10 + 10) }))
@@ -136,7 +137,7 @@ function Distribution({ stats, value }: { stats: NonNullable<EvaluationDetail["s
       <p className={s.statLine}>
         {avg != null && (
           <>
-            Vidējā <b className="tnum">{percent ? `${fmtNum(avg, 1)}%` : fmtNum(avg, 2)}</b>
+            Vidējā <b className="tnum">{fmtAvg(avg, percent ? "percent" : "numeric")}</b>
           </>
         )}
         {stats.studentPlace > 0 && (
@@ -147,6 +148,11 @@ function Distribution({ stats, value }: { stats: NonNullable<EvaluationDetail["s
         )}
       </p>
       <div className={s.hist} role="img" aria-label={summary}>
+        {avg != null && (
+          <span className={s.avgLine} aria-hidden style={{ left: `${avgAt}%` }}>
+            <span style={{ transform: `translateX(-${avgAt}%)` }}>vidējā {fmtAvg(avg, percent ? "percent" : "numeric")}</span>
+          </span>
+        )}
         {bins.map((b, i) => (
           <div key={b.label} className={[s.col, i === mineBin && s.colMine].filter(Boolean).join(" ")} aria-hidden style={{ color: b.color }}>
             <span className={s.count}>{counts[i] || ""}</span>

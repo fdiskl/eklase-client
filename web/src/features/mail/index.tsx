@@ -1,15 +1,24 @@
-// Pasts (read-only). URLs: /mail?f=<folder>&q=<search> for the list, /mail/<id>?f=… for a message.
-// Phone: list and message are separate pages. Desktop (≥900px): list on the left, message on a sheet.
-import { useEffect, useRef } from "react";
-import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Chevron, Segmented } from "../../ui/Controls";
+// Pasts. URLs: /mail?f=<folder>&q=<search> for the list, /mail/<id>?f=… for a message.
+// Desktop (≥900px): list on the left, message beside it. Narrower: the message opens in a modal over the list.
+// The composer is a modal over either; opening it writes nothing to E-klase.
+import { useQueryClient } from "@tanstack/react-query";
+import { PenLine } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { toast } from "sonner";
+import { ek } from "../../lib/api";
+import { useUser } from "../../lib/queries";
+import { Button, Segmented } from "../../ui/Controls";
+import { Page } from "../../ui/Page";
 import { Empty } from "../../ui/States";
+import { Compose } from "./Compose";
+import { draftSeed, loadBackup, newSeed, type ComposeSeed } from "./letter";
 import { FOLDERS, folderBySlug, folderQs, type FolderDef } from "./folders";
 import { MailList } from "./MailList";
-import { MessageView } from "./MessageView";
+import { ReaderModal, ReaderPane } from "./Message";
 import { useFolderIds, useFolders } from "./queries";
+import type { MailMessage } from "./types";
 import { useMedia } from "./useMedia";
-import s from "./Mail.module.css";
 
 function FolderTabs({ folder }: { folder: FolderDef }) {
   const navigate = useNavigate();
@@ -28,7 +37,7 @@ function FolderTabs({ folder }: { folder: FolderDef }) {
   }, [folder.slug]);
 
   return (
-    <div ref={ref} className={s.tabs}>
+    <div ref={ref} className="mb-5 max-w-full min-w-0">
       <Segmented
         label="Mapes"
         value={folder.slug}
@@ -38,7 +47,7 @@ function FolderTabs({ folder }: { folder: FolderDef }) {
           label:
             f.slug === "unread" && unreadCount > 0 ? (
               <>
-                {f.label} <span className={s.badge}>{unreadCount}</span>
+                {f.label} <span className="ml-0.5 rounded-full bg-urgent px-1.5 py-px text-xs font-semibold text-urgent-foreground tabular-nums">{unreadCount}</span>
               </>
             ) : (
               f.label
@@ -49,81 +58,83 @@ function FolderTabs({ folder }: { folder: FolderDef }) {
   );
 }
 
-function BackLink({ folder }: { folder: FolderDef }) {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const [sp] = useSearchParams();
-  const fromList = (location.state as { fromList?: boolean } | null)?.fromList;
-  const qs = sp.toString();
-  return (
-    <Link
-      to={`/mail${qs ? `?${qs}` : ""}`}
-      className={s.back}
-      onClick={(e) => {
-        // Came from the list: step back in history so the back stack stays tidy.
-        if (fromList) {
-          e.preventDefault();
-          navigate(-1);
-        }
-      }}
-    >
-      <Chevron dir="left" />
-      {folder.label}
-    </Link>
-  );
-}
-
 export default function Mail() {
   const params = useParams();
   const [sp] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
   const wide = useMedia("(min-width: 900px)");
+  const user = useUser().data?.userPublicId ?? "";
+  // Text left unsaved by a reload or an expired session opens again.
+  const [compose, setCompose] = useState<ComposeSeed | null>(() => loadBackup(user));
   const rest = (params["*"] ?? "").replace(/\/+$/, "");
   const folder = folderBySlug(sp.get("f"));
   const id = /^\d+$/.test(rest) ? Number(rest) : null;
 
-  // Phone: a message is its own page — start at the top and move focus to its heading.
+  // Going elsewhere in the app closes the composer (it blocks navigation itself while there is unsaved text).
+  const here = location.pathname + location.search;
+  const opened = useRef(here);
   useEffect(() => {
-    if (id === null || wide) return;
-    window.scrollTo(0, 0);
-    const t = setTimeout(() => document.getElementById("msg-subject")?.focus({ preventScroll: true }), 0);
-    return () => clearTimeout(t);
-  }, [id, wide]);
+    if (opened.current !== here) setCompose(null);
+    opened.current = here;
+  }, [here]);
+
+  // Drafts are read fresh, so continuing one never overwrites a newer version with a cached one.
+  const openDraft = async (draftId: number) => {
+    try {
+      const m = await qc.fetchQuery({ queryKey: ["mail", "message", draftId], queryFn: () => ek<MailMessage>(`/mail/messages/${draftId}`), staleTime: 0 });
+      setCompose(draftSeed(m));
+    } catch {
+      toast.error("Melnrakstu neizdevās atvērt. Mēģini vēlreiz.");
+    }
+  };
+  const onCompose = (seed: ComposeSeed) => {
+    if (seed.draftId !== null) void openDraft(seed.draftId);
+    else setCompose(seed);
+  };
+
+  const closeMessage = () => {
+    // Came from the list: step back in history so the back stack stays tidy.
+    if ((location.state as { fromList?: boolean } | null)?.fromList) navigate(-1);
+    else navigate(`/mail${location.search}`);
+  };
 
   if (rest && id === null) return <Navigate to={`/mail${folderQs(folder)}`} replace />;
 
-  if (!wide && id !== null) {
-    return (
-      <div className={s.phoneReader}>
-        <nav className={s.backBar} aria-label="Atpakaļ">
-          <BackLink folder={folder} />
-        </nav>
-        <div className={s.sheetPage}>
-          <MessageView id={id} folder={folder} primary />
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className={s.wrap}>
-      <header className={s.header}>
-        <h1>Pasts</h1>
-        <FolderTabs folder={folder} />
-      </header>
+    <Page
+      wide
+      title="Pasts"
+      actions={
+        <Button variant="primary" className="pointer-coarse:h-11" onClick={() => setCompose(newSeed())}>
+          <PenLine aria-hidden /> Rakstīt
+        </Button>
+      }
+    >
+      <FolderTabs folder={folder} />
       {wide ? (
-        <div className={s.split}>
-          <MailList folder={folder} selectedId={id} />
-          <div className={s.reader}>
-            {id !== null ? (
-              <MessageView key={id} id={id} folder={folder} primary={false} />
-            ) : (
-              <Empty title="Izvēlies vēstuli sarakstā." hint="Tā atvērsies šeit. Pa sarakstu var pārvietoties ar bultiņu taustiņiem." />
-            )}
+        <div className="grid grid-cols-[minmax(320px,2fr)_minmax(0,3.5fr)] gap-8">
+          <div className="-ml-1 max-w-[480px]">
+            <MailList folder={folder} selectedId={id} onOpenDraft={openDraft} />
+          </div>
+          <div className="min-h-[70dvh] border-l pl-8">
+            <div className="sticky top-6 max-h-[calc(100dvh-3rem)] overflow-y-auto overscroll-contain">
+              {id !== null ? (
+                <ReaderPane key={id} id={id} folder={folder} onCompose={onCompose} />
+              ) : (
+                <Empty title="Izvēlies vēstuli sarakstā." hint="Tā atvērsies šeit. Pa sarakstu var pārvietoties ar bultiņu taustiņiem." />
+              )}
+            </div>
           </div>
         </div>
       ) : (
-        <MailList folder={folder} selectedId={null} />
+        <>
+          <MailList folder={folder} selectedId={null} onOpenDraft={openDraft} />
+          {id !== null && <ReaderModal key={id} id={id} folder={folder} onCompose={onCompose} onClose={closeMessage} />}
+        </>
       )}
-    </div>
+      {compose && <Compose key={`${compose.messageType}-${compose.draftId}-${compose.previousMessageId}`} seed={compose} onClose={() => setCompose(null)} />}
+    </Page>
   );
 }

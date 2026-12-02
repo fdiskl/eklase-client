@@ -116,6 +116,16 @@ export function groupByWeek<T extends { date: string }>(items: T[]) {
     });
 }
 
+/** Group already sorted items by calendar day. */
+export function byDay<T extends { date: string }>(items: T[]) {
+  const days = new Map<string, T[]>();
+  for (const it of items) {
+    const k = it.date.slice(0, 10);
+    days.set(k, [...(days.get(k) ?? []), it]);
+  }
+  return [...days.entries()].map(([date, list]) => ({ date: `${date}T00:00:00`, items: list }));
+}
+
 /** Monday–Friday of the week: "14.–18. dec." or "28. dec. – 1. janv.". */
 function weekRange(monday: Date) {
   const fri = addDays(monday, 4);
