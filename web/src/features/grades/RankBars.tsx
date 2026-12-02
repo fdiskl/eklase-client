@@ -1,0 +1,96 @@
+import { useState, type KeyboardEvent } from "react";
+import { cn } from "@/lib/utils";
+import type { Comparison } from "./data";
+import { fmtAvg } from "./format";
+import { bounds, placeOf, type Scored } from "./stats";
+
+/** Every classmate's average as an anonymous bar, best first; yours in the accent colour, the class average as a line. */
+export function RankBars({ c, scale }: { c: Comparison; scale: Scored }) {
+  const [active, setActive] = useState<number | null>(null);
+  const values = c.values ?? [];
+  if (!values.length || c.mine == null) return null;
+  const { max } = bounds(scale);
+  const pct = (v: number) => `${Math.min(100, (v / max) * 100)}%`;
+  const ticks = [0, max / 2, max];
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    e.preventDefault();
+    setActive((a) => Math.min(values.length - 1, Math.max(0, (a ?? c.mine!) + (e.key === "ArrowRight" ? 1 : -1))));
+  };
+  const i = active ?? c.mine;
+  const unit = scale === "percent" ? "%" : "";
+
+  return (
+    <figure>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+        <p className="text-lg font-semibold">
+          {c.place}. vieta no {values.length}
+        </p>
+        <p role="status" className="text-sm text-muted-foreground tabular-nums">
+          {i === c.mine ? "Tava vidējā" : `${placeOf(values, values[i])}. vieta`} <b className="font-semibold text-foreground">{fmtAvg(values[i], scale)}</b>
+        </p>
+      </div>
+      <div
+        className="relative mt-4 mr-24 ml-9 h-44 rounded-sm max-sm:mr-0"
+        tabIndex={0}
+        role="group"
+        aria-label={`Klases vidējie, ${values.length} skolēni. Tu esi ${c.place}. vietā ar ${fmtAvg(values[c.mine], scale)}, klases vidējā ${fmtAvg(c.klass, scale)}. Ar bultiņām vari apskatīt katru.`}
+        onKeyDown={onKey}
+        onBlur={() => setActive(null)}
+        onPointerLeave={() => setActive(null)}
+      >
+        {ticks.map((t) => (
+          <div key={t} aria-hidden className="absolute inset-x-0 border-t" style={{ bottom: pct(t) }}>
+            <span className="absolute -left-9 w-7 -translate-y-1/2 text-right text-[11px] text-muted-foreground tabular-nums">
+              {t}
+              {unit}
+            </span>
+          </div>
+        ))}
+        <div aria-hidden className="absolute inset-0 flex items-end gap-0.5">
+          {values.map((v, j) => (
+            <div key={j} className="flex h-full flex-1 items-end justify-center" onPointerEnter={() => setActive(j)} onPointerDown={() => setActive(j)}>
+              <div
+                className={cn("w-full max-w-6 rounded-t-[4px]", j === c.mine ? "bg-primary" : "bg-(--rule-strong)", j === active && "brightness-90 dark:brightness-125")}
+                style={{ height: pct(v) }}
+              />
+            </div>
+          ))}
+        </div>
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 border-t-2 border-dashed border-foreground sm:-right-2" style={{ bottom: pct(c.klass) }}>
+          <span className="absolute left-full ml-2 -translate-y-1/2 text-xs font-semibold whitespace-nowrap max-sm:right-0 max-sm:left-auto max-sm:ml-0 max-sm:-translate-y-[130%]">klase {fmtAvg(c.klass, scale)}</span>
+        </div>
+      </div>
+      <div aria-hidden className="relative mr-24 ml-9 h-6 max-sm:mr-0">
+        <span className="absolute top-1 -translate-x-1/2 text-xs font-semibold" style={{ left: `${((c.mine + 0.5) / values.length) * 100}%` }}>
+          tu
+        </span>
+      </div>
+      <figcaption className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        <span className="inline-flex items-center gap-1.5">
+          <span aria-hidden className="size-2.5 rounded-sm bg-primary" />
+          tava vidējā
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span aria-hidden className="size-2.5 rounded-sm bg-(--rule-strong)" />
+          klasesbiedri (bez vārdiem)
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span aria-hidden className="w-4 border-t-2 border-dashed border-foreground" />
+          klases vidējā
+        </span>
+      </figcaption>
+      <details className="mt-2 text-sm">
+        <summary className="w-fit cursor-pointer py-1 text-muted-foreground hover:text-foreground pointer-coarse:py-3">Rādīt skaitļus</summary>
+        <ol className="mt-1 grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-x-4 gap-y-1 tabular-nums">
+          {values.map((v, j) => (
+            <li key={j} className={j === c.mine ? "font-semibold" : "text-muted-foreground"}>
+              {placeOf(values, v)}. {fmtAvg(v, scale)}
+              {j === c.mine && ", tu"}
+            </li>
+          ))}
+        </ol>
+      </details>
+    </figure>
+  );
+}

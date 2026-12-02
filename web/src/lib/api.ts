@@ -53,8 +53,8 @@ function profileHeaders(): HeadersInit {
   return p ? { "x-profile-id": p.profileId, "x-class-id": String(p.classId) } : {};
 }
 
-async function request(path: string, params?: Params): Promise<Response> {
-  const res = await fetch(apiUrl(path, params), { headers: profileHeaders() });
+async function request(path: string, params?: Params, init?: RequestInit): Promise<Response> {
+  const res = await fetch(apiUrl(path, params), { ...init, headers: { ...profileHeaders(), ...init?.headers } });
   if (res.status === 401) throw new AuthError("Session expired");
   if (!res.ok) {
     let body: { message?: string; type?: string } = {};
@@ -73,6 +73,55 @@ export async function ek<T>(path: string, params?: Params): Promise<T> {
   const res = await request(path, params);
   const text = await res.text();
   return (text ? JSON.parse(text) : null) as T;
+}
+
+/**
+ * POST or PUT JSON. The proxy only lets a few mail paths through (functions/api/ek). Never retried: after a network
+ * error, a timeout or a 5xx it's unknown whether E-klase acted on the request (see `isUncertain`).
+ */
+export async function ekWrite<T>(method: "POST" | "PUT", path: string, body: unknown, headers?: Record<string, string>): Promise<T | null> {
+  const res = await request(path, {}, {
+    method,
+    headers: { "Content-Type": "application/json", ...headers },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(45_000),
+  });
+  // A 2xx means it worked, even if the body isn't JSON.
+  return res.json().catch(() => null) as Promise<T | null>;
+}
+
+/** True if a failed write may still have taken effect. */
+export function isUncertain(e: unknown): boolean {
+  if (e instanceof AuthError) return false;
+  if (!(e instanceof ApiError)) return true;
+  return e.type === "DuplicateAttempt" || e.status < 400 || e.status >= 500 || e.status === 408;
+}
+
+/** Upload one file as multipart/form-data, with progress (0–1). XHR, because fetch has no upload progress. */
+export function ekUpload<T>(path: string, form: FormData, onProgress: (p: number) => void, signal?: AbortSignal): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", apiUrl(path));
+    xhr.timeout = 120_000;
+    for (const [k, v] of new Headers(profileHeaders())) xhr.setRequestHeader(k, v);
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
+    xhr.onerror = xhr.ontimeout = () => reject(new TypeError("Upload failed"));
+    xhr.onabort = () => reject(new DOMException("Aborted", "AbortError"));
+    xhr.onload = () => {
+      if (xhr.status === 401) return reject(new AuthError("Session expired"));
+      let body: unknown = null;
+      try {
+        body = JSON.parse(xhr.responseText);
+      } catch {
+        /* not JSON */
+      }
+      const err = body as { message?: string; type?: string } | null;
+      if (xhr.status < 200 || xhr.status >= 300) return reject(new ApiError(xhr.status, err?.message ?? `HTTP ${xhr.status}`, err?.type));
+      resolve(body as T);
+    };
+    signal?.addEventListener("abort", () => xhr.abort());
+    xhr.send(form);
+  });
 }
 
 /** GET a binary file (attachments, PDF reports) and hand it to the browser. */

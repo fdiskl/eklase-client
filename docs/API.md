@@ -773,6 +773,41 @@ removes duplicate ids.
 [{"id": 4722133, "lastName": "…", "firstName": "…", "description": "(Matemātika I/II)"}]
 ```
 
+### Writing mail
+
+Read from the production bundle on 2026-12-02 (`family.e-klase.lv/assets/index-*.js`); **never called** against the
+real API. The flow is: create a draft, update it, send it. The official app autosaves 3 s after the last change; there
+is no separate "delete draft" step after sending.
+
+| Step | Call | Body |
+|---|---|---|
+| Create draft | POST `/mail/messages` | the draft body below. Response `{id, body}` |
+| Update draft | PUT `/mail/messages/{id}` | the draft body below |
+| Send | PUT `/mail/messages/{id}/send` | the same, but `recipients` is `[{id, name}]` |
+| Attach a file | POST `/attachments` | multipart: `uploadOrigin` = `mail`, `files` = one file |
+
+```json
+{"subject": "RE: …", "body": "<p>…</p>", "previousMessageId": 0, "messageType": "mdt_new",
+ "recipients": [{"id": 1, "groupId": 2, "name": "First Last", "description": "(Matemātika)"}],
+ "attachments": [{"id": "<guid>", "name": "a.pdf", "sizeInBytes": 123}]}
+```
+
+- `previousMessageId` is 0 for a new message; `messageType` is `mdt_new`, `mdt_reply` or `mdt_forward`.
+- `recipients`: `name` is `firstName lastName` from the group member, `groupId` the group it was picked from. A reply's
+  recipient has no `groupId` and `description: ""`. Duplicate ids are dropped. A stored draft returns the list as a JSON
+  string in `draft.recipients`.
+- `body` is TipTap HTML; empty is `<p></p>`. The app limits it to 10 000 characters and requires recipients, subject and
+  body before sending.
+- Reply and forward: subject prefix `RE: ` / `FWD: `; a reply goes to the sender (in Sent: to the first recipient).
+  There is no reply-all, and neither is offered in Deleted. The app creates the draft with an empty body as soon as the
+  composer opens and shows the returned `body` as the quote. The quote is display only: later PUTs and the send carry
+  just the user's text, so the server presumably appends the history (not verified). A forward doesn't list the
+  original attachments either; whether the server adds them is unknown.
+- `/attachments` answers with a list, `[{status, id}]`. `status`: `Ok`, `InvalidFileType`, `FileIsTooLarge`,
+  `RequestFileNotFound`, `FileIsInfected`, `FileIsTooSmall`. Limit 30 MB (31 457 280 bytes), checked in the client;
+  allowed types are decided by the server. Timeout 120 s (15 s for other calls).
+- Headers: `Authorization`, `x-profile-id`, `x-class-id`, and JSON content type (multipart for the upload). No CSRF token.
+
 ### GET `/attachments/{id}`
 
 Status **200**. Returns the raw file with its real content type (a `.docx` in the test). The `id`
@@ -922,13 +957,13 @@ code. All of them use `Authorization` plus the profile headers.
 | POST | `/user-unseen-events/reset` | `{eventTypes: [...]}` | Clear "new" badges (`Evaluation`, `BehaviorEntry`, `DiaryNote`, `NonAttendance`, `News`) |
 | POST | `/technical-support` | `{senderEmailAddress, senderPhoneNumber, requestText}` | Contact support |
 | POST | `/dashboard-advertisement-messages/hide?id=` | none | Dismiss a dashboard notice |
-| POST | `/attachments` | multipart/form-data | Upload an attachment for mail or a homework answer. Results: `Ok`, `InvalidFileType`, `FileIsTooLarge`, … |
+| POST | `/attachments` | multipart/form-data: `uploadOrigin` (`mail` or `hometask`), `files` | Upload one attachment; returns `[{status, id}]` (§8) |
 | POST | `/home-tasks/{id}/messages` | message (HTML text and attachment ids) | Answer a home task; returns the updated `messageThread` |
 | POST | `/links/tokenize` | `{url}` | Returns `{url}`: a one-time SSO URL |
 | PATCH | `/video-meetings/{id}/current-user` | `{isAttending: bool}` | Accept or decline a meeting |
-| POST | `/mail/messages` | `{subject, body, previousMessageId, messageType (mdt_new/mdt_reply/mdt_forward), recipients[], attachments[]}` | Create a draft; returns `{id}` |
-| PUT | `/mail/messages/{id}` | same as above | Autosave the draft |
-| PUT | `/mail/messages/{id}/send` | draft plus `recipients[{id,name}]` | **Send mail** |
+| POST | `/mail/messages` | `{subject, body, previousMessageId, messageType, recipients[], attachments[]}` (§8) | Create a draft; returns `{id, body}` |
+| PUT | `/mail/messages/{id}` | same as above | Update the draft |
+| PUT | `/mail/messages/{id}/send` | same, with `recipients[{id, name}]` | **Send mail** |
 | PATCH | `/mail/messages/read` | `{messageIds: [int]}` | Mark as read |
 | PUT | `/mail/messages/read-all` | none | Mark all as read |
 | PATCH | `/mail/messages` | `{isDeleted: true\|false, messageIds}` | Delete or restore |

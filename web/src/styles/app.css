@@ -1,0 +1,43 @@
+/* Entry stylesheet: font, Tailwind, our tokens, shadcn theme mapping, base. Base rules sit in @layer base so utilities win. */
+@import "@fontsource-variable/onest";
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "./tokens.css";
+@import "./base.css" layer(base);
+
+/* shadcn/Tailwind colours all point at our tokens, so light/dark and CSS modules stay in step. */
+@theme inline {
+  --font-sans: var(--font-ui);
+  --color-background: var(--paper);
+  --color-foreground: var(--ink);
+  --color-card: var(--sheet);
+  --color-card-foreground: var(--ink);
+  --color-popover: var(--sheet);
+  --color-popover-foreground: var(--ink);
+  --color-primary: var(--accent);
+  --color-primary-foreground: var(--accent-ink);
+  --color-secondary: var(--sheet-2);
+  --color-secondary-foreground: var(--ink);
+  --color-muted: var(--sheet-2);
+  --color-muted-foreground: var(--pencil);
+  --color-accent: var(--hover);
+  --color-accent-foreground: var(--ink);
+  --color-destructive: var(--red);
+  --color-border: var(--rule);
+  --color-input: var(--rule-strong);
+  --color-ring: var(--focus);
+  --color-urgent: var(--hl);
+  --color-urgent-foreground: var(--hl-ink);
+  --color-grade-top: var(--g-top);
+  --color-grade-good: var(--g-good);
+  --color-grade-mid: var(--g-mid);
+  --color-grade-low: var(--g-low);
+  --radius-sm: var(--r-sm);
+  --radius-md: var(--r-md);
+  --radius-lg: 12px;
+  --radius-xl: var(--r-lg);
+}
+
+@layer base {
+  * { border-color: var(--rule); }
+}

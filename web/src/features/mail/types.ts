@@ -46,6 +46,28 @@ export interface RecipientsData {
   recipients: Recipient[] | null;
 }
 
+/** A recipient as stored in a draft. `groupId` is missing for replies. */
+export interface DraftRecipient {
+  id: number;
+  groupId?: number;
+  name: string;
+  description: string;
+}
+
+/** GET /mail/recipient-groups */
+export interface RecipientGroup {
+  id: number;
+  name: string;
+}
+
+/** GET /mail/recipient-groups/{id}/members */
+export interface GroupMember {
+  id: number;
+  lastName: string;
+  firstName: string;
+  description: string;
+}
+
 export interface Draft {
   previousMessageId?: number;
   messageType: MessageType;

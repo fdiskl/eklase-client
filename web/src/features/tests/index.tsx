@@ -1,17 +1,16 @@
 import { useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
-import { fullDate, parseDate, plural, stripHtml, weekdayShort } from "../../lib/format";
-import { useSubjectColors } from "../../lib/subjects";
-import { Card, SubjectDot } from "../../ui/Card";
-import { Segmented } from "../../ui/Controls";
+import { cn } from "@/lib/utils";
+import { dayMonthShort, fullDate, parseDate, plural, stripHtml, weekdayShort } from "../../lib/format";
+import { subjectStyle, useSubjectColors } from "../../lib/subjects";
+import { SubjectDot } from "../../ui/Card";
+import { Mark, Segmented } from "../../ui/Controls";
 import { Grade } from "../../ui/Grade";
-import { Row, Ruled } from "../../ui/List";
 import { Page } from "../../ui/Page";
 import { Empty, Query } from "../../ui/States";
-import { countdown, currentTerm, daysFromToday, groupByWeek, SOON_DAYS, untilLabel, usePastTests, usePeriods, useSchedule } from "./data";
+import { byDay, countdown, currentTerm, daysFromToday, groupByWeek, SOON_DAYS, untilLabel, usePastTests, usePeriods, useSchedule } from "./data";
 import { TestSheet } from "./TestSheet";
 import type { PastTest, UpcomingTest } from "./types";
-import s from "./Tests.module.css";
 
 type View = "upcoming" | "past";
 
@@ -44,7 +43,7 @@ export default function Tests() {
 
   return (
     <Page title="Pārbaudes darbi">
-      <div className={s.switch}>
+      <div className="-mt-2 mb-6">
         <Segmented<View>
           label="Kurus darbus rādīt"
           value={view}
@@ -66,52 +65,30 @@ interface ListProps {
   onClose: () => void;
 }
 
-/** Card heading with the count on the right. */
-function GroupTitle({ label, n }: { label: string; n: number }) {
-  return (
-    <span className={s.groupTitle}>
-      <span>{label}</span>
-      <span className={s.groupCount} aria-label={plural(n, "darbs", "darbi")}>
-        {n}
-      </span>
-    </span>
-  );
-}
-
-/** "Šonedēļ 2 pārbaudes darbi, nākamais rīt — Fizika" */
+/** "Šonedēļ 2 pārbaudes darbi, nākamais rīt: Fizika" */
 function Summary({ upcoming }: { upcoming: UpcomingTest[] }) {
   const thisWeek = groupByWeek(upcoming).find((g) => g.label === "Šonedēļ")?.items.length ?? 0;
   const next = upcoming[0];
-  const soon = daysFromToday(next.date) <= SOON_DAYS;
   const when = untilLabel(next.date);
   return (
-    <p className={s.summary}>
+    <p className="mb-8 max-w-[48ch] text-lg leading-relaxed">
       {thisWeek ? (
         <>
-          Šonedēļ <b className={s.summaryNum}>{plural(thisWeek, "pārbaudes darbs", "pārbaudes darbi")}</b>, nākamais{" "}
+          Šonedēļ <b>{plural(thisWeek, "pārbaudes darbs", "pārbaudes darbi")}</b>, nākamais{" "}
         </>
       ) : (
         <>Šonedēļ pārbaudes darbu nav, nākamais </>
       )}
-      {soon ? <mark className={s.hl}>{when}</mark> : when} —{" "}
-      <span className={s.summarySubj}>
+      {isSoon(next.date) ? <Mark>{when}</Mark> : when}:{" "}
+      <span className="inline-flex items-center gap-1.5 font-semibold whitespace-nowrap">
         <SubjectDot name={next.subject} />
-        <b>{next.subject}</b>
+        {next.subject}
       </span>
     </p>
   );
 }
 
-/** Compact date for the row's right side: weekday over day number. */
-function DateBlock({ date }: { date: string }) {
-  const d = parseDate(date);
-  return (
-    <span className={s.date} aria-hidden>
-      <span className={s.wd}>{weekdayShort(d)}</span>
-      <span className={s.day}>{d.getDate()}</span>
-    </span>
-  );
-}
+const isSoon = (date: string) => daysFromToday(date) <= SOON_DAYS;
 
 function Upcoming({ openKey, onOpen, onClose }: ListProps) {
   const q = useSchedule();
@@ -123,22 +100,29 @@ function Upcoming({ openKey, onOpen, onClose }: ListProps) {
           .sort((a, b) => a.date.localeCompare(b.date) || (a.lessonNumber ?? 0) - (b.lessonNumber ?? 0));
         if (!upcoming.length)
           return <Empty title="Nav ieplānotu pārbaudes darbu." hint="Kad skolotāji ierakstīs pārbaudes darbu grafikā, tas parādīsies šeit." />;
-        const selected = upcoming.find((t) => t.key === openKey);
         return (
           <>
             <Summary upcoming={upcoming} />
-            <div className={s.stack}>
+            <div className="grid gap-10">
               {groupByWeek(upcoming).map((g) => (
-                <Card key={g.key} flush title={<GroupTitle label={g.label} n={g.items.length} />}>
-                  <Ruled className={s.list}>
-                    {g.items.map((t) => (
-                      <UpcomingRow key={t.key} t={t} onClick={() => onOpen(t.key)} />
+                <section key={g.key} aria-label={g.label}>
+                  <GroupTitle label={g.label} n={g.items.length} />
+                  <ul className="grid gap-4">
+                    {byDay(g.items).map((d) => (
+                      <li key={d.date} className="grid grid-cols-[3.75rem_minmax(0,1fr)] gap-3 sm:gap-5">
+                        <DateLeaf date={d.date} />
+                        <ul className="grid content-start gap-1.5">
+                          {d.items.map((t) => (
+                            <UpcomingRow key={t.key} t={t} onClick={() => onOpen(t.key)} />
+                          ))}
+                        </ul>
+                      </li>
                     ))}
-                  </Ruled>
-                </Card>
+                  </ul>
+                </section>
               ))}
             </div>
-            <TestSheet upcoming={selected} onClose={onClose} />
+            <TestSheet upcoming={upcoming.find((t) => t.key === openKey)} onClose={onClose} />
           </>
         );
       }}
@@ -146,24 +130,51 @@ function Upcoming({ openKey, onOpen, onClose }: ListProps) {
   );
 }
 
+function GroupTitle({ label, n }: { label: string; n: number }) {
+  return (
+    <h2 className="mb-3 flex items-baseline gap-2 text-base font-semibold">
+      {label}
+      <span className="text-sm text-muted-foreground tabular-nums" aria-label={plural(n, "darbs", "darbi")}>
+        {n}
+      </span>
+    </h2>
+  );
+}
+
+/** Calendar leaf with the countdown under it; highlighted when the test is today or within two days. */
+function DateLeaf({ date }: { date: string }) {
+  const d = parseDate(date);
+  const soon = isSoon(date);
+  return (
+    <div className="pt-0.5 text-center">
+      <div className={cn("rounded-lg py-1.5 leading-tight", soon ? "bg-urgent text-urgent-foreground" : "bg-muted")} aria-hidden>
+        <div className={cn("text-xs font-medium", !soon && "text-muted-foreground")}>{weekdayShort(d)}</div>
+        <div className="text-xl font-bold tabular-nums">{d.getDate()}</div>
+      </div>
+      <p className={cn("mt-1 text-xs", soon ? "font-semibold" : "text-muted-foreground")}>
+        <span className="sr-only">{fullDate(date)}, </span>
+        {countdown(date)}
+      </p>
+    </div>
+  );
+}
+
 function UpcomingRow({ t, onClick }: { t: UpcomingTest; onClick: () => void }) {
-  const soon = daysFromToday(t.date) <= SOON_DAYS;
   const topic = stripHtml(t.description?.text);
   return (
-    <Row
-      subject={t.subject}
-      onClick={onClick}
-      trail={
-        <span className={s.when}>
-          <span className={[s.chip, soon && s.chipSoon].filter(Boolean).join(" ")}>{countdown(t.date)}</span>
-          <DateBlock date={t.date} />
+    <li style={subjectStyle(t.subject)}>
+      <button
+        type="button"
+        onClick={onClick}
+        className="relative grid min-h-16 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 rounded-lg bg-[color-mix(in_srgb,var(--subj)_9%,var(--sheet))] py-3 pr-4 pl-6 text-left before:absolute before:inset-y-2.5 before:left-2.5 before:w-1 before:rounded-full before:bg-(--subj) before:content-[''] hover:bg-[color-mix(in_srgb,var(--subj)_16%,var(--sheet))]"
+      >
+        <span className="grid min-w-0 gap-x-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-center">
+          <span className="truncate font-semibold">{t.subject}</span>
+          <span className="line-clamp-2 text-sm text-muted-foreground lg:text-base lg:text-foreground">{topic || <span className="text-muted-foreground">Tēma nav norādīta</span>}</span>
         </span>
-      }
-    >
-      <span className={s.subject}>{t.subject}</span>
-      <span className={topic ? s.topic : `${s.topic} ${s.none}`}>{topic || "Tēma nav norādīta"}</span>
-      <span className="visually-hidden">, {fullDate(t.date)}</span>
-    </Row>
+        {!!t.lessonNumber && <span className="text-sm whitespace-nowrap text-muted-foreground">{t.lessonNumber}. st.</span>}
+      </button>
+    </li>
   );
 }
 
@@ -190,18 +201,19 @@ function Past({ openKey, onOpen, onClose }: ListProps) {
         const selected = list.find((t) => t.key === openKey);
         return (
           <>
-            <p className={s.pastNote}>
+            <p className="mb-6 text-muted-foreground">
               {term?.name ?? "Šis semestris"}: {plural(list.length, "darbs", "darbi")}, {graded} no tiem ar vērtējumu.
             </p>
-            <div className={s.stack}>
+            <div className="grid gap-8">
               {byMonth(list).map((g) => (
-                <Card key={g.key} flush title={<GroupTitle label={g.label} n={g.items.length} />}>
-                  <Ruled className={s.list}>
+                <section key={g.key} aria-label={g.label}>
+                  <GroupTitle label={g.label} n={g.items.length} />
+                  <ul className="border-t">
                     {g.items.map((t) => (
                       <PastRow key={t.key} t={t} onClick={() => onOpen(t.key)} />
                     ))}
-                  </Ruled>
-                </Card>
+                  </ul>
+                </section>
               ))}
             </div>
             <TestSheet past={selected} onClose={onClose} />
@@ -215,25 +227,20 @@ function Past({ openKey, onOpen, onClose }: ListProps) {
 function PastRow({ t, onClick }: { t: PastTest; onClick: () => void }) {
   const topic = stripHtml(t.topic?.text);
   return (
-    <Row
-      subject={t.subject}
-      onClick={onClick}
-      trail={
-        <span className={s.when}>
-          <span className={s.gradeSlot}>
-            {t.grade ? (
-              <Grade value={t.grade.value} test label="Vērtējums" />
-            ) : (
-              <span className={s.noGrade} role="img" aria-label="Vēl nav vērtējuma" title="Vēl nav vērtējuma" />
-            )}
-          </span>
-          <DateBlock date={t.date} />
+    <li className="border-b">
+      <button type="button" onClick={onClick} className="flex min-h-16 w-full items-center gap-4 py-2.5 pr-2 text-left hover:bg-accent sm:px-2">
+        <span className="w-14 shrink-0 text-sm leading-tight text-muted-foreground">
+          {dayMonthShort(t.date)}
         </span>
-      }
-    >
-      <span className={s.subject}>{t.subject}</span>
-      <span className={topic ? s.topic : `${s.topic} ${s.none}`}>{topic || t.typeName}</span>
-      <span className="visually-hidden">, {fullDate(t.date)}</span>
-    </Row>
+        <span className="grid min-w-0 flex-1 gap-x-6 lg:grid-cols-[16rem_minmax(0,1fr)] lg:items-center">
+          <span className="flex min-w-0 items-center gap-2 font-medium">
+            <SubjectDot name={t.subject} />
+            <span className="truncate">{t.subject}</span>
+          </span>
+          <span className="truncate text-sm text-muted-foreground">{topic || t.typeName}</span>
+        </span>
+        {t.grade ? <Grade value={t.grade.value} test label="Vērtējums" /> : <span className="text-sm text-muted-foreground">nav vērtēts</span>}
+      </button>
+    </li>
   );
 }

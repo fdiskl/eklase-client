@@ -5,11 +5,13 @@
   display: flex;
   align-items: center;
   gap: var(--s4);
-  margin: calc(-1 * var(--s4)) calc(-1 * var(--s5)) var(--s2);
-  padding: var(--s5) var(--s5) var(--s5);
+  margin: -20px -20px var(--s2); /* the Modal body's padding */
+  padding: 20px;
   background: color-mix(in srgb, var(--subj) 13%, var(--sheet));
   border-top: 6px solid var(--subj);
 }
+@media (min-width: 640px) { .hero { margin-inline: -24px; padding-inline: 24px; } }
+.hero + .block { border-top: 0; }
 .heroText { min-width: 0; }
 .type { font-weight: 650; font-size: var(--t-md); }
 .meta { color: var(--pencil); font-size: var(--t-sm); }
@@ -32,9 +34,14 @@
   display: grid;
   grid-template-columns: repeat(10, 1fr);
   gap: 4px;
-  height: 140px;
+  height: 168px;
+  padding-top: 26px;
   align-items: end;
+  position: relative;
 }
+/* class average, named at the top of its line */
+.avgLine { position: absolute; top: 18px; bottom: 44px; border-left: 2px dashed var(--ink); pointer-events: none; }
+.avgLine span { position: absolute; bottom: 100%; left: 0; font-size: var(--t-xs); font-weight: 600; white-space: nowrap; color: var(--ink); }
 .col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; min-width: 0; }
 .count { font-size: var(--t-xs); color: var(--pencil); min-height: 1.2em; font-variant-numeric: tabular-nums; }
 .bar {

@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { cn } from "@/lib/utils";
 import { subjectStyle } from "../lib/subjects";
-import s from "./Card.module.css";
 
 interface CardProps {
   title?: ReactNode;
@@ -19,12 +19,12 @@ interface CardProps {
 /** A module on a page: dashboard widgets, grouped lists. One level only — don't nest cards. */
 export function Card({ title, action, children, flush, className, style, id }: CardProps) {
   return (
-    <section id={id} className={[s.card, flush && s.flush, className].filter(Boolean).join(" ")} style={style}>
+    <section id={id} className={cn("rounded-xl bg-card ring-1 ring-border", !flush && "p-4 min-[600px]:p-6", className)} style={style}>
       {(title || action) && (
-        <header className={s.head}>
-          {title && <h2 className={s.title}>{title}</h2>}
+        <header className={cn("mb-3 flex items-baseline justify-between gap-3", flush && "px-4 pt-4 pb-2 min-[600px]:px-6 min-[600px]:pt-6")}>
+          {title && <h2 className="text-base font-semibold">{title}</h2>}
           {action && (
-            <Link to={action.to} className={s.action}>
+            <Link to={action.to} className="py-1.5 text-sm font-semibold text-primary hover:underline">
               {action.label}
             </Link>
           )}
@@ -37,15 +37,15 @@ export function Card({ title, action, children, flush, className, style, id }: C
 
 /** Coloured dot for a subject. */
 export function SubjectDot({ name, size = 10 }: { name: string; size?: number }) {
-  return <span aria-hidden className={s.dot} style={{ ...subjectStyle(name), width: size, height: size }} />;
+  return <span aria-hidden className="inline-block shrink-0 rounded-full bg-(--subj)" style={{ ...subjectStyle(name), width: size, height: size }} />;
 }
 
 /** Subject name with its colour dot. */
 export function Subject({ name, className }: { name: string; className?: string }) {
   return (
-    <span className={[s.subject, className].filter(Boolean).join(" ")}>
+    <span className={cn("inline-flex min-w-0 items-center gap-2", className)}>
       <SubjectDot name={name} />
-      <span>{name}</span>
+      <span className="truncate">{name}</span>
     </span>
   );
 }

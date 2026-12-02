@@ -1,20 +1,22 @@
-/* Design tokens, v2: "clear modules, coloured subjects".
-   Based on what well-liked school apps do: a calm neutral base, a colour per subject used everywhere
-   (timetable, grades, tests, homework), grades colour-coded by value, and highlight only for what's urgent. */
+/* Design tokens, v3. The subject's own materials: white exercise-book paper, ballpoint blue for what you can act on,
+   and a highlighter for what's urgent. Subjects carry the colour; everything else stays quiet.
+   shadcn/Tailwind colours map to these in app.css. */
 
 :root {
   /* Base */
-  --paper: #f2f4f8;        /* app background */
+  --paper: #ffffff;        /* app background */
   --sheet: #ffffff;        /* cards, panels */
-  --sheet-2: #f7f8fb;      /* inset areas inside cards */
-  --ink: #18223a;          /* primary text */
-  --pencil: #667085;       /* secondary text */
-  --faint: #98a2b3;        /* tertiary text, disabled */
-  --rule: #e4e8ef;         /* dividers */
-  --rule-strong: #cfd6e1;
-  --accent: #3a5bd9;       /* app accent: links, selected nav, primary buttons */
-  --accent-soft: #3a5bd914;
-  --focus: #3a5bd9;
+  --sheet-2: #f3f5f9;      /* inset areas inside cards */
+  --ink: #12172b;          /* primary text */
+  --pencil: #5a6279;       /* secondary text */
+  --faint: #8b93a7;        /* tertiary text, disabled */
+  --rule: #e3e7ef;         /* dividers */
+  --rule-strong: #cbd2df;
+  --accent: #1c3fd0;       /* app accent: links, selected nav, primary buttons */
+  --accent-ink: #ffffff;    /* text on accent */
+  --hover: #eef1f7;         /* hovered rows, ghost buttons */
+  --accent-soft: #1c3fd012;
+  --focus: #1c3fd0;
   --red: #d93f3f;          /* errors, unjustified absences */
   --red-soft: #d93f3f14;
   --hl: #ffd84d;           /* urgent: today, test within 2 days */
@@ -44,8 +46,7 @@
   --s-11: #a16207;
 
   /* Type */
-  --font-ui: "Commissioner", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-hand: "Kalam", "Segoe Print", cursive; /* legacy; not used in v2 */
+  --font-ui: "Onest Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
 
   --t-xs: 0.75rem;
   --t-sm: 0.875rem;
@@ -69,18 +70,18 @@
   /* Shape */
   --r-sm: 6px;
   --r-md: 10px;
-  --r-lg: 16px;
+  --r-lg: 14px;
   --r-xl: 22px;
   --r-pill: 999px;
 
-  --shadow-card: 0 1px 2px #18223a0d, 0 1px 1px #18223a08;
+  --shadow-card: 0 0 0 1px var(--rule);
   --shadow-pop: 0 12px 32px -8px #18223a33;
   --shadow-sheet: var(--shadow-card); /* legacy alias */
   --grid-size: 24px;
 
-  --nav-w: 232px;
+  --nav-w: 216px;
   --tabbar-h: 64px;
-  --content-w: 960px;
+  --content-w: 1200px;
 
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 
@@ -89,17 +90,19 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #0f1420;
-    --sheet: #181f2e;
-    --sheet-2: #1e2637;
-    --ink: #e8ecf3;
-    --pencil: #9aa4b6;
-    --faint: #6b7588;
-    --rule: #262f42;
-    --rule-strong: #344059;
-    --accent: #7c97ff;
-    --accent-soft: #7c97ff1f;
-    --focus: #7c97ff;
+    --paper: #0e1326;
+    --sheet: #151b31;
+    --sheet-2: #1d2440;
+    --ink: #eceffa;
+    --pencil: #a0a9c4;
+    --faint: #737d9b;
+    --rule: #262e4b;
+    --rule-strong: #39436a;
+    --accent: #8ea4ff;
+    --accent-ink: #0e1326;
+    --hover: #202848;
+    --accent-soft: #8ea4ff1f;
+    --focus: #8ea4ff;
     --red: #ff6b6b;
     --red-soft: #ff6b6b1f;
     --hl: #f5c933;
@@ -126,7 +129,7 @@
     --s-10: #818cf8;
     --s-11: #d6a35c;
 
-    --shadow-card: 0 0 0 1px #ffffff0a;
+    --shadow-card: 0 0 0 1px var(--rule);
     --shadow-pop: 0 12px 32px -8px #000c;
     color-scheme: dark;
   }

@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
 import { subjectStyle } from "../lib/subjects";
-import s from "./List.module.css";
 
 /** A ruled list — the default way to show rows of things. Not cards. */
 export function Ruled({ children, className }: { children: ReactNode; className?: string }) {
-  return <ul className={[s.ruled, className].filter(Boolean).join(" ")}>{children}</ul>;
+  return <ul className={cn("m-0 list-none p-0", className)}>{children}</ul>;
 }
 
 interface RowProps {
@@ -23,19 +23,26 @@ interface RowProps {
 export function Row({ lead, children, trail, onClick, marked, subject }: RowProps) {
   const body = (
     <>
-      {lead !== undefined && <span className={s.lead}>{lead}</span>}
-      <span className={s.body}>{children}</span>
-      {trail !== undefined && <span className={s.trail}>{trail}</span>}
+      {lead !== undefined && <span className="grid min-w-9 shrink-0 place-items-center text-muted-foreground">{lead}</span>}
+      <span className="min-w-0 flex-1">{children}</span>
+      {trail !== undefined && <span className="shrink-0 text-right text-sm text-muted-foreground">{trail}</span>}
     </>
   );
+  const inner = cn("flex min-h-14 w-full items-center gap-3 px-2 py-3 text-left", subject && "pl-[18px]", marked && "rounded-md bg-urgent/20");
   return (
-    <li className={[s.row, marked && s.marked, subject && s.subj].filter(Boolean).join(" ")} style={subject ? subjectStyle(subject) : undefined}>
+    <li
+      className={cn(
+        "relative border-b last:border-b-0",
+        subject && "before:absolute before:inset-y-3 before:left-0.5 before:w-1 before:rounded-sm before:bg-(--subj) before:content-['']",
+      )}
+      style={subject ? subjectStyle(subject) : undefined}
+    >
       {onClick ? (
-        <button type="button" className={s.inner} onClick={onClick}>
+        <button type="button" className={cn(inner, "rounded-md", !marked && "hover:bg-accent")} onClick={onClick}>
           {body}
         </button>
       ) : (
-        <div className={s.inner}>{body}</div>
+        <div className={inner}>{body}</div>
       )}
     </li>
   );

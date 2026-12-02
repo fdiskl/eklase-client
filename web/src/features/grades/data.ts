@@ -1,9 +1,10 @@
 // Queries and pure helpers for the Grades feature.
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { useSearchParams } from "react-router-dom";
 import { ApiError, ek } from "../../lib/api";
 import { isoDate, num } from "../../lib/format";
 import { useUser } from "../../lib/queries";
+import { useViewParam } from "./params";
+import { placeOf, scaleOf, type Scored } from "./stats";
 import type {
   Evaluation,
   EvaluationDetail,
@@ -52,23 +53,13 @@ export function usePeriods() {
 /** The selected period, kept in `?p=`. Defaults to the semester containing today, else the year. */
 export function useSelectedPeriod() {
   const periods = usePeriods();
-  const [params, setParams] = useSearchParams();
-  const key = params.get("p");
+  const [key, select] = useViewParam("p");
   const today = isoDate(new Date());
   const fallback =
     periods.options.find((o) => o.key.startsWith("s") && o.from <= today && today <= o.to) ??
     periods.options.find((o) => o.key === "gads") ??
     periods.options[0];
   const selected = periods.options.find((o) => o.key === key) ?? fallback;
-  const select = (k: string) =>
-    setParams(
-      (prev) => {
-        const n = new URLSearchParams(prev);
-        n.set("p", k);
-        return n;
-      },
-      { replace: true },
-    );
   return { ...periods, selected, select };
 }
 
@@ -130,24 +121,18 @@ export const useTestReport = (testId: number | null | undefined) =>
 
 export type Scale = "numeric" | "percent" | "other";
 
-/** "8" and "7,5" are numeric (1–10); "57,5%" is percent; "AP", "ns", "i", "n", "ieskaitīts" are words. */
-export function scaleOf(value: string): Scale {
-  const v = value.trim();
-  if (/^\d+([.,]\d+)?\s*%$/.test(v)) return "percent";
-  if (/^\d+([.,]\d+)?$/.test(v)) return "numeric";
-  return "other";
-}
-
 export interface GradeEntry {
   id: number;
   value: string;
   scale: Scale;
   n: number | null;
   date: string;
+  /** When the teacher entered it. */
+  created: string;
   isTest: boolean;
+  isWeighted: boolean;
   lessonType: string;
   topic: string | null;
-  attachments: number;
 }
 
 /** Every grade in a journal report, oldest first. */
@@ -157,12 +142,12 @@ export function gradesOf(r: JournalReport | undefined): GradeEntry[] {
     const rec = it.record?.lesson ?? it.record?.specialLesson;
     const e = rec?.evaluation;
     if (!rec || !e) continue;
-    out.push(toEntry(e, rec.lessonType, rec.subjectWithAttachments?.text ?? e.lesson.subject, rec.subjectWithAttachments?.attachments?.length ?? 0, it.isTest));
+    out.push(toEntry(e, rec.lessonType, rec.subjectWithAttachments?.text ?? e.lesson.subject, it.isTest));
   }
   return out.sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
 }
 
-export function toEntry(e: Evaluation, lessonType?: string, topic?: string | null, attachments = 0, isTest?: boolean): GradeEntry {
+export function toEntry(e: Evaluation, lessonType?: string, topic?: string | null, isTest?: boolean): GradeEntry {
   const scale = scaleOf(e.value);
   return {
     id: e.id,
@@ -170,27 +155,15 @@ export function toEntry(e: Evaluation, lessonType?: string, topic?: string | nul
     scale,
     n: scale === "other" ? null : num(e.value),
     date: e.lesson.date,
+    created: e.timeCreated,
+    isWeighted: e.isWeighted,
     isTest: isTest ?? e.lesson.isTest,
     lessonType: lessonType ?? e.lesson.type.name,
     topic: topic ?? e.lesson.subject,
-    attachments,
   };
 }
 
-export interface Averages {
-  numeric: number | null;
-  percent: number | null;
-  numericCount: number;
-  percentCount: number;
-}
-
-/** Plain mean per scale; words ("AP", "ns") are shown but never counted. */
-export function averages(grades: GradeEntry[]): Averages {
-  const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
-  const nums = grades.filter((g) => g.scale === "numeric" && g.n != null).map((g) => g.n!);
-  const pcts = grades.filter((g) => g.scale === "percent" && g.n != null).map((g) => g.n!);
-  return { numeric: mean(nums), percent: mean(pcts), numericCount: nums.length, percentCount: pcts.length };
-}
+// ---------------------------------------------------------------- class comparison
 
 export interface Comparison {
   student: number;
@@ -198,36 +171,68 @@ export interface Comparison {
   /** 1-based place among classmates' averages (ties share the better place), if known. */
   place?: number;
   classSize?: number;
+  /** Every classmate's average, best first, and which one is yours. */
+  values?: number[];
+  mine?: number;
+}
+
+export interface SubjectComparison {
+  numeric?: Comparison;
+  percent?: Comparison;
+  weighted?: Comparison;
+}
+
+const RATING_KEY: Record<string, keyof SubjectComparison> = { Numeric: "numeric", Percent: "percent", Weighted: "weighted" };
+
+function withClass(c: Comparison, chart: { evaluation: { value: number }; isCurrentStudent: boolean }[] | null | undefined) {
+  const sorted = [...(chart ?? [])].sort((a, b) => b.evaluation.value - a.evaluation.value);
+  const mine = sorted.findIndex((v) => v.isCurrentStudent);
+  if (mine < 0) return;
+  c.values = sorted.map((v) => v.evaluation.value);
+  c.mine = mine;
+  c.place = placeOf(c.values, c.values[mine]);
+  c.classSize = sorted.length;
 }
 
 /** Per-discipline student/class averages from /evaluation-ratings, split by scale. */
 export function ratingsByDiscipline(ratings: RatingsEntry[] | null | undefined) {
-  const map = new Map<number, { numeric?: Comparison; percent?: Comparison }>();
+  const map = new Map<number, SubjectComparison>();
   for (const entry of ratings ?? []) {
-    const scale = entry.type === "Numeric" ? "numeric" : entry.type === "Percent" ? "percent" : null;
-    if (!scale) continue;
+    const key = RATING_KEY[entry.type];
+    if (!key) continue;
     for (const v of entry.charts.averageEvaluationsByDisciplineChart?.chartValues ?? []) {
-      const m = map.get(v.disciplineId) ?? {};
-      m[scale] = { student: v.averageStudentEvaluation.value, klass: v.averageClassEvaluation.value };
-      map.set(v.disciplineId, m);
-    }
-    for (const c of entry.charts.studentAverageEvaluationsCharts?.chartsByDiscipline ?? []) {
-      const m = map.get(c.disciplineId)?.[scale];
-      const vals = c.chartValues ?? [];
-      const me = vals.find((v) => v.isCurrentStudent);
-      if (!m || !me) continue;
-      m.place = vals.filter((v) => v.evaluation.value > me.evaluation.value).length + 1;
-      m.classSize = vals.length;
+      const c: Comparison = { student: v.averageStudentEvaluation.value, klass: v.averageClassEvaluation.value };
+      withClass(c, entry.charts.studentAverageEvaluationsCharts?.chartsByDiscipline?.find((d) => d.disciplineId === v.disciplineId)?.chartValues);
+      map.set(v.disciplineId, { ...map.get(v.disciplineId), [key]: c });
     }
   }
   return map;
 }
 
-export function ratingTotals(ratings: RatingsEntry[] | null | undefined): Comparison | null {
-  const n = ratings?.find((r) => r.type === "Numeric")?.charts.averageEvaluationsByDisciplineChart;
+/** Your and the class's total on one scale (E-klase's own figures). */
+export function ratingTotals(ratings: RatingsEntry[] | null | undefined, scale: Scored = "numeric"): Comparison | null {
+  const charts = ratings?.find((r) => RATING_KEY[r.type] === scale)?.charts;
+  const n = charts?.averageEvaluationsByDisciplineChart;
   if (!n?.averageStudentEvaluationTotal || !n.averageClassEvaluationTotal) return null;
-  return { student: n.averageStudentEvaluationTotal.value, klass: n.averageClassEvaluationTotal.value };
+  const c: Comparison = { student: n.averageStudentEvaluationTotal.value, klass: n.averageClassEvaluationTotal.value };
+  withClass(c, charts?.studentAverageEvaluationsCharts?.summaryChartForAllDisciplines?.chartValues);
+  return c;
 }
+
+/** The class side of a journal report's own chart: what we have when /evaluation-ratings isn't available. */
+export function reportComparison(report: JournalReport | undefined, scale: Scored): Comparison | undefined {
+  const c = scale === "percent" ? report?.charts?.percentChartData : report?.charts?.decimalChartData;
+  if (!c?.studentEvaluation || !c.averageClassEvaluation) return undefined;
+  const values = c.chartItems ?? [];
+  return {
+    student: c.studentEvaluation.value,
+    klass: c.averageClassEvaluation.value,
+    ...(values.length && c.studentPlace > 0 ? { place: c.studentPlace, classSize: values.length, values, mine: c.indexOfStudentEvaluation } : {}),
+  };
+}
+
+/** Ratings first (they match E-klase's totals), the journal's chart otherwise. */
+export const compareOn = (scale: Scored, cmp: SubjectComparison | undefined, report: JournalReport | undefined) => cmp?.[scale] ?? reportComparison(report, scale);
 
 /** URL id for a subject: the disciplineId (unique per student in practice). */
 export const subjectSlug = (j: Journal) => String(j.journalId.disciplineId);

@@ -2,8 +2,8 @@
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { ek } from "../../lib/api";
-import { addDays, dayMonthShort, isoDate, parseDate, sameDay, stripHtml } from "../../lib/format";
-import type { DiaryDay, EvaluationsSummary, Lesson, ScheduledTest, TestScheduleDay } from "./types";
+import { addDays, isoDate, parseDate, sameDay, stripHtml } from "../../lib/format";
+import type { DiaryDay, Lesson, ScheduledTest, TestScheduleDay } from "./types";
 
 // ---- Queries ----
 
@@ -30,16 +30,16 @@ export function usePrefetchAround(monday: Date, ready: boolean) {
   }, [qc, key, ready]);
 }
 
-/** Upcoming tests. Optional data: callers treat an error as "no schedule". */
+const orEmpty = (d: TestScheduleDay[] | null) => d ?? [];
+
+/** Upcoming tests (same cache entry as the tests page). Optional data: callers treat an error as "no schedule". */
 export const useTestSchedules = () =>
   useQuery({
-    queryKey: ["test-schedules"],
-    queryFn: () => ek<TestScheduleDay[] | null>("/test-schedules").then((d) => d ?? []),
+    queryKey: ["tests", "schedule"],
+    queryFn: () => ek<TestScheduleDay[] | null>("/test-schedules"),
+    select: orEmpty,
     staleTime: 10 * 60_000,
   });
-
-export const useEvaluationsSummary = () =>
-  useQuery({ queryKey: ["evaluations", "summary"], queryFn: () => ek<EvaluationsSummary | null>("/evaluations/summary") });
 
 // ---- Derived ----
 
@@ -93,13 +93,5 @@ export function weekdayWhen(d: Date) {
 
 /** "Pr", "Ot" … "Sv" — the short forms printed in paper diaries. */
 export const weekdayAbbr = (d: Date) => ["Sv", "Pr", "Ot", "Tr", "Ce", "Pk", "Se"][d.getDay()];
-
-/** "rīt", "parīt", or "Ot 8. dec." — short enough for a row's trailing slot. */
-export function shortDay(iso: string, now = new Date()) {
-  const d = parseDate(iso);
-  if (sameDay(d, addDays(now, 1))) return "rīt";
-  if (sameDay(d, addDays(now, 2))) return "parīt";
-  return `${weekdayAbbr(d)} ${dayMonthShort(d)}`;
-}
 
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

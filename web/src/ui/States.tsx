@@ -1,14 +1,16 @@
 import type { UseQueryResult } from "@tanstack/react-query";
+import { CircleAlert, NotebookText } from "lucide-react";
 import type { ReactNode } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "../lib/api";
-import s from "./States.module.css";
+import { Button } from "./Controls";
 
-/** Placeholder lines while loading. */
+/** Placeholder rows while loading. */
 export function Loading({ lines = 5 }: { lines?: number }) {
   return (
-    <div className={s.loading} aria-busy="true" aria-label="Ielādē">
+    <div className="grid gap-4 py-3" role="status" aria-busy="true" aria-label="Ielādē">
       {Array.from({ length: lines }, (_, i) => (
-        <div key={i} className={s.line} style={{ width: `${92 - ((i * 23) % 40)}%` }} />
+        <Skeleton key={i} className="h-4 bg-muted" style={{ width: `${92 - ((i * 23) % 40)}%` }} />
       ))}
     </div>
   );
@@ -17,9 +19,12 @@ export function Loading({ lines = 5 }: { lines?: number }) {
 /** Empty state: say what's missing and, if useful, what to do. */
 export function Empty({ title, hint, children }: { title: string; hint?: ReactNode; children?: ReactNode }) {
   return (
-    <div className={s.empty}>
-      <p className={s.emptyTitle}>{title}</p>
-      {hint && <p className={s.hint}>{hint}</p>}
+    <div className="flex flex-col items-center gap-1 px-4 py-10 text-center">
+      <span className="mb-2 grid size-11 place-items-center rounded-xl bg-muted text-muted-foreground" aria-hidden>
+        <NotebookText size={20} strokeWidth={1.75} />
+      </span>
+      <p className="font-semibold">{title}</p>
+      {hint && <p className="max-w-[46ch] text-sm text-balance text-muted-foreground">{hint}</p>}
       {children}
     </div>
   );
@@ -38,13 +43,10 @@ export function errorMessage(err: unknown): string {
 
 export function ErrorState({ error, retry }: { error: unknown; retry?: () => void }) {
   return (
-    <div className={s.error} role="alert">
-      <p>{errorMessage(error)}</p>
-      {retry && (
-        <button type="button" className={s.retry} onClick={retry}>
-          Mēģināt vēlreiz
-        </button>
-      )}
+    <div className="my-4 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg bg-destructive/8 px-4 py-3" role="alert">
+      <CircleAlert aria-hidden size={18} className="shrink-0 text-destructive" />
+      <p className="min-w-0 flex-1 basis-52">{errorMessage(error)}</p>
+      {retry && <Button onClick={retry}>Mēģināt vēlreiz</Button>}
     </div>
   );
 }

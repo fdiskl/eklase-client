@@ -1,7 +1,7 @@
 # Frontend guide
 
 React 19 + TS + Vite, react-router, TanStack Query. Cloudflare Pages Functions in `functions/` do login and proxy
-`GET /api/ek/<path>` → `https://my.e-klase.lv/family/api/<path>` (with automatic token refresh).
+`/api/ek/<path>` (GET, plus an allowlist of mail writes) → `https://my.e-klase.lv/family/api/<path>` (with automatic token refresh).
 API reference: `../docs/API.md`. Sample responses (personal data, git-ignored) live only in the main checkout:
 `/home/mmss/eklase/explore/samples/*.json`.
 
@@ -12,36 +12,39 @@ API reference: `../docs/API.md`. Sample responses (personal data, git-ignored) l
 - `src/lib/types.ts` — shared types (`User`, `Attachment`, `RichText`). Feature types go in the feature folder.
 - `src/lib/queries.ts` — `queryClient`, `useUser()`.
 - `src/ui/` — shared components: `Grade`, `Page`/`Section`, `Ruled`/`Row`, `Rich`/`Attachments`,
-  `Loading`/`Empty`/`ErrorState`/`Query`, `Sheet`, `Segmented`/`Button`/`Mark`/`Tag`/`Chevron`.
+  `Loading`/`Empty`/`ErrorState`/`Query`, `Modal`, `Segmented`/`Button`/`Mark`/`Tag`/`Chevron`.
 - `src/app/` — shell, nav, login, routes. `src/features/<name>/index.tsx` default-exports each page.
 - Routes are `/`, `/diary/*`, `/grades/*`, `/tests/*`, `/attendance/*`, `/mail/*`, `/profile/*`, so a feature may use
   nested `<Routes>` or search params for sub-views (keep URLs shareable: selected week, message id, subject).
 
-## Design v2: "clear modules, coloured subjects"
-Based on research into well-liked school-diary apps (Papillon for Pronote, reFilc/Firka for KRÉTA, MyStudyLife, Untis):
-a colour per subject used everywhere, grades colour-coded by value, a dashboard home, a timetable with times,
-homework you can tick off, a big average with its trend, and highlight only for what's urgent.
-- **Subject colours** (`src/lib/subjects.ts`): `subjectStyle(name)` sets `--subj` on a subtree; `subjectColor(name)` for
-  SVG; `<Subject name>` / `<SubjectDot name>` from `src/ui/Card.tsx`; `<Row subject=…>` draws a colour stripe. Users can
-  override colours (Profile). Call `useSubjectColors()` in components that render colours so they update.
-- **Grades** (`<Grade>`): pills coloured by value — green 9–10, blue 7–8, amber 5–6, red 1–4, grey for n/AP/ns.
-  Tests are solid. `gradeBand()` / `gradeColor()` for charts.
-- **Cards** (`<Card title action flush>`): modules on a page (dashboard widgets, grouped lists). One level; never nest.
-  Rows inside cards are separated by thin rules.
-- **Highlight** (`--hl`, `<Mark>`, `Row marked`) only for urgent things: today, a test within 2 days, unread.
-- **Local data** (`src/lib/local.ts`): bell schedule (`useBells`, `lessonTimeLabel`, `lessonNow`) and homework done state
-  (`useHomeworkDone`). E-klase has no lesson times; times show only if the user set them in Profile.
-- Tokens in `src/styles/tokens.css` — CSS variables only, never raw colours. Accent `--accent` for links/selection.
-- Type: Commissioner only. Key numbers big and bold (averages, counts). Sentence case, no all-caps labels.
-- Show less text by default: topics and descriptions go in the detail sheet; lists show subject, room/time, one line.
-- Motion only in response to the user. Mobile first (390px), desktop ≥900px with left rail. Touch targets ≥ 44px.
-- Copy is Latvian, plain and specific. Per-component CSS Modules beside the component.
+## Design v3
+Grounded in the subject: white exercise-book paper, ballpoint blue for actions, highlighter for what's urgent; subjects
+carry the colour and everything else stays quiet.
+- **Stack**: Tailwind v4 + shadcn/ui (`src/components/ui`, Radix, lucide icons, `cn` from `@/lib/utils`; alias `@/` = `src/`).
+  Add components with `npx shadcn@latest add <name>`. Tailwind colours map to `src/styles/tokens.css` (see `app.css`):
+  `bg-card`, `text-muted-foreground`, `bg-muted`, `bg-accent` (hover), `bg-primary`, `border`, `bg-urgent`, `text-grade-top|good|mid|low`.
+  Never raw colours. Existing CSS Modules are fine; they are unlayered, so they beat utilities on the same element.
+  Dark mode follows the system (`dark:` works).
+- **Modals, not side panels**: all detail views open in `<Modal>` (`src/ui/Modal.tsx`). Toasts: `toast()` from `sonner`. Open state lives in the URL where it
+  should be shareable (`?g=` grade, `/profile#zvani`). Pages that show `LessonSheet` also mount `<GradeSheet />`.
+- **Wrappers** in `src/ui`: `Page` (`wide` = full window), `Card`, `Row/Ruled`, `Segmented`, `Button`, `Mark`, `Tag`, `Grade`, `Query`.
+- **Subject colours** (`src/lib/subjects.ts`): `subjectStyle(name)` sets `--subj`; `subjectColor(name)` for SVG; `<SubjectDot>`/`<Subject>`.
+  Call `useSubjectColors()` in components that render colours.
+- **Grades** (`<Grade>`): coloured by value (9–10 green, 7–8 blue, 5–6 amber, 1–4 red, grey for n/AP/ns). Tests are solid.
+  Percentages and 1–10 are separate averages, never mixed; the one combined figure is labelled as our estimate (see `grades/stats.ts`).
+  Grades URL params: `?s=` subject modal, `?t=` its tab, `?v=` view, `?p=` period.
+- **Highlight** (`--hl`, `<Mark>`) only for urgent things: today, a test within 2 days, unread.
+- **Local data** (`src/lib/local.ts`): bell schedule and homework done state.
+- Type: Onest only. Sentence case, no all-caps labels, no decorative gradients, no middle-dot meta strings, no "→" in links.
+- Motion only in response to the user. Mobile first (390px), desktop ≥900px with left rail. Touch targets ≥ 44px on touch.
+- Copy is Latvian, plain and specific.
 
 ## Data notes
 - Many numbers are strings with decimal commas → `num()`. Empty lists may be `null` → `?? []`. Text is HTML → `<Rich>`.
 - Dates are zone-less local time. Query params are `YYYY-MM-DD`.
 - `ek()` throws `ApiError` (status/type) or `AuthError`; `<Query q={...}>` handles loading/error for you.
-- Read-only app: never call POST/PUT/PATCH/DELETE endpoints.
+- Read-only, except writing mail: the proxy (`functions/api/ek`) forwards only draft create/update/send and attachment upload;
+  every other write is refused. Use `ekWrite`/`ekUpload`, never retry a send, and send only on an explicit click (`isUncertain()` = may have gone through).
 
 ## Checking your work
 `npm run build` must pass (tsc strict). When several builds run in parallel (worktrees sharing node_modules), use `npx tsc -p tsconfig.app.json --noEmit && npx vite build` instead. Run locally: `npx wrangler pages dev dist --port <yourPort>`, then

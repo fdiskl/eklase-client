@@ -1,5 +1,5 @@
+import { cn } from "@/lib/utils";
 import { subjectStyle, useSubjectColors } from "../../lib/subjects";
-import s from "./Mail.module.css";
 
 /** "Kozinda Maksims" -> "KM"; "E-klase" -> "E". */
 export function initials(name: string): string {
@@ -13,10 +13,17 @@ export function initials(name: string): string {
 }
 
 /** Initials circle. Its colour comes from the subject palette, hashed from the name, so a person keeps one colour. */
-export function Avatar({ name, size = "md" }: { name: string; size?: "md" | "lg" }) {
+export function Avatar({ name, className }: { name: string; className?: string }) {
   useSubjectColors();
   return (
-    <span className={`${s.avatar} ${size === "lg" ? s.avatarLg : ""}`} style={subjectStyle(`person:${name}`)} aria-hidden>
+    <span
+      aria-hidden
+      style={subjectStyle(`person:${name}`)}
+      className={cn(
+        "grid size-10 shrink-0 place-items-center rounded-full bg-[color-mix(in_srgb,var(--subj)_16%,var(--sheet))] text-sm font-semibold text-[color-mix(in_srgb,var(--subj)_55%,var(--ink))] select-none",
+        className,
+      )}
+    >
       {initials(name)}
     </span>
   );

@@ -158,6 +158,10 @@ export interface RatingsEntry {
         averageClassEvaluationTotal: ChartNumber | null;
         chartValues: { evaluation: ChartNumber; isCurrentStudent: boolean }[] | null;
       }[] | null;
+      summaryChartForAllDisciplines?: {
+        averageClassEvaluationTotal: ChartNumber | null;
+        chartValues: { evaluation: ChartNumber; isCurrentStudent: boolean }[] | null;
+      } | null;
     } | null;
   };
 }
