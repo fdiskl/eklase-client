@@ -5,7 +5,7 @@
   "scripts": {
     "build": "tsc -b && vite build",
     "dev": "npm run build && wrangler pages dev dist",
-    "deploy": "npm run build && wrangler pages deploy dist"
+    "deploy": "npm run build && wrangler pages deploy dist --branch eklase"
   },
   "dependencies": {
     "@fontsource-variable/onest": "^5.3.1",
