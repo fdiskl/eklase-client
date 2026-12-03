@@ -86,6 +86,9 @@ export function ClassChart({
   const keys = bars.map((b) => b.key);
   const mine = bars.findIndex((b) => b.mine);
   const i = active ?? (mine >= 0 ? mine : null);
+  const myPlace = mine >= 0 ? placeOf(keys, keys[mine]) : null;
+  const tied = mine >= 0 ? keys.filter((k) => k === keys[mine]).length : 0;
+  const placeText = myPlace == null ? "" : `${myPlace}. vieta no ${bars.length}${tied > 1 ? ` (kopā ar ${tied - 1})` : ""}`;
   const bands = fromReport && !percent;
   const at = (h: number) => `${Math.min(100, Math.max(0, h))}%`;
   const avgText = avg == null ? "" : points ? `${ptsText(avg, points)} p.` : fromReport || percent ? pctText(Math.round(avg * 10) / 10) : fmtNum(avg / 10, 2);
@@ -103,7 +106,7 @@ export function ClassChart({
       <p role="status" className="min-h-5 text-sm text-muted-foreground tabular-nums">
         {i != null && (
           <>
-            {i === mine ? "Tev" : `${placeOf(keys, keys[i])}. vieta`}: <b className="font-semibold text-foreground">{describe(bars[i])}</b>
+            {i === mine ? `Tev, ${placeText}` : `${placeOf(keys, keys[i])}. vieta`}: <b className="font-semibold text-foreground">{describe(bars[i])}</b>
           </>
         )}
       </p>
@@ -111,7 +114,7 @@ export function ClassChart({
         className={cn("relative mr-16 ml-7", compact ? "h-32" : "h-52", numbers ? "mt-12" : "mt-4")}
         tabIndex={0}
         role="group"
-        aria-label={`Klases rezultāti, ${bars.length} skolēni, no labākā. ${mine >= 0 ? `Tev ${describe(bars[mine])}. ` : ""}${avg != null ? `Klases vidējais ${avgText}. ` : ""}Ar bultiņām vari apskatīt katru.`}
+        aria-label={`Klases rezultāti, ${bars.length} skolēni, no labākā. ${mine >= 0 ? `Tev ${describe(bars[mine])}, ${placeText}. ` : ""}${avg != null ? `Klases vidējais ${avgText}. ` : ""}Ar bultiņām vari apskatīt katru.`}
         onKeyDown={onKey}
         onBlur={() => setActive(null)}
         onPointerLeave={() => setActive(null)}
@@ -163,10 +166,17 @@ export function ClassChart({
           </div>
         )}
       </div>
-      <div aria-hidden className="relative mr-16 ml-7 h-5">
+      <div aria-hidden className="relative mr-16 ml-7 h-9">
         {mine >= 0 && (
-          <span className="absolute top-0.5 -translate-x-1/2 text-xs font-semibold" style={{ left: `${((mine + 0.5) / bars.length) * 100}%` }}>
+          <span
+            className="absolute top-0.5 -translate-x-1/2 text-center text-xs leading-tight font-semibold whitespace-nowrap tabular-nums"
+            style={{ left: `clamp(1.5rem, ${((mine + 0.5) / bars.length) * 100}%, calc(100% - 1.5rem))` }}
+          >
             tu
+            <br />
+            <span className="font-normal text-muted-foreground">
+              {myPlace}./{bars.length}
+            </span>
           </span>
         )}
       </div>

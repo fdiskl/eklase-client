@@ -54,17 +54,9 @@ export const PERCENT_SCALE: readonly (readonly [grade: number, from: number])[] 
 ];
 
 export const percentToGrade = (p: number) => PERCENT_SCALE.find(([, from]) => p >= from)?.[0] ?? 1;
-/** Lowest percentage that converts to `grade` or better. */
-export const gradeToPercent = (grade: number) => PERCENT_SCALE.find(([g]) => g === grade)?.[1] ?? 100;
 
-/** Every grade on the 1–10 scale, percentages converted one by one. */
-export const converted = (grades: Value[]) => [...valuesOn(grades, "numeric"), ...valuesOn(grades, "percent").map(percentToGrade)];
-
-/** Our estimate of one average over both scales; null when there are no percentages to bring in. */
-export const estimate = (grades: Value[]) => (grades.some((g) => g.scale === "percent") ? mean(converted(grades)) : null);
-
-/** One 1–10 number per subject, for sorting: the real average, or the estimate where only percentages exist. */
-export const sortValue = (grades: Value[]) => averages(grades).numeric ?? estimate(grades) ?? -1;
+/** One 1–10 number per subject, for sorting: the real average, or the percentages converted where there are no grades. */
+export const sortValue = (grades: Value[]) => averages(grades).numeric ?? mean(valuesOn(grades, "percent").map(percentToGrade)) ?? -1;
 
 // ---------------------------------------------------------------- over time
 

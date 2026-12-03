@@ -44,7 +44,7 @@ export function Homework({ items, wasDone, onOpen, now }: Props) {
   );
   const left = items.filter((x) => !isDone(x.task.id)).length;
   return (
-    <Module title="Mājasdarbi" count={left ? `${left} jāizdara` : undefined}>
+    <Module title="Mājasdarbi" collapsible count={left ? `${left} jāizdara` : undefined}>
       {!sorted.length && <p className="py-3 text-muted-foreground">{items.length ? "Viss izdarīts." : "Mājasdarbu nav."}</p>}
       <ul className={LIST}>
         {sorted.map((item) => {

@@ -28,12 +28,11 @@ import {
   type SubjectComparison,
 } from "./data";
 import { Delta, Figure } from "./Delta";
-import { Estimate } from "./Estimate";
 import { fmtAvg } from "./format";
 import { GradeSheet, useGradeParam } from "./GradeSheet";
 import { LineChart } from "./LineChart";
 import { useViewParam } from "./params";
-import { averages, converted, estimate, mean, sortValue, trend, type Averages, type Scored } from "./stats";
+import { averages, mean, sortValue, trend, type Averages, type Scored } from "./stats";
 import { GradeList, SubjectModal, useSubjectParam } from "./SubjectModal";
 import type { Journal, JournalReport, RatingsEntry } from "./types";
 
@@ -210,9 +209,6 @@ function Headline({ rows, settled, ratings, ratingsPending, p, scale, setScale }
   const numeric = of("numeric");
   const percent = of("percent");
   if (numeric.value == null && percent.value == null) return null;
-  // Our estimate, built like the totals: the mean of the subjects' estimates.
-  const hasBoth = numeric.value != null && percent.value != null;
-  const est = hasBoth ? mean(rows.map((r) => estimate(r.grades) ?? mean(converted(r.grades))).filter((n): n is number => n != null)) : null;
   const line = trend(
     rows.map((r) => r.grades),
     scale,
@@ -226,7 +222,6 @@ function Headline({ rows, settled, ratings, ratingsPending, p, scale, setScale }
           {numeric.value != null && <Figure big label="Vidējā atzīme" value={numeric.value} scale="numeric" klass={numeric.total?.klass} />}
           {percent.value != null && <Figure big label="Vidēji procentos" value={percent.value} scale="percent" klass={percent.total?.klass} />}
         </div>
-        {est != null && <Estimate value={est} />}
       </div>
       {line.length > 0 && (
         <div>

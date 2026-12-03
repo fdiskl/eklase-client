@@ -9,12 +9,11 @@ import { Calculator } from "./Calculator";
 import { ScaleSwitch } from "./ClassView";
 import { compareOn, gradesOf, ratingsByDiscipline, useJournalReport, useJournals, useRatings, useSelectedPeriod, type GradeEntry } from "./data";
 import { Figure } from "./Delta";
-import { Estimate } from "./Estimate";
 import { useGradeParam } from "./GradeSheet";
 import { LineChart } from "./LineChart";
 import { useModalParam, useViewParam } from "./params";
 import { RankBars } from "./RankBars";
-import { averages, estimate, trend, type Scored } from "./stats";
+import { averages, trend, type Scored } from "./stats";
 import { plainText } from "./text";
 import type { Journal } from "./types";
 
@@ -62,7 +61,6 @@ function Body({ journal }: { journal: Journal }) {
 
   const grades = gradesOf(report.data);
   const avg = averages(grades);
-  const est = avg.numeric != null ? estimate(grades) : null;
   const cmp = ratingsByDiscipline(ratings.data).get(journal.journalId.disciplineId);
   // Wait for ratings before falling back to the journal's chart, so class numbers don't jump.
   const compare = (s: Scored) => (ratings.isPending ? undefined : compareOn(s, cmp, report.data));
@@ -93,7 +91,6 @@ function Body({ journal }: { journal: Journal }) {
                 )}
                 {cmp?.weighted && <Figure label="Svērtā vidējā" value={cmp.weighted.student} scale="numeric" klass={cmp.weighted.klass} />}
               </div>
-              {est != null && <Estimate value={est} />}
               {avg.numeric == null && avg.percent == null && <p className="text-muted-foreground">Vērtējumi ir bez skaitļa, tāpēc vidējās nav.</p>}
             </div>
             {SCALES.map((s) => {

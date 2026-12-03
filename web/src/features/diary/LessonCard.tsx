@@ -28,6 +28,18 @@ export function homeworkLines(o: OpenLesson, now: Date): string[] {
   }).filter(Boolean);
 }
 
+/** How many distinct files are attached to the lesson's topic, homework or test. */
+export function fileCount(o: OpenLesson): number {
+  const l = o.lesson;
+  const all = [
+    ...(l.lessonSubjects ?? []).flatMap((x) => x.value?.attachments ?? []),
+    ...(o.homework ?? l.homeTasks ?? []).flatMap((h) => h.task?.attachments ?? []),
+    ...(o.scheduled?.description.attachments ?? []),
+    ...(l.scheduledTests ?? []).flatMap((t) => t.description?.attachments ?? []),
+  ];
+  return new Set(all.map((a) => a.id)).size;
+}
+
 /** The test's description, when this lesson is a test. */
 export const testText = (o: OpenLesson) => (o.test ? plainText(o.scheduled?.description.text ?? o.lesson.scheduledTests?.[0]?.description?.text) : "");
 
@@ -56,7 +68,7 @@ export function LessonCard({ o, times, state, showTime, onOpen, now, className }
             <span className={cn("text-[1.0625rem] leading-snug font-semibold wrap-anywhere", state === "past" && "text-muted-foreground")}>{l.classJournalName}</span>
             {meta && <span className="text-sm text-muted-foreground tabular-nums">{meta}</span>}
           </span>
-          <Markers subject={l.classJournalName} homework={0} test={o.test} evaluations={l.evaluations ?? []} />
+          <Markers subject={l.classJournalName} homework={0} test={o.test} files={fileCount(o)} evaluations={l.evaluations ?? []} />
         </span>
         {state === "current" && times && (
           <span className="text-sm">
