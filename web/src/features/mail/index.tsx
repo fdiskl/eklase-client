@@ -18,7 +18,7 @@ import { MailList } from "./MailList";
 import { ReaderModal, ReaderPane } from "./Message";
 import { useFolderIds, useFolders } from "./queries";
 import type { MailMessage } from "./types";
-import { useMedia } from "./useMedia";
+import { useMedia } from "@/lib/useMedia";
 
 function FolderTabs({ folder }: { folder: FolderDef }) {
   const navigate = useNavigate();

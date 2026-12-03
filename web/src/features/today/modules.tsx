@@ -17,7 +17,7 @@ import { TestMark } from "../diary/Markers";
 import { DayLessons } from "../diary/DayLessons";
 import { homeworkLines, testText } from "../diary/LessonCard";
 import { daysFrom, dayTimes, dayTitle, dueLabel, openRun, orderedLessons, runNumbers, runState, runTimes, singles, type DueTask } from "../diary/plan";
-import { useMedia } from "../diary/useMedia";
+import { useMedia } from "@/lib/useMedia";
 import type { DiaryDay, OpenLesson, TestScheduleDay } from "../diary/types";
 import { useSummary } from "../grades/data";
 import { useGradeParam, useGradePreload } from "../grades/GradeSheet";

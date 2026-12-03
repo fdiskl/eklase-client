@@ -13,7 +13,7 @@ import { DayLessons } from "./DayLessons";
 import { LessonSheet } from "./LessonSheet";
 import { homeworkByDue, useNow, type DueTask } from "./plan";
 import type { DiaryDay, OpenLesson } from "./types";
-import { useMedia } from "./useMedia";
+import { useMedia } from "@/lib/useMedia";
 import { WeekGrid } from "./WeekGrid";
 
 /** `?week=YYYY-MM-DD` → that week's Monday (any date in the week is accepted). */
