@@ -1,11 +1,10 @@
-// "Zvanu laiki": the user's bell schedule, kept on this device (E-klase doesn't provide lesson times).
+// "Zvanu laiki": automatic (E-klase's times, else the common schedule) unless the user sets their own on this device.
 import { BellRing } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { bells, DEFAULT_BELLS, lessonNow, useBells, type BellSchedule } from "../../lib/local";
-import { plural } from "../../lib/format";
+import { bells, lessonNow, useBellSource, type BellSchedule, type BellSource } from "../../lib/local";
 import { Modal } from "../../ui/Modal";
 import { SettingRow } from "./Settings";
 
@@ -49,29 +48,31 @@ function nowLine(b: BellSchedule): string | null {
   return "Šodienas stundas ir beigušās.";
 }
 
+const SOURCE: Record<BellSource, string> = { eklase: "No E-klases", default: "Parastais grafiks", custom: "Pašu iestatīti" };
+
 export function BellsSetting({ open, onOpen, onClose }: { open: boolean; onOpen: () => void; onClose: () => void }) {
-  const saved = useBells();
-  const times = Object.values(saved);
+  const { bells: inUse, source, auto } = useBellSource();
+  const times = Object.values(inUse);
   return (
     <>
-      <SettingRow icon={BellRing} label="Zvanu laiki" value={times.length ? `${plural(times.length, "stunda", "stundas")}, ${times[0][0]}–${times[times.length - 1][1]}` : "Nav iestatīti"} onClick={onOpen} />
-      {open && <BellsModal saved={saved} onClose={onClose} />}
+      <SettingRow icon={BellRing} label="Zvanu laiki" value={times.length ? `${SOURCE[source]}, ${times[0][0]}–${times[times.length - 1][1]}` : "Nav iestatīti"} onClick={onOpen} />
+      {open && <BellsModal inUse={inUse} source={source} auto={auto} onClose={onClose} />}
     </>
   );
 }
 
-function BellsModal({ saved, onClose }: { saved: BellSchedule; onClose: () => void }) {
-  const [draft, setDraft] = useState<Draft>(saved);
-  /** Schedule before "Lietot parasto grafiku" / "Notīrīt", so it can be undone. */
+function BellsModal({ inUse, source, auto, onClose }: { inUse: BellSchedule; source: BellSource; auto: BellSchedule; onClose: () => void }) {
+  const [draft, setDraft] = useState<Draft>(inUse);
+  /** Schedule before "Atjaunot automātiskos", so it can be undone. */
   const [undo, setUndo] = useState<Draft | null>(null);
   /** Start time of the row being edited, as it was before the edit. */
   const [before, setBefore] = useState<{ n: number; start: string } | null>(null);
 
   const bad = problems(draft);
   const invalid = Object.keys(bad).length > 0;
-  const count = Object.keys(saved).length;
-  const empty = !Object.keys(draft).length;
+  const custom = source === "custom";
 
+  /** Any edit makes the schedule the user's own; clearing every row goes back to automatic. */
   const update = (next: Draft) => {
     setDraft(next);
     if (!Object.keys(problems(next)).length) bells.set(next);
@@ -84,10 +85,11 @@ function BellsModal({ saved, onClose }: { saved: BellSchedule; onClose: () => vo
     setUndo(null);
     update(next);
   };
-  const replace = (next: Draft) => {
+  const reset = () => {
     setUndo(draft);
     setBefore(null);
-    update(next);
+    setDraft(auto);
+    bells.set({});
   };
 
   // After a start time moves, offer to move that lesson's end and all later lessons with it.
@@ -101,12 +103,18 @@ function BellsModal({ saved, onClose }: { saved: BellSchedule; onClose: () => vo
       open
       onClose={onClose}
       title="Zvanu laiki"
-      description="E-klase stundu laikus nerāda. Ievadi savas skolas zvanus, un lietotne rādīs, kura stunda notiek tagad."
+      description={
+        source === "eklase"
+          ? "Laiki ņemti no E-klases. Ja tie nesakrīt ar skolas zvaniem, izlabo tos šeit."
+          : source === "default"
+            ? "Tava skola E-klasē zvanu laikus nav ierakstījusi, tāpēc lieto parasto grafiku: stunda 40 minūtes, starpbrīdis 10 minūtes. Ja zvani ir citādi, izlabo tos šeit."
+            : "Šie ir tavi zvanu laiki. Tie glabājas šajā ierīcē."
+      }
       size="sm"
       footer={
         <>
           <p className={cn("mr-auto flex-1 basis-40 text-sm", invalid ? "text-destructive" : "text-muted-foreground")} role="status">
-            {invalid ? "Nav saglabāts. Izlabo atzīmētās stundas." : count ? `Saglabāts šajā ierīcē. ${nowLine(saved) ?? ""}` : "Zvanu laiki nav iestatīti."}
+            {invalid ? "Nav saglabāts. Izlabo atzīmētās stundas." : `${custom ? "Saglabāts šajā ierīcē." : "Automātiski."} ${nowLine(inUse) ?? ""}`}
           </p>
           <Button size="lg" onClick={onClose}>
             Gatavs
@@ -114,29 +122,29 @@ function BellsModal({ saved, onClose }: { saved: BellSchedule; onClose: () => vo
         </>
       }
     >
-      <div className="flex flex-wrap gap-2">
-        <Button variant={empty ? "default" : "outline"} className="pointer-coarse:h-11" onClick={() => replace({ ...DEFAULT_BELLS })}>
-          Lietot parasto grafiku
-        </Button>
-        <Button variant="ghost" className="pointer-coarse:h-11" onClick={() => replace({})} disabled={empty}>
-          Notīrīt
-        </Button>
-        {undo && (
-          <Button
-            variant="ghost"
-            className="pointer-coarse:h-11"
-            onClick={() => {
-              update(undo);
-              setUndo(null);
-            }}
-          >
-            Atsaukt
-          </Button>
-        )}
-      </div>
-      <p className="mt-2 text-sm text-muted-foreground">Parastajā grafikā stunda ir 40 minūtes un starpbrīdis 10 minūtes. Salīdzini to ar savas skolas zvanu sarakstu.</p>
+      {(custom || undo) && (
+        <div className="flex flex-wrap gap-2">
+          {custom && (
+            <Button variant="outline" className="pointer-coarse:h-11" onClick={reset}>
+              Atjaunot automātiskos
+            </Button>
+          )}
+          {undo && (
+            <Button
+              variant="ghost"
+              className="pointer-coarse:h-11"
+              onClick={() => {
+                update(undo);
+                setUndo(null);
+              }}
+            >
+              Atsaukt
+            </Button>
+          )}
+        </div>
+      )}
 
-      <table className="mt-5 w-full table-fixed border-collapse">
+      <table className="mt-3 w-full table-fixed border-collapse">
         <caption className="sr-only">Stundu sākuma un beigu laiki</caption>
         <thead>
           <tr className="text-left text-xs text-muted-foreground">

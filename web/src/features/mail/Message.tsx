@@ -14,7 +14,7 @@ import { Avatar } from "./Avatar";
 import { draftSeed, forwardSeed, replySeed, type ComposeSeed } from "./letter";
 import type { FolderDef } from "./folders";
 import { inlineRecipients, isSystem, longDate, person, rewriteBody, sender, splitQuote, subjectOf } from "./format";
-import { useMessage, useRecipients } from "./queries";
+import { useMarkRead, useMessage, useRecipients } from "./queries";
 import type { MailMessage, MailStatus, Recipient } from "./types";
 
 const STATUS: Partial<Record<MailStatus, string>> = { unread: "vēl nav izlasījis", read: "izlasījis", replied: "atbildējis", forwarded: "pārsūtījis" };
@@ -188,6 +188,7 @@ const NotFound = () => <Empty title="Vēstule nav atrasta." hint="Tā varētu b�
 /** Desktop: right-hand pane. */
 export function ReaderPane({ id, folder, onCompose }: FrameProps) {
   const q = useMessage(id);
+  useMarkRead(q.data, folder.type);
   if (q.isPending) return <Loading lines={7} />;
   if (q.isError) return <ErrorState error={q.error} retry={() => q.refetch()} />;
   if (!q.data) return <NotFound />;
@@ -212,6 +213,7 @@ export function ReaderPane({ id, folder, onCompose }: FrameProps) {
 export function ReaderModal({ id, folder, onCompose, onClose }: FrameProps & { onClose: () => void }) {
   const q = useMessage(id);
   const m = q.data;
+  useMarkRead(m, folder.type);
   const actions = m && (m.draft || folder.slug !== "deleted");
   return (
     <Modal open onClose={onClose} title={<span className="wrap-anywhere">{m ? subjectOf(m) : "Vēstule"}</span>} footer={actions ? <Actions m={m} folder={folder} onCompose={onCompose} /> : undefined} className="max-sm:max-h-[94dvh]">

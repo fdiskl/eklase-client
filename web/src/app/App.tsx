@@ -1,21 +1,26 @@
-import { lazy, Suspense } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { lazy, Suspense, useEffect } from "react";
 import { createBrowserRouter, Navigate, RouterProvider } from "react-router-dom";
 import { AuthError } from "../lib/api";
+import { forgetCache } from "../lib/persist";
 import { useUser } from "../lib/queries";
 import { ErrorState, Loading } from "../ui/States";
 import { Login } from "./Login";
+import { ROUTES, warmUp } from "./preload";
 import { Shell } from "./Shell";
 
 // Each feature owns its folder under src/features/<name>/ and default-exports its page from index.tsx.
 // Features may use nested <Routes> (paths ending in /*) or search params for their own sub-views.
-const Today = lazy(() => import("../features/today"));
-const Diary = lazy(() => import("../features/diary"));
-const Grades = lazy(() => import("../features/grades"));
-const Tests = lazy(() => import("../features/tests"));
-const Attendance = lazy(() => import("../features/attendance"));
-const Mail = lazy(() => import("../features/mail"));
-const Profile = lazy(() => import("../features/profile"));
-const More = lazy(() => import("./More"));
+// The imports live in preload.ts so preloading and rendering share them.
+const page$ = (path: string) => lazy(ROUTES[path].chunk as () => Promise<{ default: React.ComponentType }>);
+const Today = page$("/");
+const Diary = page$("/diary");
+const Grades = page$("/grades");
+const Tests = page$("/tests");
+const Attendance = page$("/attendance");
+const Mail = page$("/mail");
+const Profile = page$("/profile");
+const More = page$("/more");
 
 const page = (el: React.ReactNode) => <Suspense fallback={<div style={{ padding: 24 }}><Loading /></div>}>{el}</Suspense>;
 
@@ -39,6 +44,19 @@ const router = createBrowserRouter([
 /** Auth gate: /user decides whether we're logged in. */
 export default function App() {
   const user = useUser();
+  const qc = useQueryClient();
+  const loggedIn = user.isSuccess;
+  const signedOut = user.error instanceof AuthError;
+  // No session: drop the stored grades and mail with it (keeping the user entry, which holds this error).
+  useEffect(() => {
+    if (!signedOut) return;
+    qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "user" });
+    void forgetCache();
+  }, [signedOut, qc]);
+  // Logged in (again, or as another profile): fetch this page's data, then warm the rest in the background.
+  useEffect(() => {
+    if (loggedIn) void warmUp(qc, window.location.pathname);
+  }, [loggedIn, qc]);
   if (user.isPending) return <div style={{ maxWidth: 480, margin: "20vh auto", padding: 24 }}><Loading lines={3} /></div>;
   if (user.isError) {
     if (user.error instanceof AuthError) return <Login />;

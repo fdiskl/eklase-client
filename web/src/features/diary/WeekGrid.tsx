@@ -2,13 +2,12 @@ import { StickyNote } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { fullDate, parseDate, plural, sameDay } from "../../lib/format";
 import { useBells } from "../../lib/local";
-import { subjectStyle, useSubjectColors } from "../../lib/subjects";
-import { Mark } from "../../ui/Controls";
-import { plainText, realLessons, topicText, weekdayAbbr } from "./data";
+import { useSubjectColors } from "../../lib/subjects";
+import { realLessons, weekdayAbbr } from "./data";
 import { extrasCount } from "./DayExtras";
 import { emptyText } from "./DayLessons";
-import { Markers } from "./Markers";
-import { duration, lessonState, minOf, openRun, orderedLessons, runNumbers, runsOf, runState, runTimes, tintOf, toMin, type DueTask } from "./plan";
+import { LessonCard } from "./LessonCard";
+import { lessonState, openRun, orderedLessons, runState, runTimes, singles, type DueTask } from "./plan";
 import type { DiaryDay, Lesson, OpenLesson, TestScheduleDay } from "./types";
 
 interface Props {
@@ -43,8 +42,9 @@ function lanesOf(runs: Lesson[][]) {
 }
 
 /**
- * Desktop timetable that fills the height it's given: days as columns, lesson numbers as equal rows, double lessons as
- * one taller block. Rows never get shorter than is readable, so a very low window scrolls instead.
+ * Desktop timetable: days as columns, lesson numbers as rows with their bell times. Every lesson is its own block
+ * (two periods of the same subject are two blocks) with its topic, homework and test written out in full, so a row is
+ * as tall as its longest lesson and the page scrolls.
  */
 export function WeekGrid({ days, schedule, due, onOpen, onNotes, now }: Props) {
   useSubjectColors();
@@ -56,18 +56,18 @@ export function WeekGrid({ days, schedule, due, onOpen, onNotes, now }: Props) {
 
   return (
     <div
-      className="grid h-full gap-x-1.5"
-      style={{ gridTemplateColumns: `4rem repeat(${days.length}, minmax(0, 1fr))`, gridTemplateRows: `auto repeat(${slots.length}, minmax(3.5rem, 1fr))` }}
+      className="grid gap-x-1.5"
+      style={{ gridTemplateColumns: `4rem repeat(${days.length}, minmax(0, 1fr))`, gridTemplateRows: `auto repeat(${slots.length}, minmax(4.5rem, auto))` }}
     >
       <div aria-hidden className="row-span-full row-start-1 grid grid-rows-subgrid">
         <span />
         {slots.map((n, r) => {
           const on = showsToday && lessonState(bells, n ?? undefined, now) === "current";
           return (
-            <span key={r} className="flex flex-col items-end justify-start border-t pt-1 pr-2 leading-tight tabular-nums">
+            <span key={r} className="flex flex-col items-end justify-start border-t pt-2 pr-2 leading-tight tabular-nums">
               <span className={cn("text-base leading-tight font-bold", on && "rounded-sm bg-urgent px-1.5 text-urgent-foreground")}>{n != null ? `${n}.` : "–"}</span>
               {n != null && bells[n] && (
-                <span className="text-right text-[0.8125rem] leading-[1.2] text-muted-foreground">
+                <span className="mt-0.5 text-right text-[0.8125rem] leading-[1.25] text-muted-foreground">
                   {bells[n][0]}
                   <br />
                   {bells[n][1]}
@@ -81,7 +81,7 @@ export function WeekGrid({ days, schedule, due, onOpen, onNotes, now }: Props) {
       {days.map((d, i) => {
         const date = parseDate(d.date);
         const today = sameDay(date, now);
-        const runs = runsOf(orderedLessons(d));
+        const runs = singles(orderedLessons(d));
         const lanes = lanesOf(runs);
         const notes = extrasCount(d);
         return (
@@ -91,7 +91,9 @@ export function WeekGrid({ days, schedule, due, onOpen, onNotes, now }: Props) {
             className={cn("row-span-full row-start-1 grid grid-rows-subgrid rounded-xl", today && "bg-(--hl-soft)")}
             style={{ gridColumn: i + 2 }}
           >
-            <header className="flex items-center justify-center gap-2 pt-1.5 pb-2">
+            <header
+              className={cn("sticky top-0 z-10 flex items-center justify-center gap-2 rounded-t-xl pt-1.5 pb-2", today ? "bg-[linear-gradient(var(--hl-soft),var(--hl-soft)),linear-gradient(var(--paper),var(--paper))]" : "bg-background")}
+            >
               <h2 className={cn("text-[1.0625rem] font-semibold", !today && "text-muted-foreground")}>
                 <span className="mr-2">{weekdayAbbr(date)}</span>
                 <span className={cn("inline-grid h-8 min-w-8 place-items-center rounded-full font-bold tabular-nums", today ? "bg-urgent text-urgent-foreground" : "text-foreground")}>{date.getDate()}</span>
@@ -120,13 +122,20 @@ export function WeekGrid({ days, schedule, due, onOpen, onNotes, now }: Props) {
                 return (
                   <div
                     key={j}
-                    className="col-start-1 min-h-0 p-[3px]"
+                    className="col-start-1 p-[3px]"
                     style={{
                       gridRow: `${slot + 2} / span ${run.length}`,
                       ...(lanes[j].lanes > 1 && { width: `${100 / lanes[j].lanes}%`, marginLeft: `${(100 / lanes[j].lanes) * lanes[j].lane}%` }),
                     }}
                   >
-                    <Block run={run} day={d} today={today} schedule={schedule} due={due} onOpen={onOpen} now={now} />
+                    <LessonCard
+                      o={openRun(run, d.date, schedule, due)}
+                      times={runTimes(bells, run)}
+                      state={today ? runState(bells, run, now) : null}
+                      onOpen={onOpen}
+                      now={now}
+                      className="h-full px-3 py-2.5"
+                    />
                   </div>
                 );
               })
@@ -139,59 +148,5 @@ export function WeekGrid({ days, schedule, due, onOpen, onNotes, now }: Props) {
         );
       })}
     </div>
-  );
-}
-
-interface BlockProps {
-  run: Lesson[];
-  day: DiaryDay;
-  today: boolean;
-  schedule?: TestScheduleDay[];
-  due: Map<string, DueTask[]>;
-  onOpen: (o: OpenLesson) => void;
-  now: Date;
-}
-
-/** One lesson (or double). Short blocks put the room beside the subject; tall ones also show what it's about. */
-function Block({ run, day, today, schedule, due, onOpen, now }: BlockProps) {
-  const bells = useBells();
-  const o = openRun(run, day.date, schedule, due);
-  const l = o.lesson;
-  const room = l.roomNumber?.trim();
-  const times = runTimes(bells, run);
-  const state = today ? runState(bells, run, now) : null;
-  const test = o.test && plainText(o.scheduled?.description.text ?? l.scheduledTests?.[0]?.description?.text);
-  const homework = plainText(o.homework?.[0]?.task?.text);
-  const detail = test || homework || topicText(l);
-  return (
-    <button
-      type="button"
-      style={subjectStyle(l.classJournalName)}
-      className={cn("block size-full overflow-hidden rounded-lg text-left [container-type:size]", tintOf(state))}
-      onClick={() => onOpen(o)}
-    >
-      <span className="flex h-full flex-col px-3 py-2 [@container_(max-height:76px)]:flex-row [@container_(max-height:76px)]:justify-between [@container_(max-height:76px)]:gap-2 [@container_(max-height:76px)]:py-1.5">
-        <span className={cn("line-clamp-2 min-w-0 shrink-0 text-base leading-tight font-semibold wrap-anywhere [@container_(max-height:76px)]:shrink", state === "past" && "text-muted-foreground")}>
-          <span className="visually-hidden">{runNumbers(run)} stunda, </span>
-          {l.classJournalName}
-        </span>
-        <span className="flex min-h-6 items-center justify-between gap-2 text-[0.9375rem] text-muted-foreground tabular-nums [@container_(max-height:76px)]:shrink-0 [@container_(max-height:76px)]:flex-col [@container_(max-height:76px)]:items-end [@container_(max-height:76px)]:gap-0">
-          <span>
-            {room && <span className="[@container_(max-height:76px)]:hidden">kab. </span>}
-            {room}
-            {room && l.isOnlyForCurrentWeek && ", "}
-            {l.isOnlyForCurrentWeek && "izmaiņa"}
-          </span>
-          <Markers subject={l.classJournalName} homework={o.homework?.length ?? 0} test={o.test} evaluations={l.evaluations ?? []} />
-        </span>
-        {state === "current" && times ? (
-          <span className="mt-0.5 text-sm [@container_(max-height:76px)]:hidden">
-            <Mark>Tagad, vēl {duration(toMin(times[1]) - minOf(now))}</Mark>
-          </span>
-        ) : (
-          detail && <span className="mt-1 hidden text-sm leading-snug text-muted-foreground [@container_(min-height:128px)]:line-clamp-2">{detail}</span>
-        )}
-      </span>
-    </button>
   );
 }

@@ -1,8 +1,7 @@
 import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { addDays, dayMonth, dayMonthShort, fullDate, isoDate, parseDate, sameDay, startOfWeek } from "../../lib/format";
-import { useBells } from "../../lib/local";
 import { Button, Chevron } from "../../ui/Controls";
 import { Modal } from "../../ui/Modal";
 import { Page } from "../../ui/Page";
@@ -12,7 +11,7 @@ import { hasContent, realLessons, weekdayAbbr, useTestSchedules, usePrefetchArou
 import { DayExtras } from "./DayExtras";
 import { DayLessons } from "./DayLessons";
 import { LessonSheet } from "./LessonSheet";
-import { hasBells, homeworkByDue, useNow, type DueTask } from "./plan";
+import { homeworkByDue, useNow, type DueTask } from "./plan";
 import type { DiaryDay, OpenLesson } from "./types";
 import { useMedia } from "./useMedia";
 import { WeekGrid } from "./WeekGrid";
@@ -70,7 +69,6 @@ export default function Diary() {
   const range =
     monday.getMonth() === friday.getMonth() ? `${monday.getDate()}.–${dayMonth(friday)}` : `${dayMonthShort(monday)} – ${dayMonthShort(friday)}`;
 
-  const bells = useBells();
   const [notes, setNotes] = useState<DiaryDay | null>(null);
 
   const rangeText = (
@@ -87,11 +85,6 @@ export default function Diary() {
       subtitle={desktop ? undefined : rangeText}
       actions={
         <nav className="flex items-center gap-1" aria-label="Nedēļas">
-          {desktop && !hasBells(bells) && (
-            <Link to="/profile#zvani" className="mr-3 text-sm font-semibold text-primary hover:underline">
-              Iestatīt zvanu laikus
-            </Link>
-          )}
           {!onToday && (
             <Button className="h-11 px-4" onClick={goToday}>
               Šodien
@@ -110,8 +103,7 @@ export default function Diary() {
       {q.isError ? (
         <ErrorState error={q.error} retry={() => q.refetch()} />
       ) : desktop ? (
-        // Fill the window under the 44px header row (page padding 32px, header margin 24px), leaving 24px at the bottom.
-        <div key={isoDate(monday)} className={cn("-mb-10 h-[calc(100dvh-124px)] min-h-fit", slide(dir))}>
+        <div key={isoDate(monday)} className={cn(slide(dir))}>
           <DesktopWeek days={q.data} schedule={schedule} due={due} onOpen={setOpen} onNotes={setNotes} now={now} />
         </div>
       ) : (

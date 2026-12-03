@@ -69,6 +69,7 @@ export function dayTitle(iso: string, now: Date) {
   const n = daysFrom(iso, now);
   if (n === 0) return "Šodien";
   if (n === 1) return "Rīt";
+  if (n === -1) return "Vakar";
   return n > 1 && n < 7 ? cap(weekdayWhen(parseDate(iso))) : fullDate(iso);
 }
 
@@ -150,6 +151,9 @@ export function runsOf(lessons: Lesson[]): Lesson[][] {
   }
   return out;
 }
+
+/** Every lesson on its own, even when the same subject runs twice in a row (the diary and Today show each period). */
+export const singles = (lessons: Lesson[]): Lesson[][] => lessons.map((l) => [l]);
 
 const uniq = <T,>(xs: T[], key: (x: T) => unknown) => xs.filter((x, i) => xs.findIndex((y) => key(y) === key(x)) === i);
 

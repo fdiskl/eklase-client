@@ -4,39 +4,23 @@ import { ChevronDown, Palette } from "lucide-react";
 import { useId, useState, type CSSProperties } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { ek } from "../../lib/api";
-import { addDays, isoDate, startOfWeek } from "../../lib/format";
+import { startOfWeek } from "../../lib/format";
 import { PALETTE_SIZE, setSubjectColor, subjectIndex, subjectKey, useSubjectColors } from "../../lib/subjects";
 import { SubjectDot } from "../../ui/Card";
 import { Modal } from "../../ui/Modal";
 import { Empty, Loading } from "../../ui/States";
+import { weekQuery } from "../diary/data";
+import { summaryQuery } from "../grades/data";
 import { SettingRow } from "./Settings";
 
 /** Accessible names for --s-0 … --s-11, in palette order. */
 const COLOR_NAMES = ["Zila", "Violeta", "Rozā", "Sarkana", "Oranža", "Dzeltena", "Dzeltenzaļa", "Zaļa", "Tirkīza", "Debeszila", "Indigo", "Brūna"];
 
-interface DiaryDay {
-  lessons: { classJournalName: string }[] | null;
-}
-interface Summary {
-  evaluations: { disciplineName: string }[] | null;
-}
-
 /** Subjects from this week's diary plus recent grades, one entry per colour key, alphabetical. */
 function useSubjects() {
-  const mon = startOfWeek(new Date());
-  const from = isoDate(mon);
-  const to = isoDate(addDays(mon, 6));
-  const diary = useQuery({
-    queryKey: ["profile", "week-diary", from],
-    queryFn: () => ek<DiaryDay[] | null>("/diary", { from, to }),
-    staleTime: 10 * 60_000,
-  });
-  const summary = useQuery({
-    queryKey: ["profile", "evaluations-summary"],
-    queryFn: () => ek<Summary>("/evaluations/summary"),
-    staleTime: 10 * 60_000,
-  });
+  // The same cache entries as the diary and Today, so this is usually instant.
+  const diary = useQuery(weekQuery(startOfWeek(new Date())));
+  const summary = useQuery(summaryQuery);
   const names = [
     ...(diary.data ?? []).flatMap((d) => (d.lessons ?? []).map((l) => l.classJournalName)),
     ...(summary.data?.evaluations ?? []).map((e) => e.disciplineName),

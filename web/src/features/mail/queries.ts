@@ -1,20 +1,24 @@
-// Reading mail. Nothing here writes: in particular PATCH /mail/messages/read is never called, so opening a message
-// doesn't mark it as read. Writing is in letter.ts.
-import { useInfiniteQuery, useQueries, useQuery, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
-import { ApiError, ek } from "../../lib/api";
+// Reading mail. The one write here is PATCH /mail/messages/read when an unread message is opened (useMarkRead).
+// Writing letters is in letter.ts.
+import { infiniteQueryOptions, queryOptions, useInfiniteQuery, useQueries, useQuery, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { ApiError, ek, ekWrite } from "../../lib/api";
 import type { FolderType, GroupMember, MailFolder, MailMessage, Recipient, RecipientGroup } from "./types";
 
 export const PAGE_SIZE = 20;
 
-export const useFolders = () =>
-  useQuery({ queryKey: ["mail", "folders"], queryFn: () => ek<MailFolder[]>("/mail/folders"), staleTime: 60 * 60_000 });
+const foldersQuery = queryOptions({ queryKey: ["mail", "folders"], queryFn: () => ek<MailFolder[]>("/mail/folders"), staleTime: 60 * 60_000 });
+
+export const useFolders = () => useQuery(foldersQuery);
 
 /** All ids in a folder, newest first. */
-export const useFolderIds = (folder: FolderType) =>
-  useQuery({
+const idsQuery = (folder: FolderType) =>
+  queryOptions({
     queryKey: ["mail", "ids", folder],
     queryFn: async () => (await ek<number[] | null>("/mail/message-ids", { "request.folderType": folder })) ?? [],
   });
+
+export const useFolderIds = (folder: FolderType) => useQuery(idsQuery(folder));
 
 const fetchChunk = async (ids: number[]) => {
   if (!ids.length) return [];
@@ -25,15 +29,25 @@ const fetchChunk = async (ids: number[]) => {
 };
 
 /** Messages of a folder, loaded in chunks of 20 from the id list. */
-export function useFolderMessages(folder: FolderType, ids: number[] | undefined) {
-  return useInfiniteQuery({
+const messagesQuery = (folder: FolderType, ids: number[] | undefined) =>
+  infiniteQueryOptions({
     // The id list's identity is part of the key, so a refreshed folder starts over cleanly.
     queryKey: ["mail", "list", folder, ids ? `${ids.length}:${ids[0] ?? ""}` : "none"],
     enabled: !!ids,
     initialPageParam: 0,
     queryFn: ({ pageParam }) => fetchChunk((ids ?? []).slice(pageParam, pageParam + PAGE_SIZE)),
-    getNextPageParam: (_last, _all, offset) => (ids && offset + PAGE_SIZE < ids.length ? offset + PAGE_SIZE : undefined),
+    getNextPageParam: (_last, _all, offset: number) => (ids && offset + PAGE_SIZE < ids.length ? offset + PAGE_SIZE : undefined),
   });
+
+export const useFolderMessages = (folder: FolderType, ids: number[] | undefined) => useInfiniteQuery(messagesQuery(folder, ids));
+
+/** Warm a folder (the inbox by default): its id list and first page of messages, full bodies included. */
+export async function prefetchMail(qc: QueryClient, folder: FolderType = "standardType_fmft_inbox") {
+  void qc.prefetchQuery(foldersQuery);
+  // Fetch the ids when stale, so the list's key (derived from them) matches what the page will ask for.
+  await qc.prefetchQuery(idsQuery(folder));
+  const ids = qc.getQueryData(idsQuery(folder).queryKey);
+  if (ids) await qc.prefetchInfiniteQuery(messagesQuery(folder, ids));
 }
 
 /** Look a message up in any loaded folder list. */
@@ -60,6 +74,32 @@ export function useMessage(id: number | null) {
     enabled: id !== null && !loaded,
   });
   return { ...q, data: loaded ?? q.data, isPending: !loaded && q.isPending, isError: !loaded && q.isError };
+}
+
+const UNREAD: FolderType = "standardType_fmft_unread";
+const asRead = (m: MailMessage): MailMessage => (m.status === "unread" ? { ...m, status: "read" } : m);
+
+/**
+ * Mark an opened unread message as read, in E-klase and in every cached list, so its mark goes away at once.
+ * In the "Nelasītās" folder the message stays listed until that folder is next loaded, so the list doesn't jump.
+ */
+export function useMarkRead(m: MailMessage | undefined, folder: FolderType) {
+  const qc = useQueryClient();
+  const id = m?.status === "unread" ? m.id : null;
+  useEffect(() => {
+    if (id === null) return;
+    qc.setQueriesData<InfiniteData<MailMessage[]>>({ queryKey: ["mail", "list"] }, (d) => d && { ...d, pages: d.pages.map((p) => p.map((x) => (x.id === id ? asRead(x) : x))) });
+    qc.setQueryData<MailMessage>(["mail", "message", id], (x) => x && asRead(x));
+    if (folder !== UNREAD) qc.setQueryData<number[]>(["mail", "ids", UNREAD], (ids) => ids?.filter((x) => x !== id));
+    ekWrite("PATCH", "/mail/messages/read", { messageIds: [id] })
+      .catch(() => {
+        // Not marked on the server after all: show it as unread again.
+        void qc.invalidateQueries({ queryKey: ["mail"] });
+      })
+      .finally(() => {
+        if (folder !== UNREAD) void qc.invalidateQueries({ queryKey: ["mail", "ids", UNREAD], refetchType: "none" });
+      });
+  }, [id, folder, qc]);
 }
 
 /** Recipients loaded separately. Returns null when the school hides them (403). */

@@ -1,19 +1,18 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { ek } from "../../lib/api";
+import { evaluationQuery, periodsQuery } from "../../lib/queries";
+import { testScheduleQuery } from "../diary/data";
 import { addDays, dayMonthShort, isoDate, parseDate, plural, startOfDay, startOfWeek } from "../../lib/format";
 import type { DiaryDay, EvaluationDetail, PastTest, ScheduleDay, StudyPeriod, TestReport, UpcomingTest } from "./types";
 
 // Query keys are prefixed with the feature name so they never collide with another feature's transformed data.
 
-export const useSchedule = () =>
-  useQuery({
-    queryKey: ["tests", "schedule"],
-    queryFn: () => ek<ScheduleDay[] | null>("/test-schedules"),
-    select: flattenSchedule,
-  });
+// The schedule, the periods and a grade's details are raw shared entries; only `select` differs per feature.
+export const useSchedule = () => useQuery({ ...testScheduleQuery, select: (d) => flattenSchedule(d as ScheduleDay[] | null) });
 
-export const usePeriods = () =>
-  useQuery({ queryKey: ["tests", "periods"], queryFn: () => ek<StudyPeriod[] | null>("/study-year-periods"), staleTime: 60 * 60_000 });
+export const usePeriods = () => useQuery(periodsQuery);
+
+export const prefetchTests = (qc: QueryClient) => qc.prefetchQuery(testScheduleQuery);
 
 export function usePastTests(range: { from: Date; to: Date } | null) {
   return useQuery({
@@ -24,8 +23,7 @@ export function usePastTests(range: { from: Date; to: Date } | null) {
   });
 }
 
-export const useEvaluation = (id: number | undefined) =>
-  useQuery({ queryKey: ["tests", "evaluation", id], queryFn: () => ek<EvaluationDetail>(`/evaluations/${id}`), enabled: !!id });
+export const useEvaluation = (id: number | undefined) => useQuery(evaluationQuery<EvaluationDetail>(id || null));
 
 export const useTestReport = (testId: number | null | undefined) =>
   useQuery({ queryKey: ["tests", "report", testId], queryFn: () => ek<TestReport>(`/test-reports/${testId}`), enabled: !!testId, retry: false });

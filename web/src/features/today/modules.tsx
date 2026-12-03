@@ -4,20 +4,23 @@ import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { addDays, dayMonthShort, fullDate, parseDate, plural, sameDay, startOfDay } from "../../lib/format";
 import { useBells } from "../../lib/local";
-import { useSubjectColors } from "../../lib/subjects";
+import { subjectStyle, useSubjectColors } from "../../lib/subjects";
 import { Subject, SubjectDot } from "../../ui/Card";
-import { Mark } from "../../ui/Controls";
+import { Button, Chevron, Mark } from "../../ui/Controls";
 import { Grade } from "../../ui/Grade";
 import { Modal } from "../../ui/Modal";
 import { Query } from "../../ui/States";
 import { defaultPeriod, flatten, usePeriods, useStats } from "../attendance/data";
-import { cap, plainText, weekdayAbbr } from "../diary/data";
+import { cap, plainText, topicText, weekdayAbbr } from "../diary/data";
 import { DayExtras } from "../diary/DayExtras";
 import { TestMark } from "../diary/Markers";
-import { daysFrom, dayTimes, dayTitle, dueLabel, hasBells, openRun, orderedLessons, runNumbers, runsOf, runState, runTimes, type DueTask } from "../diary/plan";
+import { DayLessons } from "../diary/DayLessons";
+import { homeworkLines, testText } from "../diary/LessonCard";
+import { daysFrom, dayTimes, dayTitle, dueLabel, openRun, orderedLessons, runNumbers, runState, runTimes, singles, type DueTask } from "../diary/plan";
+import { useMedia } from "../diary/useMedia";
 import type { DiaryDay, OpenLesson, TestScheduleDay } from "../diary/types";
 import { useSummary } from "../grades/data";
-import { useGradeParam } from "../grades/GradeSheet";
+import { useGradeParam, useGradePreload } from "../grades/GradeSheet";
 import { LIST, Module, ROW } from "./Module";
 import { noteDays, type UpcomingTest } from "./upcoming";
 
@@ -124,7 +127,7 @@ export function Tests({ tests, onOpen, now }: { tests: UpcomingTest[]; onOpen: (
   useSubjectColors();
   if (!tests.length) return null;
   return (
-    <Module title="Pārbaudes darbi" count={tests.length > MAX_TESTS ? `${MAX_TESTS} no ${tests.length}` : undefined} action={{ to: "/tests", label: "Visi" }}>
+    <Module title="Pārbaudes darbi" collapsible count={tests.length > MAX_TESTS ? `${MAX_TESTS} no ${tests.length}` : undefined} action={{ to: "/tests", label: "Visi" }}>
       <ul className={LIST}>
         {tests.slice(0, MAX_TESTS).map((t) => (
           <li key={`${t.date}${t.subject}${t.lessonNumber}`}>
@@ -152,87 +155,152 @@ export function Tests({ tests, onOpen, now }: { tests: UpcomingTest[]; onOpen: (
   );
 }
 
-/** A school day as a plain list: time, subject, room. Lessons that are over are dimmed, the one on now is marked. */
-export function Day({ day, schedule, due, onOpen, now }: Plan & { day: DiaryDay }) {
+/**
+ * A school day as a table: number and times, subject and room, then the topic and homework written out in full.
+ * Phones get the diary's day view instead (a table that wide doesn't fit). Every lesson is its own row.
+ */
+export function Day({ day, schedule, due, onOpen, now, onPrev, onNext }: Plan & { day: DiaryDay; onPrev?: () => void; onNext?: () => void }) {
   useSubjectColors();
   const bells = useBells();
+  const wide = useMedia("(min-width: 900px)");
   const span = dayTimes(bells, day);
   const lessons = orderedLessons(day);
   const isToday = sameDay(parseDate(day.date), now);
   return (
-    <Module title={dayTitle(day.date, now)} count={span ? span.join("–") : plural(lessons.length, "stunda", "stundas")} action={{ to: "/diary", label: "Nedēļa" }}>
-      <ul className={LIST}>
-        {runsOf(lessons).map((run, i) => {
-          const o = openRun(run, day.date, schedule, due);
-          const l = o.lesson;
-          const room = l.roomNumber?.trim();
-          const times = runTimes(bells, run);
-          const state = isToday ? runState(bells, run, now) : null;
-          return (
-            <li key={i}>
-              <button type="button" className={cn(ROW, "min-h-12 py-2")} onClick={() => onOpen(o)}>
-                <span className="w-12 shrink-0 text-sm text-muted-foreground tabular-nums">
-                  {times ? (
-                    times[0]
-                  ) : (
-                    <>
-                      {runNumbers(run)}
-                      <span className="visually-hidden"> stunda</span>
-                    </>
-                  )}
-                </span>
-                <span className={cn("flex min-w-0 flex-1 items-baseline gap-2", state === "past" && "text-muted-foreground")}>
-                  <SubjectDot name={l.classJournalName} />
-                  <span className={cn("truncate", state === "past" ? "font-normal" : "font-semibold")}>{l.classJournalName}</span>
-                  {state === "past" && <span className="visually-hidden">, beigusies</span>}
-                  {l.isOnlyForCurrentWeek && <span className="shrink-0 text-sm text-muted-foreground">izmaiņa</span>}
-                </span>
-                {state === "current" && <Mark>tagad</Mark>}
-                {o.test && <TestMark />}
-                {room && (
-                  <span className="shrink-0 text-sm text-muted-foreground">
-                    <span className="visually-hidden">kabinets </span>
-                    {room}
-                  </span>
-                )}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      {!hasBells(bells) && (
-        <Link to="/profile#zvani" className="mt-2 inline-block py-1 text-sm font-semibold text-primary hover:underline">
-          Iestatīt zvanu laikus
-        </Link>
+    <Module title={dayTitle(day.date, now)} count={span ? span.join("–") : plural(lessons.length, "stunda", "stundas")} nav={
+        <>
+          <Button variant="icon" className="size-9" aria-label="Iepriekšējā mācību diena" disabled={!onPrev} onClick={onPrev}>
+            <Chevron dir="left" />
+          </Button>
+          <Button variant="icon" className="size-9" aria-label="Nākamā mācību diena" disabled={!onNext} onClick={onNext}>
+            <Chevron />
+          </Button>
+        </>
+      }
+      action={{ to: "/diary", label: "Nedēļa" }}
+    >
+      {!wide ? (
+        <div className="pt-3">
+          <DayLessons day={day} schedule={schedule} due={due} onOpen={onOpen} now={now} />
+        </div>
+      ) : (
+        <table className="w-full table-fixed border-collapse text-left">
+          <caption className="sr-only">{fullDate(day.date)}: stundas</caption>
+          <colgroup>
+            <col className="w-24" />
+            <col className="w-[24%]" />
+            <col />
+            <col />
+          </colgroup>
+          <thead>
+            <tr className="text-sm text-muted-foreground">
+              <th scope="col" className="py-2 pr-3 font-medium">
+                Stunda
+              </th>
+              <th scope="col" className="py-2 pr-4 font-medium">
+                Priekšmets
+              </th>
+              <th scope="col" className="py-2 pr-4 font-medium">
+                Tēma
+              </th>
+              <th scope="col" className="py-2 font-medium">
+                Mājasdarbs
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {singles(lessons).map((run, i) => {
+              const o = openRun(run, day.date, schedule, due);
+              const l = o.lesson;
+              const room = l.roomNumber?.trim();
+              const times = runTimes(bells, run);
+              const state = isToday ? runState(bells, run, now) : null;
+              const test = testText(o);
+              const topic = topicText(l);
+              const homework = homeworkLines(o, now);
+              return (
+                <tr
+                  key={i}
+                  style={subjectStyle(l.classJournalName)}
+                  className={cn("cursor-pointer border-t align-top hover:bg-accent", state === "current" && "bg-[color-mix(in_srgb,var(--subj)_16%,var(--sheet))] outline-2 -outline-offset-2 outline-foreground")}
+                  onClick={() => onOpen(o)}
+                >
+                  <td className="py-3 pr-3 pl-2 tabular-nums">
+                    <span className={cn("block font-bold", state === "past" && "text-muted-foreground")}>{runNumbers(run)}</span>
+                    {times && (
+                      <span className="block text-sm text-muted-foreground">
+                        {times[0]}–{times[1]}
+                      </span>
+                    )}
+                  </td>
+                  <td className="py-3 pr-4">
+                    <button type="button" className="flex items-baseline gap-2 text-left font-semibold" onClick={(e) => (e.stopPropagation(), onOpen(o))}>
+                      <SubjectDot name={l.classJournalName} />
+                      <span className={cn("wrap-anywhere", state === "past" && "font-normal text-muted-foreground")}>{l.classJournalName}</span>
+                    </button>
+                    <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+                      {room && <span>kab. {room}</span>}
+                      {l.isOnlyForCurrentWeek && <span>izmaiņa</span>}
+                      {state === "current" && <Mark>tagad</Mark>}
+                      {state === "past" && <span className="visually-hidden">beigusies</span>}
+                      {o.test && <TestMark />}
+                      {(l.evaluations ?? []).map((e) => (e.isNonAttendance ? <span key={e.id}>{e.value}</span> : <Grade key={e.id} value={e.value} test={e.lesson?.isTest} size="sm" label={l.classJournalName} />))}
+                    </span>
+                  </td>
+                  <td className="py-3 pr-4 text-[0.9375rem] leading-snug wrap-anywhere">
+                    {test && (
+                      <span className="mb-1 block">
+                        <span className="font-semibold">Pārbaudes darbs: </span>
+                        {test}
+                      </span>
+                    )}
+                    {topic || (!test && <span className="text-muted-foreground">Nav ierakstīta</span>)}
+                  </td>
+                  <td className="py-3 pr-2 text-[0.9375rem] leading-snug wrap-anywhere">
+                    {homework.length ? homework.map((h, k) => (
+                      <span key={k} className="block not-first:mt-1">
+                        {h}
+                      </span>
+                    )) : <span className="text-muted-foreground">Nav</span>}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       )}
     </Module>
   );
 }
 
 const NEW_GRADE_DAYS = 7;
+const MIN_GRADES = 3;
 const MAX_GRADES = 5;
 
-/** Grades from the last week. */
+/** Grades from the last week, topped up with the latest older ones so there are always a few. */
 export function Grades({ now }: { now: Date }) {
   useSubjectColors();
   const q = useSummary();
   const [, openGrade] = useGradeParam();
+  const preload = useGradePreload();
 
   return (
-    <Module title="Jaunas atzīmes" action={{ to: "/grades", label: "Visas" }}>
+    <Module title="Pēdējās atzīmes" collapsible action={{ to: "/grades", label: "Visas" }}>
       <Query q={q} lines={3}>
         {(data) => {
           const since = startOfDay(addDays(now, -NEW_GRADE_DAYS));
-          const recent = (data?.evaluations ?? [])
-            .filter((e) => !e.isNonAttendance && (e.isNew || parseDate(e.timeCreated) >= since))
-            .sort((a, b) => parseDate(b.timeCreated).getTime() - parseDate(a.timeCreated).getTime());
-          if (!recent.length) return <p className="py-3 text-muted-foreground">Pēdējās {NEW_GRADE_DAYS} dienās jaunu atzīmju nav.</p>;
+          const all = (data?.evaluations ?? [])
+            .filter((e) => !e.isNonAttendance)
+            .sort((a, b) => Number(b.isNew) - Number(a.isNew) || parseDate(b.timeCreated).getTime() - parseDate(a.timeCreated).getTime());
+          const fresh = all.filter((e) => e.isNew || parseDate(e.timeCreated) >= since).length;
+          const recent = all.slice(0, Math.max(fresh, MIN_GRADES));
+          if (!recent.length) return <p className="py-3 text-muted-foreground">Šajā periodā atzīmju vēl nav.</p>;
           return (
             <>
               <ul className={LIST}>
                 {recent.slice(0, MAX_GRADES).map((e) => (
                   <li key={e.id}>
-                    <button type="button" className={ROW} onClick={() => openGrade(e.id)}>
+                    <button type="button" className={ROW} onClick={() => openGrade(e.id)} {...preload(e.id)}>
                       <Grade value={e.value} test={e.lesson.isTest} label={e.disciplineName} />
                       <span className="min-w-0 flex-1">
                         <span className="flex items-baseline gap-2 font-semibold">

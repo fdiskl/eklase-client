@@ -1,17 +1,18 @@
 // Queries and derived data for the diary and the Today page. GET only.
-import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { queryOptions, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { ek } from "../../lib/api";
-import { addDays, isoDate, parseDate, sameDay, stripHtml } from "../../lib/format";
+import { addDays, isoDate, parseDate, sameDay, startOfWeek, stripHtml } from "../../lib/format";
 import type { DiaryDay, Lesson, ScheduledTest, TestScheduleDay } from "./types";
 
 // ---- Queries ----
 
-const weekQuery = (monday: Date) => ({
-  queryKey: ["diary", isoDate(monday)],
-  queryFn: () => ek<DiaryDay[] | null>("/diary", { from: isoDate(monday), to: isoDate(addDays(monday, 6)) }).then((d) => d ?? []),
-  staleTime: 2 * 60_000,
-});
+export const weekQuery = (monday: Date) =>
+  queryOptions({
+    queryKey: ["diary", isoDate(monday)],
+    queryFn: () => ek<DiaryDay[] | null>("/diary", { from: isoDate(monday), to: isoDate(addDays(monday, 6)) }).then((d) => d ?? []),
+    staleTime: 2 * 60_000,
+  });
 
 /** One diary week (Mon–Sun). `monday` must be a Monday. */
 export const useWeek = (monday: Date) => useQuery(weekQuery(monday));
@@ -33,13 +34,24 @@ export function usePrefetchAround(monday: Date, ready: boolean) {
 const orEmpty = (d: TestScheduleDay[] | null) => d ?? [];
 
 /** Upcoming tests (same cache entry as the tests page). Optional data: callers treat an error as "no schedule". */
-export const useTestSchedules = () =>
-  useQuery({
-    queryKey: ["tests", "schedule"],
-    queryFn: () => ek<TestScheduleDay[] | null>("/test-schedules"),
-    select: orEmpty,
-    staleTime: 10 * 60_000,
-  });
+export const testScheduleQuery = queryOptions({
+  queryKey: ["tests", "schedule"],
+  queryFn: () => ek<TestScheduleDay[] | null>("/test-schedules"),
+  staleTime: 10 * 60_000,
+});
+
+export const useTestSchedules = () => useQuery({ ...testScheduleQuery, select: orEmpty });
+
+/** Warm the Today page and the diary: last, this and next week, and the test schedule. */
+export function prefetchWeeks(qc: QueryClient, now = new Date()) {
+  const monday = startOfWeek(now);
+  return Promise.all([
+    prefetchWeek(qc, addDays(monday, -7)),
+    prefetchWeek(qc, monday),
+    prefetchWeek(qc, addDays(monday, 7)),
+    qc.prefetchQuery(testScheduleQuery),
+  ]);
+}
 
 // ---- Derived ----
 

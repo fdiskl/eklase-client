@@ -8,6 +8,7 @@ import { plural } from "../lib/format";
 import { useUser } from "../lib/queries";
 import { icons } from "./icons";
 import { NAV } from "./nav";
+import { intent, preloadRoute } from "./preload";
 
 const tab =
   "relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-muted-foreground aria-[current=page]:font-semibold aria-[current=page]:text-primary aria-[current=page]:[&_svg]:stroke-[2.3] focus-visible:-outline-offset-2";
@@ -36,6 +37,7 @@ export function Shell() {
               <NavLink
                 to={n.to}
                 end={n.to === "/"}
+                {...intent(() => preloadRoute(qc, n.to))}
                 className="flex min-h-10 items-center gap-3 rounded-md px-3 text-[0.9375rem] font-medium text-muted-foreground hover:bg-accent hover:text-foreground aria-[current=page]:bg-primary/8 aria-[current=page]:font-semibold aria-[current=page]:text-primary pointer-coarse:min-h-11"
               >
                 {icons[n.icon]}
@@ -46,7 +48,7 @@ export function Shell() {
           ))}
         </ul>
         {u && (
-          <NavLink to="/profile" className="mt-auto flex items-center gap-3 rounded-md px-3 py-2.5 hover:bg-accent">
+          <NavLink to="/profile" {...intent(() => preloadRoute(qc, "/profile"))} className="mt-auto flex items-center gap-3 rounded-md px-3 py-2.5 hover:bg-accent">
             <span className="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-sm font-semibold text-muted-foreground" aria-hidden>
               {u.firstName.charAt(0)}
               {u.lastName.charAt(0)}
@@ -92,13 +94,13 @@ export function Shell() {
         aria-label="Galvenā navigācija"
       >
         {NAV.filter((n) => n.tab).map((n) => (
-          <NavLink key={n.to} to={n.to} end={n.to === "/"} className={tab}>
+          <NavLink key={n.to} to={n.to} end={n.to === "/"} className={tab} {...intent(() => preloadRoute(qc, n.to))}>
             {icons[n.icon]}
             <span>{n.short ?? n.label}</span>
             {n.icon === "mail" && <Unread n={unread} className="absolute top-1.5 left-1/2 ml-1.5 ring-2 ring-card" />}
           </NavLink>
         ))}
-        <NavLink to="/more" className={cn(tab, moreActive && "font-semibold text-primary [&_svg]:stroke-[2.3]")}>
+        <NavLink to="/more" {...intent(() => preloadRoute(qc, "/more"))} className={cn(tab, moreActive && "font-semibold text-primary [&_svg]:stroke-[2.3]")}>
           {icons.more}
           <span>Vairāk</span>
         </NavLink>

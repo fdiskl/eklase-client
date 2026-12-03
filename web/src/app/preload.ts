@@ -1,0 +1,93 @@
+// Preloading: each page's code and the data it shows first, so switching pages is instant.
+//
+// - Boot: the current page's code downloads while /user is checked (main.tsx), and its data is fetched as soon as
+//   /user succeeds (App). /user goes first on its own so an expired session is refreshed once, not by a burst of
+//   parallel requests each trying to rotate the same refresh token.
+// - Idle: then every page's code and the main pages' data, one page at a time (skipped on Save-Data / 2G).
+// - Intent: hovering, focusing or touching a link to a page loads it right away (`intent`).
+import type { QueryClient } from "@tanstack/react-query";
+export { intent } from "../lib/intent";
+
+// Data modules are imported lazily to keep them out of the entry bundle. Each is part of its page's code, which is
+// already downloading (or downloaded) whenever its data is wanted, so this adds no wait.
+const attendance = () => import("../features/attendance/data");
+const diary = () => import("../features/diary/data");
+const grades = () => import("../features/grades/data");
+const mail = () => import("../features/mail/queries");
+const tests = () => import("../features/tests/data");
+
+interface Route {
+  /** The page's code; App.tsx lazy-loads the same import, so whichever runs first is reused. */
+  chunk: () => Promise<unknown>;
+  /** What the page shows before any interaction. */
+  data?: (qc: QueryClient) => Promise<unknown>;
+}
+
+export const ROUTES: Record<string, Route> = {
+  "/": {
+    chunk: () => import("../features/today"),
+    // Weeks and tests for the lists, the summary for "Pēdējās atzīmes", attendance for "Ņem vērā".
+    data: async (qc) => {
+      const [d, g, a] = await Promise.all([diary(), grades(), attendance()]);
+      return Promise.all([d.prefetchWeeks(qc), qc.prefetchQuery(g.summaryQuery), a.prefetchAttendance(qc)]);
+    },
+  },
+  "/diary": { chunk: () => import("../features/diary"), data: async (qc) => (await diary()).prefetchWeeks(qc) },
+  "/grades": { chunk: () => import("../features/grades"), data: async (qc) => (await grades()).prefetchGrades(qc) },
+  "/mail": { chunk: () => import("../features/mail"), data: async (qc) => (await mail()).prefetchMail(qc) },
+  "/tests": { chunk: () => import("../features/tests"), data: async (qc) => (await tests()).prefetchTests(qc) },
+  "/attendance": { chunk: () => import("../features/attendance"), data: async (qc) => (await attendance()).prefetchAttendance(qc) },
+  "/profile": { chunk: () => import("../features/profile") },
+  "/more": { chunk: () => import("./More") },
+};
+
+/** Order the idle warm-up goes in: most visited first. */
+const WARM_ORDER = ["/", "/grades", "/mail", "/diary", "/tests", "/attendance"];
+
+function routeOf(path: string): Route | undefined {
+  if (path === "/" || path === "") return ROUTES["/"];
+  const key = Object.keys(ROUTES).find((k) => k !== "/" && (path === k || path.startsWith(`${k}/`) || path.startsWith(`${k}?`)));
+  return key ? ROUTES[key] : undefined;
+}
+
+const quiet = (p: Promise<unknown> | undefined) => p?.catch(() => {});
+
+/** Start downloading a page's code. Safe to call repeatedly. */
+export const preloadChunk = (path: string) => quiet(routeOf(path)?.chunk());
+
+/** Fetch a page's first-screen data unless it's already fresh in the cache. Never throws. */
+export const preloadData = (qc: QueryClient, path: string) => quiet(routeOf(path)?.data?.(qc));
+
+/** Code and data for a page, e.g. on hover over a link to it. */
+export function preloadRoute(qc: QueryClient, path: string) {
+  void preloadChunk(path);
+  void preloadData(qc, path);
+}
+
+function constrained(): boolean {
+  const c = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  return !!c && (c.saveData === true || /2g/.test(c.effectiveType ?? ""));
+}
+
+const idle = (fn: () => void) =>
+  "requestIdleCallback" in window ? requestIdleCallback(fn, { timeout: 3000 }) : setTimeout(fn, 1200);
+
+let warming: Promise<void> | null = null;
+
+/** After the current page has what it needs: every page's code, then the main pages' data, one at a time. */
+export function warmUp(qc: QueryClient, current: string) {
+  if (warming) return warming;
+  warming = (async () => {
+    await preloadData(qc, current);
+    await new Promise<void>((r) => idle(() => r()));
+    await Promise.all(Object.keys(ROUTES).map(preloadChunk));
+    if (constrained()) return;
+    for (const path of WARM_ORDER) {
+      if (routeOf(path) === routeOf(current)) continue;
+      await preloadData(qc, path);
+    }
+  })().finally(() => {
+    warming = null;
+  });
+  return warming;
+}

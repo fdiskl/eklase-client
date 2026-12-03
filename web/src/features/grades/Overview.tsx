@@ -28,12 +28,11 @@ import {
   type SubjectComparison,
 } from "./data";
 import { Delta, Figure } from "./Delta";
-import { Estimate } from "./Estimate";
 import { fmtAvg } from "./format";
-import { GradeSheet, useGradeParam } from "./GradeSheet";
+import { GradeSheet, useGradeParam, useGradePreload } from "./GradeSheet";
 import { LineChart } from "./LineChart";
 import { useViewParam } from "./params";
-import { averages, converted, estimate, mean, sortValue, trend, type Averages, type Scored } from "./stats";
+import { averages, mean, sortValue, trend, type Averages, type Scored } from "./stats";
 import { GradeList, SubjectModal, useSubjectParam } from "./SubjectModal";
 import type { Journal, JournalReport, RatingsEntry } from "./types";
 
@@ -210,9 +209,6 @@ function Headline({ rows, settled, ratings, ratingsPending, p, scale, setScale }
   const numeric = of("numeric");
   const percent = of("percent");
   if (numeric.value == null && percent.value == null) return null;
-  // Our estimate, built like the totals: the mean of the subjects' estimates.
-  const hasBoth = numeric.value != null && percent.value != null;
-  const est = hasBoth ? mean(rows.map((r) => estimate(r.grades) ?? mean(converted(r.grades))).filter((n): n is number => n != null)) : null;
   const line = trend(
     rows.map((r) => r.grades),
     scale,
@@ -226,7 +222,6 @@ function Headline({ rows, settled, ratings, ratingsPending, p, scale, setScale }
           {numeric.value != null && <Figure big label="Vidējā atzīme" value={numeric.value} scale="numeric" klass={numeric.total?.klass} />}
           {percent.value != null && <Figure big label="Vidēji procentos" value={percent.value} scale="percent" klass={percent.total?.klass} />}
         </div>
-        {est != null && <Estimate value={est} />}
       </div>
       {line.length > 0 && (
         <div>
@@ -245,6 +240,7 @@ function Headline({ rows, settled, ratings, ratingsPending, p, scale, setScale }
 
 function SubjectRow({ row, cmp, ratingsPending, onOpen, onGrade }: { row: RowData; cmp?: SubjectComparison; ratingsPending: boolean; onOpen: () => void; onGrade: (id: number) => void }) {
   const { j, grades, avg, pending, error, report, retry } = row;
+  const preload = useGradePreload();
   const last = grades.slice(-6);
   return (
     <li className={cn(ROW, "relative items-center gap-y-1.5 py-2.5 hover:bg-accent sm:px-2")}>
@@ -269,6 +265,7 @@ function SubjectRow({ row, cmp, ratingsPending, onOpen, onGrade }: { row: RowDat
                 key={g.id}
                 type="button"
                 onClick={() => onGrade(g.id)}
+                {...preload(g.id)}
                 aria-label={`${j.name}, ${g.lessonType}, ${dayMonthShort(g.date)}: ${g.value}`}
                 className="relative z-10 rounded-lg hover:ring-2 hover:ring-ring pointer-coarse:pointer-events-none"
               >

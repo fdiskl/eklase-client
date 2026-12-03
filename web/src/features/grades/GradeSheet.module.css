@@ -29,44 +29,12 @@
 .statLine { font-size: var(--t-sm); color: var(--pencil); margin-bottom: var(--s3); }
 .statLine b { color: var(--ink); }
 
-/* class distribution: bars in their grade colours, yours solid */
-.hist {
-  display: grid;
-  grid-template-columns: repeat(10, 1fr);
-  gap: 4px;
-  height: 168px;
-  padding-top: 26px;
-  align-items: end;
-  position: relative;
+/* wide sheet: class chart | lesson facts */
+@media (min-width: 760px) {
+  .split { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: var(--s6, 32px); }
 }
-/* class average, named at the top of its line */
-.avgLine { position: absolute; top: 18px; bottom: 44px; border-left: 2px dashed var(--ink); pointer-events: none; }
-.avgLine span { position: absolute; bottom: 100%; left: 0; font-size: var(--t-xs); font-weight: 600; white-space: nowrap; color: var(--ink); }
-.col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; min-width: 0; }
-.count { font-size: var(--t-xs); color: var(--pencil); min-height: 1.2em; font-variant-numeric: tabular-nums; }
-.bar {
-  width: min(100%, 28px);
-  min-height: 0;
-  background: color-mix(in srgb, currentColor 30%, transparent);
-  border-radius: 5px 5px 0 0;
-}
-.colMine .bar { background: currentColor; box-shadow: 0 0 0 2px var(--sheet), 0 0 0 3.5px currentColor; }
-.colMine .count { color: var(--ink); font-weight: 700; margin-bottom: 5px; }
-.binLabel {
-  margin-top: 4px;
-  padding-top: 2px;
-  width: 100%;
-  text-align: center;
-  font-size: var(--t-xs);
-  color: var(--pencil);
-  border-top: 1px solid var(--rule-strong);
-  font-variant-numeric: tabular-nums;
-}
-.colMine .binLabel { color: currentColor; font-weight: 700; }
-.you { font-size: var(--t-xs); font-weight: 700; min-height: 1.2em; line-height: 1.2; }
 
-/* test breakdown */
-.tableWrap { overflow-x: auto; margin: 0 calc(-1 * var(--s1)); }
+/* grading scale */
 .table { width: 100%; border-collapse: collapse; font-size: var(--t-sm); }
 .table th {
   text-align: left;
@@ -78,16 +46,8 @@
   vertical-align: bottom;
 }
 .table td { padding: var(--s2) var(--s1); border-bottom: 1px solid var(--rule); vertical-align: top; }
-.nr { width: 2.2em; color: var(--pencil); font-variant-numeric: tabular-nums; }
-.q { overflow-wrap: anywhere; }
 .numCol { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; width: 1%; }
 th.numCol { text-align: right; }
-.pts { display: block; }
-.of { color: var(--pencil); }
-.cls { color: var(--pencil); }
-.mini { position: relative; display: block; width: 56px; height: 4px; margin: 6px 0 0 auto; background: var(--rule); border-radius: 2px; }
-.miniBar { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--ink) 70%, transparent); border-radius: 2px; }
-.miniTick { position: absolute; top: -3px; width: 2px; height: 10px; margin-left: -1px; background: var(--pencil); box-shadow: 0 0 0 1.5px var(--sheet); }
 
 .scale { margin-top: var(--s4); }
 .scale summary {

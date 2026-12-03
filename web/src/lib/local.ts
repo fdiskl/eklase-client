@@ -1,7 +1,9 @@
 // Small device-local stores (localStorage) for things E-klase doesn't provide:
-// - bell schedule (lesson start/end times) — /lesson-times is empty for most schools
+// - the user's own bell schedule, used instead of the automatic one (see useBells)
 // - homework marked as done
+import { useQuery } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
+import { ek } from "./api";
 
 function store<T>(key: string, initial: T) {
   let value: T = (() => {
@@ -33,7 +35,7 @@ function store<T>(key: string, initial: T) {
 /** Lesson number → [start, end] as "HH:MM". */
 export type BellSchedule = Record<number, [string, string]>;
 
-/** 40-min lessons with 10-min breaks; lunch takes a lesson slot (4th or 5th), not a longer break. Offered as a starting point in Profile. */
+/** 40-min lessons with 10-min breaks; lunch takes a lesson slot (4th or 5th), not a longer break. Used when E-klase has no times. */
 export const DEFAULT_BELLS: BellSchedule = {
   1: ["08:30", "09:10"],
   2: ["09:20", "10:00"],
@@ -47,12 +49,71 @@ export const DEFAULT_BELLS: BellSchedule = {
   10: ["16:00", "16:40"],
 };
 
+/** The user's own schedule from Settings; empty = automatic. */
 export const bells = store<BellSchedule>("ek.bells", {});
-export const useBells = bells.use;
+export const useSavedBells = bells.use;
 
-/** The preset used to leave 30 minutes before the 5th lesson. Devices that saved it untouched get the corrected times. */
+interface LessonTime {
+  name?: string | null;
+  from?: string | null;
+  to?: string | null;
+}
+
+const hhmm = (v: string | null | undefined) => {
+  const m = /(\d{1,2}):(\d{2})/.exec(v ?? "");
+  return m ? `${m[1].padStart(2, "0")}:${m[2]}` : null;
+};
+
+/** /lesson-times ({name, from, to}[]) as a schedule; null when the school hasn't filled it in. */
+export function parseLessonTimes(list: LessonTime[] | null | undefined): BellSchedule | null {
+  const out: BellSchedule = {};
+  (list ?? []).forEach((t, i) => {
+    const from = hhmm(t.from);
+    const to = hhmm(t.to);
+    if (!from || !to || from >= to) return;
+    const n = Number(/\d+/.exec(t.name ?? "")?.[0] ?? i + 1);
+    out[n] = [from, to];
+  });
+  return Object.keys(out).length ? out : null;
+}
+
+/** The school's bell times from E-klase (null when it has none). Optional data: an error counts as none. */
+const useSchoolBells = () =>
+  useQuery({
+    queryKey: ["lesson-times"],
+    queryFn: () => ek<LessonTime[] | null>("/lesson-times"),
+    select: parseLessonTimes,
+    staleTime: 24 * 60 * 60_000,
+    retry: false,
+  }).data ?? null;
+
+export type BellSource = "custom" | "eklase" | "default";
+
+/** Where the schedule in use comes from: the user's own, E-klase's, or the common one. */
+export function useBellSource(): { bells: BellSchedule; source: BellSource; auto: BellSchedule } {
+  const saved = useSavedBells();
+  const school = useSchoolBells();
+  const auto = school ?? DEFAULT_BELLS;
+  if (Object.keys(saved).length) return { bells: saved, source: "custom", auto };
+  return { bells: auto, source: school ? "eklase" : "default", auto };
+}
+
+/** The bell schedule in use. Always set: the user's own, else E-klase's, else the common one. */
+export const useBells = () => useBellSource().bells;
+
+/**
+ * Schedules saved untouched from the old preset button (including a version that left 30 minutes before the 5th
+ * lesson) go back to automatic, so E-klase's times apply when the school has them.
+ */
 const OLD_PRESET_FROM_5 = ["12:10", "13:00", "13:50", "14:40", "15:30", "16:20"];
-if (OLD_PRESET_FROM_5.every((t, i) => bells.get()[5 + i]?.[0] === t) && [1, 2, 3, 4].every((n) => bells.get()[n]?.join() === DEFAULT_BELLS[n].join())) bells.set(DEFAULT_BELLS);
+{
+  const b = bells.get();
+  const same = (n: number) => b[n]?.join() === DEFAULT_BELLS[n].join();
+  const keys = Object.keys(b).map(Number);
+  const isDefault = keys.length === 10 && keys.every(same);
+  const isOld = OLD_PRESET_FROM_5.every((t, i) => b[5 + i]?.[0] === t) && [1, 2, 3, 4].every(same);
+  if (isDefault || isOld) bells.set({});
+}
 
 const toMin = (hhmm: string) => {
   const [h, m] = hhmm.split(":").map(Number);

@@ -7,6 +7,7 @@ import { bounds, placeOf, type Scored } from "./stats";
 /** Every classmate's average as an anonymous bar, best first; yours in the accent colour, the class average as a line. */
 export function RankBars({ c, scale }: { c: Comparison; scale: Scored }) {
   const [active, setActive] = useState<number | null>(null);
+  const [numbers, setNumbers] = useState(false);
   const values = c.values ?? [];
   if (!values.length || c.mine == null) return null;
   const { max } = bounds(scale);
@@ -31,7 +32,7 @@ export function RankBars({ c, scale }: { c: Comparison; scale: Scored }) {
         </p>
       </div>
       <div
-        className="relative mt-4 mr-24 ml-9 h-44 rounded-sm max-sm:mr-0"
+        className={cn("relative mr-24 ml-9 h-44 rounded-sm max-sm:mr-0", numbers ? "mt-12" : "mt-4")}
         tabIndex={0}
         role="group"
         aria-label={`Klases vidējie, ${values.length} skolēni. Tu esi ${c.place}. vietā ar ${fmtAvg(values[c.mine], scale)}, klases vidējā ${fmtAvg(c.klass, scale)}. Ar bultiņām vari apskatīt katru.`}
@@ -51,9 +52,20 @@ export function RankBars({ c, scale }: { c: Comparison; scale: Scored }) {
           {values.map((v, j) => (
             <div key={j} className="flex h-full flex-1 items-end justify-center" onPointerEnter={() => setActive(j)} onPointerDown={() => setActive(j)}>
               <div
-                className={cn("w-full max-w-6 rounded-t-[4px]", j === c.mine ? "bg-primary" : "bg-(--rule-strong)", j === active && "brightness-90 dark:brightness-125")}
+                className={cn("relative w-full max-w-6 rounded-t-[4px]", j === c.mine ? "bg-primary" : "bg-(--rule-strong)", j === active && "brightness-90 dark:brightness-125")}
                 style={{ height: pct(v) }}
-              />
+              >
+                {numbers && (
+                  <span
+                    className={cn(
+                      "absolute bottom-full left-1/2 mb-1 -translate-x-1/2 rotate-180 text-[11px] leading-none whitespace-nowrap tabular-nums [writing-mode:vertical-rl]",
+                      j === c.mine ? "font-bold text-foreground" : "text-muted-foreground",
+                    )}
+                  >
+                    {fmtAvg(v, scale)}
+                  </span>
+                )}
+              </div>
             </div>
           ))}
         </div>
@@ -80,17 +92,24 @@ export function RankBars({ c, scale }: { c: Comparison; scale: Scored }) {
           klases vidējā
         </span>
       </figcaption>
-      <details className="mt-2 text-sm">
-        <summary className="w-fit cursor-pointer py-1 text-muted-foreground hover:text-foreground pointer-coarse:py-3">Rādīt skaitļus</summary>
-        <ol className="mt-1 grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-x-4 gap-y-1 tabular-nums">
+      <button
+        type="button"
+        aria-pressed={numbers}
+        className="mt-2 w-fit py-1 text-sm text-muted-foreground hover:text-foreground pointer-coarse:py-3"
+        onClick={() => setNumbers((x) => !x)}
+      >
+        {numbers ? "Slēpt skaitļus" : "Rādīt skaitļus"}
+      </button>
+      {numbers && (
+        <ol className="sr-only">
           {values.map((v, j) => (
-            <li key={j} className={j === c.mine ? "font-semibold" : "text-muted-foreground"}>
-              {placeOf(values, v)}. {fmtAvg(v, scale)}
+            <li key={j}>
+              {placeOf(values, v)}. vieta, {fmtAvg(v, scale)}
               {j === c.mine && ", tu"}
             </li>
           ))}
         </ol>
-      </details>
+      )}
     </figure>
   );
 }

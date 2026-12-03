@@ -34,7 +34,9 @@ carry the colour and everything else stays quiet.
   Percentages and 1–10 are separate averages, never mixed; the one combined figure is labelled as our estimate (see `grades/stats.ts`).
   Grades URL params: `?s=` subject modal, `?t=` its tab, `?v=` view, `?p=` period.
 - **Highlight** (`--hl`, `<Mark>`) only for urgent things: today, a test within 2 days, unread.
-- **Local data** (`src/lib/local.ts`): bell schedule and homework done state.
+- **Bell times** (`src/lib/local.ts`): `useBells()` is always set: the user's own (Settings, this device), else E-klase's `/lesson-times`, else `DEFAULT_BELLS`. No "set your bells" prompts outside Settings.
+- **Local data** (`src/lib/local.ts`): own bell schedule and homework done state.
+- **Lessons are never merged**: the diary and Today show each period on its own (`singles()`), with topic and homework in full.
 - Type: Onest only. Sentence case, no all-caps labels, no decorative gradients, no middle-dot meta strings, no "→" in links.
 - Motion only in response to the user. Mobile first (390px), desktop ≥900px with left rail. Touch targets ≥ 44px on touch.
 - Copy is Latvian, plain and specific.
@@ -43,7 +45,8 @@ carry the colour and everything else stays quiet.
 - Many numbers are strings with decimal commas → `num()`. Empty lists may be `null` → `?? []`. Text is HTML → `<Rich>`.
 - Dates are zone-less local time. Query params are `YYYY-MM-DD`.
 - `ek()` throws `ApiError` (status/type) or `AuthError`; `<Query q={...}>` handles loading/error for you.
-- Read-only, except writing mail: the proxy (`functions/api/ek`) forwards only draft create/update/send and attachment upload;
+- Read-only, except mail: the proxy (`functions/api/ek`) forwards only draft create/update/send, attachment upload and
+  `PATCH /mail/messages/read` (an unread message is marked read when opened, `useMarkRead`);
   every other write is refused. Use `ekWrite`/`ekUpload`, never retry a send, and send only on an explicit click (`isUncertain()` = may have gone through).
 
 ## Checking your work
