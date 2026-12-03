@@ -2,7 +2,7 @@ import { useId, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useMedia } from "../diary/useMedia";
+import { useMedia } from "@/lib/useMedia";
 
 /**
  * A titled block on Today: heading on a rule, no box.
