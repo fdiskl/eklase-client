@@ -69,6 +69,7 @@ export function dayTitle(iso: string, now: Date) {
   const n = daysFrom(iso, now);
   if (n === 0) return "Šodien";
   if (n === 1) return "Rīt";
+  if (n === -1) return "Vakar";
   return n > 1 && n < 7 ? cap(weekdayWhen(parseDate(iso))) : fullDate(iso);
 }
 

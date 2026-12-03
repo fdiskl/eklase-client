@@ -6,7 +6,7 @@ import { addDays, dayMonthShort, fullDate, parseDate, plural, sameDay, startOfDa
 import { useBells } from "../../lib/local";
 import { subjectStyle, useSubjectColors } from "../../lib/subjects";
 import { Subject, SubjectDot } from "../../ui/Card";
-import { Mark } from "../../ui/Controls";
+import { Button, Chevron, Mark } from "../../ui/Controls";
 import { Grade } from "../../ui/Grade";
 import { Modal } from "../../ui/Modal";
 import { Query } from "../../ui/States";
@@ -159,7 +159,7 @@ export function Tests({ tests, onOpen, now }: { tests: UpcomingTest[]; onOpen: (
  * A school day as a table: number and times, subject and room, then the topic and homework written out in full.
  * Phones get the diary's day view instead (a table that wide doesn't fit). Every lesson is its own row.
  */
-export function Day({ day, schedule, due, onOpen, now }: Plan & { day: DiaryDay }) {
+export function Day({ day, schedule, due, onOpen, now, onPrev, onNext }: Plan & { day: DiaryDay; onPrev?: () => void; onNext?: () => void }) {
   useSubjectColors();
   const bells = useBells();
   const wide = useMedia("(min-width: 900px)");
@@ -167,7 +167,18 @@ export function Day({ day, schedule, due, onOpen, now }: Plan & { day: DiaryDay 
   const lessons = orderedLessons(day);
   const isToday = sameDay(parseDate(day.date), now);
   return (
-    <Module title={dayTitle(day.date, now)} count={span ? span.join("–") : plural(lessons.length, "stunda", "stundas")} action={{ to: "/diary", label: "Nedēļa" }}>
+    <Module title={dayTitle(day.date, now)} count={span ? span.join("–") : plural(lessons.length, "stunda", "stundas")} nav={
+        <>
+          <Button variant="icon" className="size-9" aria-label="Iepriekšējā mācību diena" disabled={!onPrev} onClick={onPrev}>
+            <Chevron dir="left" />
+          </Button>
+          <Button variant="icon" className="size-9" aria-label="Nākamā mācību diena" disabled={!onNext} onClick={onNext}>
+            <Chevron />
+          </Button>
+        </>
+      }
+      action={{ to: "/diary", label: "Nedēļa" }}
+    >
       {!wide ? (
         <div className="pt-3">
           <DayLessons day={day} schedule={schedule} due={due} onOpen={onOpen} now={now} />
@@ -263,23 +274,26 @@ export function Day({ day, schedule, due, onOpen, now }: Plan & { day: DiaryDay 
 }
 
 const NEW_GRADE_DAYS = 7;
+const MIN_GRADES = 3;
 const MAX_GRADES = 5;
 
-/** Grades from the last week. */
+/** Grades from the last week, topped up with the latest older ones so there are always a few. */
 export function Grades({ now }: { now: Date }) {
   useSubjectColors();
   const q = useSummary();
   const [, openGrade] = useGradeParam();
 
   return (
-    <Module title="Jaunas atzīmes" action={{ to: "/grades", label: "Visas" }}>
+    <Module title="Pēdējās atzīmes" action={{ to: "/grades", label: "Visas" }}>
       <Query q={q} lines={3}>
         {(data) => {
           const since = startOfDay(addDays(now, -NEW_GRADE_DAYS));
-          const recent = (data?.evaluations ?? [])
-            .filter((e) => !e.isNonAttendance && (e.isNew || parseDate(e.timeCreated) >= since))
-            .sort((a, b) => parseDate(b.timeCreated).getTime() - parseDate(a.timeCreated).getTime());
-          if (!recent.length) return <p className="py-3 text-muted-foreground">Pēdējās {NEW_GRADE_DAYS} dienās jaunu atzīmju nav.</p>;
+          const all = (data?.evaluations ?? [])
+            .filter((e) => !e.isNonAttendance)
+            .sort((a, b) => Number(b.isNew) - Number(a.isNew) || parseDate(b.timeCreated).getTime() - parseDate(a.timeCreated).getTime());
+          const fresh = all.filter((e) => e.isNew || parseDate(e.timeCreated) >= since).length;
+          const recent = all.slice(0, Math.max(fresh, MIN_GRADES));
+          if (!recent.length) return <p className="py-3 text-muted-foreground">Šajā periodā atzīmju vēl nav.</p>;
           return (
             <>
               <ul className={LIST}>

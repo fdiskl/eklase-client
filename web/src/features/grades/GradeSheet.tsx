@@ -2,13 +2,15 @@ import { useState } from "react";
 import { dayMonthShort, fmtNum, fullDate, num, time } from "../../lib/format";
 import { plainText } from "./text";
 import { Chevron, Tag } from "../../ui/Controls";
-import { Grade, gradeColor } from "../../ui/Grade";
+import { Grade } from "../../ui/Grade";
 import { subjectStyle, useSubjectColors } from "../../lib/subjects";
 import { Rich } from "../../ui/Rich";
 import { Modal } from "../../ui/Modal";
 import { ErrorState, Loading } from "../../ui/States";
 import { useEvaluation, useTestReport } from "./data";
+import { ClassChart } from "./ClassChart";
 import { fmtAvg } from "./format";
+import { TestQuestions, TestResults } from "./TestReportView";
 import { useModalParam } from "./params";
 import { scaleOf } from "./stats";
 import type { EvaluationDetail, TestReport } from "./types";
@@ -31,7 +33,7 @@ export function GradeSheet() {
   const q = useEvaluation(shown);
   const title = q.data?.lesson.disciplineName ?? "Atzīme";
   return (
-    <Modal open={id != null} onClose={() => setId(null)} title={title}>
+    <Modal open={id != null} onClose={() => setId(null)} title={title} size={q.data?.statistics?.chartItems?.length || q.data?.lesson.testId ? "lg" : "md"}>
       {q.isPending ? <Loading lines={6} /> : q.isError ? <ErrorState error={q.error} retry={() => q.refetch()} /> : <Detail d={q.data} />}
     </Modal>
   );
@@ -43,40 +45,19 @@ function Detail({ d }: { d: EvaluationDetail }) {
   const weight = num(e.evaluationWeight);
   const notes = [e.testNotes, e.achievementRecordText].map((t) => (t ? plainText(t) : "")).filter(Boolean);
   const edits = (d.editedEvaluations ?? []).filter((x) => x.value);
+  const report = useTestReport(lesson.testId ?? null);
+  const r = report.data;
+  const stats = d.statistics?.chartItems?.length ? d.statistics : null;
+  const scale = (r?.evaluationScaleItems ?? []).filter((x) => x.evaluationValue);
 
-  return (
-    <div className={s.detail}>
-      <div className={s.hero} style={subjectStyle(lesson.disciplineName)}>
-        <Grade value={e.value} test={isTest} size="lg" label={lesson.type.name} />
-        <div className={s.heroText}>
-          <p className={s.type}>{lesson.type.name}</p>
-          <p className={s.meta}>{fullDate(lesson.lessonDate)}</p>
-          {weight != null && weight > 0 && <p className={s.meta}>Svars {fmtNum(weight, weight % 1 ? 1 : 0)}%</p>}
-        </div>
-      </div>
-
-      {notes.length > 0 && (
-        <section className={s.block}>
-          <h3>Skolotāja komentārs</h3>
-          {notes.map((n, i) => (
-            <p key={i} className={s.note}>
-              {n}
-            </p>
-          ))}
-        </section>
-      )}
-
-      {d.statistics?.chartItems?.length ? <Distribution stats={d.statistics} value={e.value} /> : null}
-
-      {lesson.testId ? <TestBreakdown testId={lesson.testId} /> : null}
-
+  const about = (
+    <>
       {(lesson.lessonSubject?.text || lesson.lessonSubject?.attachments?.length) && (
         <section className={s.block}>
           <h3>Stundas tēma</h3>
           <Rich html={lesson.lessonSubject.text} attachments={lesson.lessonSubject.attachments} className={s.topic} />
         </section>
       )}
-
       <section className={s.block}>
         <h3>Ieraksts</h3>
         <dl className={s.facts}>
@@ -108,134 +89,57 @@ function Detail({ d }: { d: EvaluationDetail }) {
           )}
         </dl>
       </section>
-    </div>
+    </>
   );
-}
-
-/** Class distribution of this grade: one column per grade value in its grade colour; yours is solid and marked "tu". */
-function Distribution({ stats, value }: { stats: NonNullable<EvaluationDetail["statistics"]>; value: string }) {
-  const items = stats.chartItems ?? [];
-  const avg = num(stats.averageClassEvaluation);
-  const percent = scaleOf(value) === "percent";
-  const mine = num(value);
-  const avgAt = avg == null ? 0 : Math.min(100, Math.max(0, percent ? avg : (avg - 0.5) * 10));
-  // Numeric grades: one column per value 1–10. Percent: ten 10%-wide bins.
-  const bins = percent
-    ? Array.from({ length: 10 }, (_, i) => ({ label: `${i * 10}`, color: gradeColor(`${i * 10 + 5}%`), test: (v: number) => (i === 9 ? v >= 90 : v >= i * 10 && v < i * 10 + 10) }))
-    : Array.from({ length: 10 }, (_, i) => ({ label: String(i + 1), color: gradeColor(String(i + 1)), test: (v: number) => Math.round(v) === i + 1 }));
-  const counts = bins.map((b) => items.filter(b.test).length);
-  const peak = Math.max(1, ...counts);
-  const mineBin = mine == null ? -1 : bins.findIndex((b) => b.test(mine));
-  const summary = `Klasē ${items.length} vērtējumi${mineBin >= 0 ? `, tavējais ${value}` : ""}. ${bins
-    .map((b, i) => (counts[i] ? `${b.label}${percent ? "%" : ""}: ${counts[i]}` : ""))
-    .filter(Boolean)
-    .join("; ")}.`;
 
   return (
-    <section className={s.block}>
-      <h3>Klasē</h3>
-      <p className={s.statLine}>
-        {avg != null && (
-          <>
-            Vidējā <b className="tnum">{fmtAvg(avg, percent ? "percent" : "numeric")}</b>
-          </>
-        )}
-        {stats.studentPlace > 0 && (
-          <>
-            {avg != null && ", "}
-            tu esi <b className="tnum">{stats.studentPlace}.</b> vietā no {items.length}
-          </>
-        )}
-      </p>
-      <div className={s.hist} role="img" aria-label={summary}>
-        {avg != null && (
-          <span className={s.avgLine} aria-hidden style={{ left: `${avgAt}%` }}>
-            <span style={{ transform: `translateX(-${avgAt}%)` }}>vidējā {fmtAvg(avg, percent ? "percent" : "numeric")}</span>
-          </span>
-        )}
-        {bins.map((b, i) => (
-          <div key={b.label} className={[s.col, i === mineBin && s.colMine].filter(Boolean).join(" ")} aria-hidden style={{ color: b.color }}>
-            <span className={s.count}>{counts[i] || ""}</span>
-            <span className={s.bar} style={{ height: `${(counts[i] / peak) * 100}%` }} />
-            <span className={s.binLabel}>{b.label}</span>
-            <span className={s.you}>{i === mineBin ? "tu" : ""}</span>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-function TestBreakdown({ testId }: { testId: number }) {
-  const q = useTestReport(testId);
-  if (q.isPending) return <Loading lines={3} />;
-  if (q.isError) return <ErrorState error={q.error} retry={() => q.refetch()} />;
-  if (!q.data) return null;
-  return <TestTable r={q.data} />;
-}
-
-function TestTable({ r }: { r: TestReport }) {
-  const qs = [...(r.testQuestionReportItems ?? [])].sort((a, b) => a.orderNumber - b.orderNumber);
-  const t = r.totals;
-  const scale = (r.evaluationScaleItems ?? []).filter((x) => x.evaluationValue);
-  return (
-    <section className={s.block}>
-      <h3>Pārbaudes darbs pa uzdevumiem</h3>
-      {t && (
-        <p className={s.statLine}>
-          Tu ieguvi <b className="tnum">{t.pointsOfStudent}</b> no {t.maxTestPoints} punktiem ({r.studentPointPercentage}), klasē vidēji{" "}
-          <span className="tnum">
-            {t.averageClassPoints} ({r.averageClassPointPercentage})
-          </span>
-          .
-        </p>
-      )}
-      {qs.length > 0 && (
-        <div className={s.tableWrap}>
-          <table className={s.table}>
-            <caption className="visually-hidden">Punkti katrā uzdevumā salīdzinājumā ar maksimālo un klases vidējo</caption>
-            <thead>
-              <tr>
-                <th scope="col" className={s.nr}>
-                  Nr.
-                </th>
-                <th scope="col">Uzdevums</th>
-                <th scope="col" className={s.numCol}>
-                  Tavi punkti
-                </th>
-                <th scope="col" className={s.numCol}>
-                  Klasē
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {qs.map((x) => {
-                const max = num(x.maxPoints) ?? 0;
-                const mine = num(x.pointsOfStudent) ?? 0;
-                const cls = num(x.classAveragePoints) ?? 0;
-                const w = (v: number) => `${max ? Math.min(100, (v / max) * 100) : 0}%`;
-                return (
-                  <tr key={x.orderNumber}>
-                    <td className={s.nr}>{x.orderNumber}</td>
-                    <td className={s.q}>{x.questionText}</td>
-                    <td className={s.numCol}>
-                      <span className={s.pts}>
-                        <b>{x.pointsOfStudent}</b>
-                        <span className={s.of}> / {x.maxPoints}</span>
-                      </span>
-                      <span className={s.mini} aria-hidden>
-                        <span className={s.miniBar} style={{ width: w(mine) }} />
-                        <span className={s.miniTick} style={{ left: w(cls) }} />
-                      </span>
-                    </td>
-                    <td className={`${s.numCol} ${s.cls}`}>{x.classAveragePoints}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+    <div className={s.detail}>
+      <div className={s.hero} style={subjectStyle(lesson.disciplineName)}>
+        <Grade value={e.value} test={isTest} size="lg" label={lesson.type.name} />
+        <div className={s.heroText}>
+          <p className={s.type}>{lesson.type.name}</p>
+          <p className={s.meta}>{fullDate(lesson.lessonDate)}</p>
+          {weight != null && weight > 0 && <p className={s.meta}>Svars {fmtNum(weight, weight % 1 ? 1 : 0)}%</p>}
         </div>
+      </div>
+
+      {notes.length > 0 && (
+        <section className={s.block}>
+          <h3>Skolotāja komentārs</h3>
+          {notes.map((n, i) => (
+            <p key={i} className={s.note}>
+              {n}
+            </p>
+          ))}
+        </section>
       )}
+
+      {r && (
+        <section className={s.block} style={subjectStyle(lesson.disciplineName)}>
+          <h3>Rezultāts</h3>
+          <TestResults r={r} />
+        </section>
+      )}
+
+      {stats ? (
+        // Wide sheet: the class chart beside the lesson facts.
+        <div className={s.split}>
+          <Distribution stats={stats} value={e.value} report={r} />
+          <div>{about}</div>
+        </div>
+      ) : (
+        about
+      )}
+
+      {lesson.testId && report.isPending && <Loading lines={3} />}
+      {report.isError && <ErrorState error={report.error} retry={() => report.refetch()} />}
+      {!!r?.testQuestionReportItems?.length && (
+        <section className={s.block}>
+          <h3>Uzdevumi</h3>
+          <TestQuestions r={r} />
+        </section>
+      )}
+
       {scale.length > 0 && (
         <details className={s.scale}>
           <summary>
@@ -269,6 +173,34 @@ function TestTable({ r }: { r: TestReport }) {
           </table>
         </details>
       )}
+    </div>
+  );
+}
+
+/** How the class did: every student's result, yours marked. */
+function Distribution({ stats, value, report }: { stats: NonNullable<EvaluationDetail["statistics"]>; value: string; report?: TestReport | null }) {
+  const items = stats.chartItems ?? [];
+  const avg = num(stats.averageClassEvaluation);
+  const percent = scaleOf(value) === "percent";
+
+  return (
+    <section className={s.block}>
+      <h3>Klasē</h3>
+      <p className={s.statLine}>
+        {/* With a test report the averages are in the cards above. */}
+        {avg != null && !report && (
+          <>
+            Vidējā <b className="tnum">{fmtAvg(avg, percent ? "percent" : "numeric")}</b>
+            {stats.studentPlace > 0 && " · "}
+          </>
+        )}
+        {stats.studentPlace > 0 && (
+          <>
+            <b className="tnum">{stats.studentPlace}.</b> vieta no {items.length}
+          </>
+        )}
+      </p>
+      <ClassChart grades={items} mineIndex={stats.indexOfStudentEvaluation} average={avg} percent={percent} report={report} />
     </section>
   );
 }
