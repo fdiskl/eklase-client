@@ -151,6 +151,9 @@ export function runsOf(lessons: Lesson[]): Lesson[][] {
   return out;
 }
 
+/** Every lesson on its own, even when the same subject runs twice in a row (the diary and Today show each period). */
+export const singles = (lessons: Lesson[]): Lesson[][] => lessons.map((l) => [l]);
+
 const uniq = <T,>(xs: T[], key: (x: T) => unknown) => xs.filter((x, i) => xs.findIndex((y) => key(y) === key(x)) === i);
 
 /** One lesson standing for a run: topics, homework, grades and tests of all its lessons together. */

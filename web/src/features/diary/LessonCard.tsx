@@ -1,0 +1,81 @@
+import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
+import { parseDate, sameDay } from "../../lib/format";
+import { subjectStyle } from "../../lib/subjects";
+import { Mark } from "../../ui/Controls";
+import { plainText, topicText } from "./data";
+import { Markers } from "./Markers";
+import { dueLabel, duration, minOf, tintOf, toMin, type LessonState } from "./plan";
+import type { HomeTask, OpenLesson } from "./types";
+
+interface Props {
+  o: OpenLesson;
+  times: [string, string] | null;
+  state: LessonState | null;
+  /** Show the lesson's times inside the card (when no time column sits beside it). */
+  showTime?: boolean;
+  onOpen: (o: OpenLesson) => void;
+  now: Date;
+  className?: string;
+}
+
+/** Text of each homework task, saying when it's due if that isn't this lesson. */
+export function homeworkLines(o: OpenLesson, now: Date): string[] {
+  return (o.homework ?? []).map((h: HomeTask) => {
+    const text = plainText(h.task?.text) || (h.task?.attachments?.length ? "Uzdevums pielikumā." : "");
+    const here = sameDay(parseDate(h.lessonDate), parseDate(o.date)) && (h.lessonNumberInDiary == null || h.lessonNumberInDiary === o.lesson.lessonNumber);
+    return here ? text : `Uz ${dueLabel(h.lessonDate, now)}: ${text}`;
+  }).filter(Boolean);
+}
+
+/** The test's description, when this lesson is a test. */
+export const testText = (o: OpenLesson) => (o.test ? plainText(o.scheduled?.description.text ?? o.lesson.scheduledTests?.[0]?.description?.text) : "");
+
+function Part({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <span className="block">
+      <span className="block text-[0.8125rem] font-semibold text-muted-foreground">{label}</span>
+      <span className="block text-[0.9375rem] leading-snug wrap-anywhere">{children}</span>
+    </span>
+  );
+}
+
+/** One lesson with everything about it written out: topic, homework and test in full. Opens the lesson modal. */
+export function LessonCard({ o, times, state, showTime, onOpen, now, className }: Props) {
+  const l = o.lesson;
+  const room = l.roomNumber?.trim();
+  const topic = topicText(l);
+  const homework = homeworkLines(o, now);
+  const test = testText(o);
+  const meta = [showTime && times && `${times[0]}–${times[1]}`, room && `kab. ${room}`, l.isOnlyForCurrentWeek && "izmaiņa"].filter(Boolean).join(", ");
+  return (
+    <button type="button" style={subjectStyle(l.classJournalName)} className={cn("block w-full rounded-xl px-3.5 py-3 text-left", tintOf(state), className)} onClick={() => onOpen(o)}>
+      <span className="grid gap-2">
+        <span className="flex items-start gap-2">
+          <span className="grid min-w-0 flex-1 gap-0.5">
+            <span className={cn("text-[1.0625rem] leading-snug font-semibold wrap-anywhere", state === "past" && "text-muted-foreground")}>{l.classJournalName}</span>
+            {meta && <span className="text-sm text-muted-foreground tabular-nums">{meta}</span>}
+          </span>
+          <Markers subject={l.classJournalName} homework={0} test={o.test} evaluations={l.evaluations ?? []} />
+        </span>
+        {state === "current" && times && (
+          <span className="text-sm">
+            <Mark>Tagad, vēl {duration(toMin(times[1]) - minOf(now))}</Mark>
+          </span>
+        )}
+        {state === "past" && <span className="visually-hidden">Beigusies.</span>}
+        {test && <Part label="Pārbaudes darbs">{test}</Part>}
+        {topic && <Part label="Tēma">{topic}</Part>}
+        {homework.length > 0 && (
+          <Part label="Mājasdarbs">
+            {homework.map((h, i) => (
+              <span key={i} className="block not-first:mt-1">
+                {h}
+              </span>
+            ))}
+          </Part>
+        )}
+      </span>
+    </button>
+  );
+}

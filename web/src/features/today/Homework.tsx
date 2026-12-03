@@ -5,7 +5,7 @@ import { parseDate } from "../../lib/format";
 import { useHomeworkDone } from "../../lib/local";
 import { useSubjectColors } from "../../lib/subjects";
 import { SubjectDot } from "../../ui/Card";
-import { Chevron, Mark } from "../../ui/Controls";
+import { Mark } from "../../ui/Controls";
 import { plainText } from "../diary/data";
 import { daysFrom, dueLabel, type DueTask } from "../diary/plan";
 import type { OpenLesson } from "../diary/types";
@@ -54,8 +54,10 @@ export function Homework({ items, wasDone, onOpen, now }: Props) {
           const label = dueLabel(date, now);
           return (
             <li key={h.id} className="flex items-stretch">
-              <label className="-ml-2 flex min-w-0 flex-1 cursor-pointer gap-3 rounded-lg py-3 pl-2 hover:bg-accent">
-                <Checkbox className="mt-0.5 size-5.5 border-muted-foreground" checked={done} onCheckedChange={() => toggle(h.id)} />
+              <label className="-ml-2 grid w-11 shrink-0 cursor-pointer justify-items-center rounded-lg pt-3.5 hover:bg-accent">
+                <Checkbox className="size-5.5 border-muted-foreground" checked={done} onCheckedChange={() => toggle(h.id)} aria-label={`${h.journalName}: ${done ? "atzīmēt kā neizdarītu" : "atzīmēt kā izdarītu"}`} />
+              </label>
+              <button type="button" className="-mr-2 flex min-w-0 flex-1 rounded-lg py-3 pr-2 text-left hover:bg-accent" onClick={() => onOpen(openFor(item))}>
                 <span className={cn("min-w-0 flex-1", done && "text-muted-foreground")}>
                   <span className="flex items-baseline gap-2">
                     <SubjectDot name={h.journalName} />
@@ -65,9 +67,6 @@ export function Homework({ items, wasDone, onOpen, now }: Props) {
                   </span>
                   {text && <span className={cn("line-clamp-1 text-[0.9375rem] leading-snug wrap-anywhere", !done && "text-muted-foreground")}>{text}</span>}
                 </span>
-              </label>
-              <button type="button" className="-mr-2 grid w-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground" aria-label={`${h.journalName}: atvērt uzdevumu`} onClick={() => onOpen(openFor(item))}>
-                <Chevron />
               </button>
             </li>
           );

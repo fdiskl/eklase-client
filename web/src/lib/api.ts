@@ -79,7 +79,7 @@ export async function ek<T>(path: string, params?: Params): Promise<T> {
  * POST or PUT JSON. The proxy only lets a few mail paths through (functions/api/ek). Never retried: after a network
  * error, a timeout or a 5xx it's unknown whether E-klase acted on the request (see `isUncertain`).
  */
-export async function ekWrite<T>(method: "POST" | "PUT", path: string, body: unknown, headers?: Record<string, string>): Promise<T | null> {
+export async function ekWrite<T>(method: "POST" | "PUT" | "PATCH", path: string, body: unknown, headers?: Record<string, string>): Promise<T | null> {
   const res = await request(path, {}, {
     method,
     headers: { "Content-Type": "application/json", ...headers },

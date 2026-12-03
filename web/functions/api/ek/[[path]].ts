@@ -12,6 +12,7 @@ const WRITES: { method: string; path: RegExp; type: RegExp }[] = [
   { method: "PUT", path: /^mail\/messages\/\d+$/, type: JSON_TYPE }, // update a draft
   { method: "PUT", path: /^mail\/messages\/\d+\/send$/, type: JSON_TYPE }, // send a draft
   { method: "POST", path: /^attachments$/, type: FORM_TYPE }, // upload one mail attachment
+  { method: "PATCH", path: /^mail\/messages\/read$/, type: JSON_TYPE }, // mark opened messages as read
 ];
 
 /** E-klase accepts files up to 30 MB; leave room for the multipart envelope. */
@@ -47,7 +48,7 @@ async function firstAttempt(origin: string, id: string): Promise<boolean> {
 function checkWrite(request: Request, path: string): Response | null {
   if (!WRITES.some((w) => w.method === request.method && w.path.test(path))) return refuse(405, "Not allowed", "MethodNotAllowed");
   const url = new URL(request.url);
-  // Cookies are SameSite=Strict already; browsers always send Origin with POST and PUT.
+  // Cookies are SameSite=Strict already; browsers always send Origin with POST, PUT and PATCH.
   if (request.headers.get("Origin") !== url.origin) return refuse(403, "Wrong origin", "BadOrigin");
   if (url.search) return refuse(400, "Query not allowed", "BadRequest");
   const type = request.headers.get("Content-Type") ?? "";

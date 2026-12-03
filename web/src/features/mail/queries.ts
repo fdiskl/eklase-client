@@ -1,7 +1,8 @@
-// Reading mail. Nothing here writes: in particular PATCH /mail/messages/read is never called, so opening a message
-// doesn't mark it as read. Writing is in letter.ts.
+// Reading mail. The one write here is PATCH /mail/messages/read when an unread message is opened (useMarkRead).
+// Writing letters is in letter.ts.
 import { useInfiniteQuery, useQueries, useQuery, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
-import { ApiError, ek } from "../../lib/api";
+import { useEffect } from "react";
+import { ApiError, ek, ekWrite } from "../../lib/api";
 import type { FolderType, GroupMember, MailFolder, MailMessage, Recipient, RecipientGroup } from "./types";
 
 export const PAGE_SIZE = 20;
@@ -60,6 +61,32 @@ export function useMessage(id: number | null) {
     enabled: id !== null && !loaded,
   });
   return { ...q, data: loaded ?? q.data, isPending: !loaded && q.isPending, isError: !loaded && q.isError };
+}
+
+const UNREAD: FolderType = "standardType_fmft_unread";
+const asRead = (m: MailMessage): MailMessage => (m.status === "unread" ? { ...m, status: "read" } : m);
+
+/**
+ * Mark an opened unread message as read, in E-klase and in every cached list, so its mark goes away at once.
+ * In the "Nelasītās" folder the message stays listed until that folder is next loaded, so the list doesn't jump.
+ */
+export function useMarkRead(m: MailMessage | undefined, folder: FolderType) {
+  const qc = useQueryClient();
+  const id = m?.status === "unread" ? m.id : null;
+  useEffect(() => {
+    if (id === null) return;
+    qc.setQueriesData<InfiniteData<MailMessage[]>>({ queryKey: ["mail", "list"] }, (d) => d && { ...d, pages: d.pages.map((p) => p.map((x) => (x.id === id ? asRead(x) : x))) });
+    qc.setQueryData<MailMessage>(["mail", "message", id], (x) => x && asRead(x));
+    if (folder !== UNREAD) qc.setQueryData<number[]>(["mail", "ids", UNREAD], (ids) => ids?.filter((x) => x !== id));
+    ekWrite("PATCH", "/mail/messages/read", { messageIds: [id] })
+      .catch(() => {
+        // Not marked on the server after all: show it as unread again.
+        void qc.invalidateQueries({ queryKey: ["mail"] });
+      })
+      .finally(() => {
+        if (folder !== UNREAD) void qc.invalidateQueries({ queryKey: ["mail", "ids", UNREAD], refetchType: "none" });
+      });
+  }, [id, folder, qc]);
 }
 
 /** Recipients loaded separately. Returns null when the school hides them (403). */

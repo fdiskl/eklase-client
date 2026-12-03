@@ -42,23 +42,23 @@ export default function Today() {
   return (
     <Page title={fullDate(now)}>
       {thisWeek.isError && <ErrorState error={thisWeek.error} retry={() => thisWeek.refetch()} />}
-      <div className="grid gap-x-14 min-[900px]:grid-cols-2">
-        <div className="min-w-0">
-          {!thisWeek.isError && !ready && <Loading lines={5} />}
-          {ready &&
-            (day ? (
-              <Day day={day} schedule={schedule} due={due} onOpen={setOpen} now={now} />
-            ) : (
-              <p className="mb-10 text-muted-foreground">Nākamajās divās nedēļās stundas nav ierakstītas.</p>
-            ))}
-        </div>
-        <div className="min-w-0">
-          {ready && <Homework items={homework} wasDone={wasDone} onOpen={setOpen} now={now} />}
-          <Grades now={now} />
-          {ready && <Tests tests={tests} onOpen={setOpen} now={now} />}
-          {ready && <Notices days={[...(lastWeek ?? []), ...days]} now={now} />}
-        </div>
-      </div>
+      {!thisWeek.isError && !ready && <Loading lines={8} />}
+      {ready && (
+        <>
+          {/* Everything else first, in two columns on wide screens; the day's lessons in full underneath. */}
+          <div className="gap-x-14 min-[900px]:columns-2">
+            <Homework items={homework} wasDone={wasDone} onOpen={setOpen} now={now} />
+            <Grades now={now} />
+            <Tests tests={tests} onOpen={setOpen} now={now} />
+            <Notices days={[...(lastWeek ?? []), ...days]} now={now} />
+          </div>
+          {day ? (
+            <Day day={day} schedule={schedule} due={due} onOpen={setOpen} now={now} />
+          ) : (
+            <p className="mb-10 text-muted-foreground">Nākamajās divās nedēļās stundas nav ierakstītas.</p>
+          )}
+        </>
+      )}
       <LessonSheet open={open} onClose={() => setOpen(null)} />
       <GradeSheet />
     </Page>
