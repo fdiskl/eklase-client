@@ -29,7 +29,7 @@ import {
 } from "./data";
 import { Delta, Figure } from "./Delta";
 import { fmtAvg } from "./format";
-import { GradeSheet, useGradeParam } from "./GradeSheet";
+import { GradeSheet, useGradeParam, useGradePreload } from "./GradeSheet";
 import { LineChart } from "./LineChart";
 import { useViewParam } from "./params";
 import { averages, mean, sortValue, trend, type Averages, type Scored } from "./stats";
@@ -240,6 +240,7 @@ function Headline({ rows, settled, ratings, ratingsPending, p, scale, setScale }
 
 function SubjectRow({ row, cmp, ratingsPending, onOpen, onGrade }: { row: RowData; cmp?: SubjectComparison; ratingsPending: boolean; onOpen: () => void; onGrade: (id: number) => void }) {
   const { j, grades, avg, pending, error, report, retry } = row;
+  const preload = useGradePreload();
   const last = grades.slice(-6);
   return (
     <li className={cn(ROW, "relative items-center gap-y-1.5 py-2.5 hover:bg-accent sm:px-2")}>
@@ -264,6 +265,7 @@ function SubjectRow({ row, cmp, ratingsPending, onOpen, onGrade }: { row: RowDat
                 key={g.id}
                 type="button"
                 onClick={() => onGrade(g.id)}
+                {...preload(g.id)}
                 aria-label={`${j.name}, ${g.lessonType}, ${dayMonthShort(g.date)}: ${g.value}`}
                 className="relative z-10 rounded-lg hover:ring-2 hover:ring-ring pointer-coarse:pointer-events-none"
               >

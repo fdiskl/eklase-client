@@ -20,7 +20,7 @@ import { daysFrom, dayTimes, dayTitle, dueLabel, openRun, orderedLessons, runNum
 import { useMedia } from "../diary/useMedia";
 import type { DiaryDay, OpenLesson, TestScheduleDay } from "../diary/types";
 import { useSummary } from "../grades/data";
-import { useGradeParam } from "../grades/GradeSheet";
+import { useGradeParam, useGradePreload } from "../grades/GradeSheet";
 import { LIST, Module, ROW } from "./Module";
 import { noteDays, type UpcomingTest } from "./upcoming";
 
@@ -282,6 +282,7 @@ export function Grades({ now }: { now: Date }) {
   useSubjectColors();
   const q = useSummary();
   const [, openGrade] = useGradeParam();
+  const preload = useGradePreload();
 
   return (
     <Module title="Pēdējās atzīmes" collapsible action={{ to: "/grades", label: "Visas" }}>
@@ -299,7 +300,7 @@ export function Grades({ now }: { now: Date }) {
               <ul className={LIST}>
                 {recent.slice(0, MAX_GRADES).map((e) => (
                   <li key={e.id}>
-                    <button type="button" className={ROW} onClick={() => openGrade(e.id)}>
+                    <button type="button" className={ROW} onClick={() => openGrade(e.id)} {...preload(e.id)}>
                       <Grade value={e.value} test={e.lesson.isTest} label={e.disciplineName} />
                       <span className="min-w-0 flex-1">
                         <span className="flex items-baseline gap-2 font-semibold">

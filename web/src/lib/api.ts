@@ -1,3 +1,5 @@
+import { forgetCache } from "./persist";
+
 // Thin client for the Worker proxy at /api/ek/* (which forwards to https://my.e-klase.lv/family/api).
 // See docs/API.md for every endpoint and its response shape.
 
@@ -53,7 +55,32 @@ function profileHeaders(): HeadersInit {
   return p ? { "x-profile-id": p.profileId, "x-class-id": String(p.classId) } : {};
 }
 
+// The proxy refreshes an expired access token on whichever request notices it, rotating the refresh token. If a burst
+// of requests all noticed (a reopened tab refetching its whole restored cache), they would race to rotate the same
+// token. So until one request has got an answer from E-klase in this page load, requests go one at a time.
+let sessionOk = false;
+let leader: Promise<unknown> | null = null;
+
 async function request(path: string, params?: Params, init?: RequestInit): Promise<Response> {
+  if (sessionOk) return send(path, params, init);
+  while (leader) await leader.catch(() => {});
+  if (sessionOk) return send(path, params, init);
+  const p = send(path, params, init);
+  leader = p;
+  try {
+    const res = await p;
+    sessionOk = true;
+    return res;
+  } catch (e) {
+    // E-klase answered (e.g. 403 for a premium feature): the session is fine.
+    if (e instanceof ApiError) sessionOk = true;
+    throw e;
+  } finally {
+    leader = null;
+  }
+}
+
+async function send(path: string, params?: Params, init?: RequestInit): Promise<Response> {
   const res = await fetch(apiUrl(path, params), { ...init, headers: { ...profileHeaders(), ...init?.headers } });
   if (res.status === 401) throw new AuthError("Session expired");
   if (!res.ok) {
@@ -156,5 +183,6 @@ export async function login(username: string, password: string) {
 
 export async function logout() {
   setProfile(null);
+  await forgetCache();
   await fetch("/api/logout", { method: "POST" });
 }

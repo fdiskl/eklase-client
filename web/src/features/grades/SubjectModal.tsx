@@ -9,7 +9,7 @@ import { Calculator } from "./Calculator";
 import { ScaleSwitch } from "./ClassView";
 import { compareOn, gradesOf, ratingsByDiscipline, useJournalReport, useJournals, useRatings, useSelectedPeriod, type GradeEntry } from "./data";
 import { Figure } from "./Delta";
-import { useGradeParam } from "./GradeSheet";
+import { useGradeParam, useGradePreload } from "./GradeSheet";
 import { LineChart } from "./LineChart";
 import { useModalParam, useViewParam } from "./params";
 import { RankBars } from "./RankBars";
@@ -133,13 +133,14 @@ function Body({ journal }: { journal: Journal }) {
 }
 
 export function GradeList({ grades, onOpen, subjectOf }: { grades: GradeEntry[]; onOpen: (id: number) => void; subjectOf?: (g: GradeEntry) => string }) {
+  const preload = useGradePreload();
   return (
     <ul className="divide-y">
       {grades.map((g) => {
         const topic = plainText(g.topic);
         return (
           <li key={g.id}>
-            <button type="button" onClick={() => onOpen(g.id)} className="flex min-h-14 w-full items-center gap-3 py-2 text-left hover:bg-accent sm:px-2">
+            <button type="button" onClick={() => onOpen(g.id)} {...preload(g.id)} className="flex min-h-14 w-full items-center gap-3 py-2 text-left hover:bg-accent sm:px-2">
               <span className="flex w-14 shrink-0 justify-center">
                 <Grade value={g.value} test={g.isTest} />
               </span>

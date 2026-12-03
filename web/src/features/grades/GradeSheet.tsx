@@ -1,4 +1,6 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { intent } from "../../lib/intent";
 import { dayMonthShort, fmtNum, fullDate, num, time } from "../../lib/format";
 import { plainText } from "./text";
 import { Chevron, Tag } from "../../ui/Controls";
@@ -7,7 +9,7 @@ import { subjectStyle, useSubjectColors } from "../../lib/subjects";
 import { Rich } from "../../ui/Rich";
 import { Modal } from "../../ui/Modal";
 import { ErrorState, Loading } from "../../ui/States";
-import { useEvaluation, useTestReport } from "./data";
+import { prefetchGrade, useEvaluation, useTestReport } from "./data";
 import { ClassChart } from "./ClassChart";
 import { fmtAvg } from "./format";
 import { TestQuestions, TestResults } from "./TestReportView";
@@ -21,6 +23,12 @@ export function useGradeParam() {
   const { value, open, close } = useModalParam("g");
   const set = (v: number | null) => (v == null ? close() : open(String(v)));
   return [value && /^\d+$/.test(value) ? Number(value) : null, set] as const;
+}
+
+/** Props for a control that opens a grade: its sheet's data starts loading on hover, focus or touch. */
+export function useGradePreload() {
+  const qc = useQueryClient();
+  return (id: number) => intent(() => void prefetchGrade(qc, id).catch(() => {}));
 }
 
 /** One grade in a modal. Mount it after any modal it may open on top of. */

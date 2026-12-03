@@ -1,37 +1,52 @@
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery, type QueryClient } from "@tanstack/react-query";
 import { ek } from "../../lib/api";
 import { isoDate, parseDate } from "../../lib/format";
+import { periodsQuery } from "../../lib/queries";
 import type { AbsenceExcuse, Absence, AttendanceStats, StudyPeriod } from "./types";
 
 export const usePeriods = () =>
   useQuery({
-    queryKey: ["attendance", "periods"],
-    queryFn: () => ek<StudyPeriod[] | null>("/study-year-periods"),
-    staleTime: 60 * 60_000,
+    ...periodsQuery,
     // Months are too fine-grained for absences; the official app also only offers terms and the year.
     // Periods that haven't started yet would always be empty, so leave them out.
-    select: (ps) => (ps ?? []).filter((p) => p.typeCode !== "ptid_Month" && parseDate(p.datePeriod.from) <= new Date()),
+    select: usable,
   });
+
+const usable = (ps: StudyPeriod[] | null) => (ps ?? []).filter((p) => p.typeCode !== "ptid_Month" && parseDate(p.datePeriod.from) <= new Date());
 
 const range = (p: StudyPeriod) => ({
   "datePeriodModel.from": isoDate(parseDate(p.datePeriod.from)),
   "datePeriodModel.to": isoDate(parseDate(p.datePeriod.to)),
 });
 
-export const useStats = (p: StudyPeriod | undefined) =>
-  useQuery({
+const statsQuery = (p: StudyPeriod | undefined) =>
+  queryOptions({
     queryKey: ["attendance", "stats", p?.datePeriod.from, p?.datePeriod.to],
     queryFn: () => ek<AttendanceStats>("/non-attendances/statistics", range(p!)),
     enabled: !!p,
   });
 
-export const useExcuses = (p: StudyPeriod | undefined) =>
-  useQuery({
+const excusesQuery = (p: StudyPeriod | undefined) =>
+  queryOptions({
     queryKey: ["attendance", "excuses", p?.datePeriod.from, p?.datePeriod.to],
     queryFn: () => ek<AbsenceExcuse[] | null>("/absence-excuses", range(p!)),
     enabled: !!p,
+  });
+
+export const useStats = (p: StudyPeriod | undefined) => useQuery(statsQuery(p));
+
+export const useExcuses = (p: StudyPeriod | undefined) =>
+  useQuery({
+    ...excusesQuery(p),
     select: (xs) => [...(xs ?? [])].sort((a, b) => b.period.from.localeCompare(a.period.from)),
   });
+
+/** Warm the attendance page: the default period's absences and excuses. */
+export async function prefetchAttendance(qc: QueryClient) {
+  const p = defaultPeriod(usable(await qc.ensureQueryData(periodsQuery)));
+  if (!p) return;
+  await Promise.all([qc.prefetchQuery(statsQuery(p)), qc.prefetchQuery(excusesQuery(p))]);
+}
 
 /** The term containing today, else the year. */
 export function defaultPeriod(ps: StudyPeriod[]): StudyPeriod | undefined {

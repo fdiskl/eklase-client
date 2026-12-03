@@ -7,7 +7,7 @@ import { Chevron, Mark } from "../../ui/Controls";
 import { Grade } from "../../ui/Grade";
 import { Rich } from "../../ui/Rich";
 import { Modal } from "../../ui/Modal";
-import { useGradeParam } from "../grades/GradeSheet";
+import { useGradeParam, useGradePreload } from "../grades/GradeSheet";
 import { isNoLesson } from "./data";
 import { dueLabel } from "./plan";
 import type { Evaluation, Modification, OpenLesson } from "./types";
@@ -169,6 +169,7 @@ function LessonDetail({ lesson: l, date, test, scheduled, homework: hw }: OpenLe
 /** A grade opens its own modal on top; an absence mark has nothing more to show. */
 function GradeRow({ e }: { e: Evaluation }) {
   const [, openGrade] = useGradeParam();
+  const preload = useGradePreload();
   const body = (
     <>
       {e.isNonAttendance ? <span className="grid size-14 place-items-center text-xl font-bold text-muted-foreground">{e.value}</span> : <Grade value={e.value} test={e.lesson?.isTest} size="lg" />}
@@ -185,7 +186,7 @@ function GradeRow({ e }: { e: Evaluation }) {
   return e.isNonAttendance ? (
     <div className={cls}>{body}</div>
   ) : (
-    <button type="button" className={`${cls} hover:bg-accent`} onClick={() => openGrade(e.id)}>
+    <button type="button" className={`${cls} hover:bg-accent`} onClick={() => openGrade(e.id)} {...preload(e.id)}>
       {body}
       <span className="text-muted-foreground">
         <Chevron />
