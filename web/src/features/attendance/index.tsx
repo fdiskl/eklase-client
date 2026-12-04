@@ -121,7 +121,7 @@ function Stats({ stats, period }: { stats: AttendanceStats; period: StudyPeriod 
   return (
     <section aria-label="Kopsavilkums" className="max-w-xl">
       <p className="flex items-baseline gap-2.5">
-        <span className="text-5xl leading-none font-bold tracking-tight tabular-nums">{total}</span>
+        <span className="text-[length:var(--t-2xl)] leading-none font-bold tracking-tight tabular-nums">{total}</span>
         <span className="text-lg font-semibold">{total % 10 === 1 && total % 100 !== 11 ? "kavēta stunda" : "kavētas stundas"}</span>
       </p>
       {attendable > 0 && (

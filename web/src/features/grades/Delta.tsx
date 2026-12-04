@@ -20,7 +20,7 @@ export function Figure({ label, value, scale, klass, note, big }: { label: strin
   return (
     <div>
       <p className="text-sm text-muted-foreground">{label}</p>
-      <p className={cn("leading-tight font-semibold tracking-tight", big ? "text-[2.5rem]" : "text-2xl")}>{fmtAvg(value, scale)}</p>
+      <p className={cn("font-bold tracking-tight tabular-nums", big ? "mt-1.5 mb-1 text-[length:var(--t-2xl)] leading-none" : "text-2xl leading-tight")}>{fmtAvg(value, scale)}</p>
       {klass != null && (
         <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
           <span className="whitespace-nowrap">klasē {fmtAvg(klass, scale)}</span>
