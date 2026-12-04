@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useGradesSeen } from "../../lib/local";
 import { intent } from "../../lib/intent";
 import { dayMonthShort, fmtNum, fullDate, num, time } from "../../lib/format";
 import { plainText } from "./text";
@@ -39,6 +40,11 @@ export function GradeSheet() {
   const [shown, setShown] = useState(id);
   if (id != null && id !== shown) setShown(id);
   const q = useEvaluation(shown);
+  const { markSeen } = useGradesSeen();
+  // Opening a grade marks it as seen, so it stops showing as "jauna".
+  useEffect(() => {
+    if (id != null) markSeen(id);
+  }, [id]);
   const title = q.data?.lesson.disciplineName ?? "Atzīme";
   return (
     <Modal open={id != null} onClose={() => setId(null)} title={title} size={q.data?.statistics?.chartItems?.length || q.data?.lesson.testId ? "lg" : "md"}>

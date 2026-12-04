@@ -1,6 +1,7 @@
 // Small device-local stores (localStorage) for things E-klase doesn't provide:
 // - the user's own bell schedule, used instead of the automatic one (see useBells)
 // - homework marked as done
+// - grades already opened (no longer "new")
 import { useQuery } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import { ek } from "./api";
@@ -156,6 +157,24 @@ export function useHomeworkDone() {
       if (next[k]) delete next[k];
       else next[k] = true;
       done.set(next);
+    },
+  };
+}
+
+// ---- Grades seen ----
+
+const seenGrades = store<number[]>("ek.gradesSeen", []);
+const SEEN_KEEP = 300;
+
+/** Grades opened on this device: E-klase's `isNew` isn't cleared by viewing one, so "new" is dropped here instead. */
+export function useGradesSeen() {
+  const list = seenGrades.use();
+  return {
+    isSeen: (id: number) => list.includes(id),
+    markSeen(id: number) {
+      const cur = seenGrades.get();
+      if (cur.includes(id)) return;
+      seenGrades.set([...cur, id].slice(-SEEN_KEEP));
     },
   };
 }
