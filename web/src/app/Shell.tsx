@@ -105,7 +105,6 @@ export function Shell() {
         )}
         {/* Focusable so "Pāriet uz saturu" moves keyboard focus here, not just the scroll position. */}
         <main id="main" tabIndex={-1} className="outline-none">
-
           <Outlet />
         </main>
       </div>

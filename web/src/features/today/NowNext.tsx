@@ -46,7 +46,7 @@ export function NowNext({ day, schedule, due, onOpen, now }: Props) {
   if (!slots.length) return null;
 
   return (
-    <section aria-label="Stundas tagad" className="mb-10 grid max-w-2xl grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-2">
+    <section aria-label="Stundas tagad" className="mb-10 grid max-w-2xl min-[900px]:hidden grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-2">
       {slots.map(({ run, label, state, when, urgent }) => {
         const o = openRun(run, day.date, schedule, due);
         const l = o.lesson;
