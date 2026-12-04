@@ -5,10 +5,11 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { download } from "../../lib/api";
-import { dayMonthShort, plural } from "../../lib/format";
+import { addDays, dayMonthShort, isoDate, plural } from "../../lib/format";
+import { useGradesSeen } from "../../lib/local";
 import { useSubjectColors } from "../../lib/subjects";
 import { SubjectDot } from "../../ui/Card";
-import { Segmented } from "../../ui/Controls";
+import { Mark, Segmented } from "../../ui/Controls";
 import { Grade } from "../../ui/Grade";
 import { Page } from "../../ui/Page";
 import { Empty, ErrorState, Loading, errorMessage } from "../../ui/States";
@@ -23,6 +24,7 @@ import {
   useJournals,
   useRatings,
   useSelectedPeriod,
+  useSummary,
   type GradeEntry,
   type PeriodOption,
   type SubjectComparison,
@@ -32,7 +34,7 @@ import { fmtAvg } from "./format";
 import { GradeSheet, useGradeParam, useGradePreload } from "./GradeSheet";
 import { LineChart } from "./LineChart";
 import { useViewParam } from "./params";
-import { averages, mean, sortValue, trend, type Averages, type Scored } from "./stats";
+import { averages, mean, sortValue, trend, type Averages, type Scored, type TrendPoint } from "./stats";
 import { GradeList, SubjectModal, useSubjectParam } from "./SubjectModal";
 import type { Journal, JournalReport, RatingsEntry } from "./types";
 
@@ -69,6 +71,7 @@ export default function Overview() {
   const cmp = ratingsByDiscipline(ratings.data);
   const subject = useSubjectParam();
   const [, openGrade] = useGradeParam();
+  const fresh = useUnseenGrades();
   const [view, setView] = useViewParam("v");
   const [pickedScale, setScale] = useState<Scored | null>(null);
   const [sort, setSortState] = useState<SortKey>(loadSort);
@@ -155,7 +158,7 @@ export default function Overview() {
               </div>
               <ul className="divide-y">
                 {withGrades.map((x) => (
-                  <SubjectRow key={subjectSlug(x.j)} row={x} cmp={cmp.get(x.j.journalId.disciplineId)} ratingsPending={ratings.isPending} onOpen={() => subject.open(subjectSlug(x.j))} onGrade={openGrade} />
+                  <SubjectRow key={subjectSlug(x.j)} row={x} fresh={x.grades.filter((g) => fresh.has(g.id)).length}cmp={cmp.get(x.j.journalId.disciplineId)} ratingsPending={ratings.isPending} onOpen={() => subject.open(subjectSlug(x.j))} onGrade={openGrade} />
                 ))}
               </ul>
               {hasClass && <p className="mt-4 text-xs text-muted-foreground">Zem vidējās redzama starpība ar klases vidējo.</p>}
@@ -214,13 +217,14 @@ function Headline({ rows, settled, ratings, ratingsPending, p, scale, setScale }
     scale,
   );
   const current = scale === "percent" ? percent : numeric;
+  const week = (s: Scored) => recentChange(trend(rows.map((r) => r.grades), s), RECENT_DAYS);
 
   return (
     <section aria-label="Vidējie kopā" className="grid gap-x-12 gap-y-6 lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)]">
       <div className="grid content-start gap-4">
         <div className="grid grid-cols-2 gap-x-6">
-          {numeric.value != null && <Figure big label="Vidējā atzīme" value={numeric.value} scale="numeric" klass={numeric.total?.klass} />}
-          {percent.value != null && <Figure big label="Vidēji procentos" value={percent.value} scale="percent" klass={percent.total?.klass} />}
+          {numeric.value != null && <Figure big label="Vidējā atzīme" value={numeric.value} scale="numeric" klass={numeric.total?.klass} change={week("numeric")} />}
+          {percent.value != null && <Figure big label="Vidēji procentos" value={percent.value} scale="percent" klass={percent.total?.klass} change={week("percent")} />}
         </div>
       </div>
       {line.length > 0 && (
@@ -236,9 +240,30 @@ function Headline({ rows, settled, ratings, ratingsPending, p, scale, setScale }
   );
 }
 
+const RECENT_DAYS = 7;
+
+/**
+ * How the total moved over the last `days` days, when grades came in then and there was a total before.
+ * Undefined for a past period (nothing recent) or when every grade is recent (nothing to compare with).
+ */
+function recentChange(line: TrendPoint[], days: number) {
+  const since = isoDate(addDays(new Date(), -days));
+  const last = line[line.length - 1];
+  const before = line.filter((p) => p.date <= since).pop();
+  if (!last || !before || last.date <= since) return undefined;
+  return { from: before.value, to: last.value, over: `pēdējās ${days} dienās` };
+}
+
 // ---------------------------------------------------------------- subjects
 
-function SubjectRow({ row, cmp, ratingsPending, onOpen, onGrade }: { row: RowData; cmp?: SubjectComparison; ratingsPending: boolean; onOpen: () => void; onGrade: (id: number) => void }) {
+/** Ids of grades E-klase flags as new that haven't been opened on this device (as on Today). */
+function useUnseenGrades() {
+  const summary = useSummary();
+  const { isSeen } = useGradesSeen();
+  return new Set((summary.data?.evaluations ?? []).filter((e) => e.isNew && !e.isNonAttendance && !isSeen(e.id)).map((e) => e.id));
+}
+
+function SubjectRow({ row, fresh, cmp, ratingsPending, onOpen, onGrade }: { row: RowData; /** How many of its grades are new. */ fresh: number; cmp?: SubjectComparison; ratingsPending: boolean; onOpen: () => void; onGrade: (id: number) => void }) {
   const { j, grades, avg, pending, error, report, retry } = row;
   const preload = useGradePreload();
   const last = grades.slice(-6);
@@ -247,6 +272,11 @@ function SubjectRow({ row, cmp, ratingsPending, onOpen, onGrade }: { row: RowDat
       <button type="button" onClick={onOpen} className="flex min-h-8 min-w-0 items-center gap-2.5 text-left font-medium after:absolute after:inset-0">
         <SubjectDot name={j.name} />
         <span className="line-clamp-2 leading-snug">{j.name}</span>
+        {fresh > 0 && (
+          <span className="shrink-0 text-sm">
+            <Mark>{plural(fresh, "jauna", "jaunas")}</Mark>
+          </span>
+        )}
       </button>
       {pending ? (
         <span className="col-span-2 h-4 animate-pulse rounded bg-muted md:col-span-3" aria-label="Ielādē" />
