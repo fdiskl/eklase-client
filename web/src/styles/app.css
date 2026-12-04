@@ -41,3 +41,16 @@
 @layer base {
   * { border-color: var(--rule); }
 }
+
+/* Touch screens never hover, so `hover:` styles also show while pressed: every row, link and button answers the
+   finger. With a mouse nothing changes (a pressed element is already hovered). This replaces the grey tap flash. */
+@custom-variant hover {
+  @media (hover: hover) {
+    &:hover {
+      @slot;
+    }
+  }
+  &:active {
+    @slot;
+  }
+}

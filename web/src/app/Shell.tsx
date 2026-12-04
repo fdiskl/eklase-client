@@ -27,7 +27,7 @@ function toTop(to: string, l: Location) {
 }
 
 const tab =
-  "relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-muted-foreground aria-[current=page]:font-semibold aria-[current=page]:text-primary aria-[current=page]:[&_svg]:stroke-[2.3] focus-visible:-outline-offset-2";
+  "relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-muted-foreground hover:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-primary aria-[current=page]:[&_svg]:stroke-[2.3] focus-visible:-outline-offset-2";
 
 export function Shell() {
   const user = useUser();
