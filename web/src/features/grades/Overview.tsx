@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { download } from "../../lib/api";
-import { dayMonthShort, plural } from "../../lib/format";
+import { addDays, dayMonthShort, isoDate, plural } from "../../lib/format";
 import { useSubjectColors } from "../../lib/subjects";
 import { SubjectDot } from "../../ui/Card";
 import { Segmented } from "../../ui/Controls";
@@ -32,7 +32,7 @@ import { fmtAvg } from "./format";
 import { GradeSheet, useGradeParam, useGradePreload } from "./GradeSheet";
 import { LineChart } from "./LineChart";
 import { useViewParam } from "./params";
-import { averages, mean, sortValue, trend, type Averages, type Scored } from "./stats";
+import { averages, mean, sortValue, trend, type Averages, type Scored, type TrendPoint } from "./stats";
 import { GradeList, SubjectModal, useSubjectParam } from "./SubjectModal";
 import type { Journal, JournalReport, RatingsEntry } from "./types";
 
@@ -214,13 +214,14 @@ function Headline({ rows, settled, ratings, ratingsPending, p, scale, setScale }
     scale,
   );
   const current = scale === "percent" ? percent : numeric;
+  const week = (s: Scored) => recentChange(trend(rows.map((r) => r.grades), s), RECENT_DAYS);
 
   return (
     <section aria-label="Vidējie kopā" className="grid gap-x-12 gap-y-6 lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)]">
       <div className="grid content-start gap-4">
         <div className="grid grid-cols-2 gap-x-6">
-          {numeric.value != null && <Figure big label="Vidējā atzīme" value={numeric.value} scale="numeric" klass={numeric.total?.klass} />}
-          {percent.value != null && <Figure big label="Vidēji procentos" value={percent.value} scale="percent" klass={percent.total?.klass} />}
+          {numeric.value != null && <Figure big label="Vidējā atzīme" value={numeric.value} scale="numeric" klass={numeric.total?.klass} change={week("numeric")} />}
+          {percent.value != null && <Figure big label="Vidēji procentos" value={percent.value} scale="percent" klass={percent.total?.klass} change={week("percent")} />}
         </div>
       </div>
       {line.length > 0 && (
@@ -234,6 +235,20 @@ function Headline({ rows, settled, ratings, ratingsPending, p, scale, setScale }
       )}
     </section>
   );
+}
+
+const RECENT_DAYS = 7;
+
+/**
+ * How the total moved over the last `days` days, when grades came in then and there was a total before.
+ * Undefined for a past period (nothing recent) or when every grade is recent (nothing to compare with).
+ */
+function recentChange(line: TrendPoint[], days: number) {
+  const since = isoDate(addDays(new Date(), -days));
+  const last = line[line.length - 1];
+  const before = line.filter((p) => p.date <= since).pop();
+  if (!last || !before || last.date <= since) return undefined;
+  return { from: before.value, to: last.value, over: `pēdējās ${days} dienās` };
 }
 
 // ---------------------------------------------------------------- subjects
