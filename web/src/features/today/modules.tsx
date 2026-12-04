@@ -20,6 +20,7 @@ import { daysFrom, dayTimes, dayTitle, dueLabel, openRun, orderedLessons, runNum
 import { useMedia } from "@/lib/useMedia";
 import type { DiaryDay, OpenLesson, TestScheduleDay } from "../diary/types";
 import { useSummary } from "../grades/data";
+import type { Evaluation } from "../grades/types";
 import { useGradeParam, useGradePreload } from "../grades/GradeSheet";
 import { LIST, Module, ROW } from "./Module";
 import { noteDays, type UpcomingTest } from "./upcoming";
@@ -283,6 +284,19 @@ export function Day({ day, schedule, due, onOpen, now, onPrev, onNext }: Plan & 
   );
 }
 
+/** What a grade was for: the lesson type when it isn't an ordinary lesson, then the lesson's topic. */
+function GradeFor({ e }: { e: Evaluation }) {
+  const type = e.lesson.type.name !== "Mācību stunda" ? e.lesson.type.name : "";
+  const topic = plainText(e.lesson.subject);
+  if (!type && !topic) return null;
+  return (
+    <span className="line-clamp-1 text-sm text-muted-foreground wrap-anywhere">
+      {type && <span className="font-medium">{type}{topic && ": "}</span>}
+      {topic}
+    </span>
+  );
+}
+
 const NEW_GRADE_DAYS = 7;
 const MIN_GRADES = 3;
 const MAX_GRADES = 5;
@@ -320,7 +334,7 @@ export function Grades({ now }: { now: Date }) {
                           <SubjectDot name={e.disciplineName ?? ""} />
                           <span className="truncate">{e.disciplineName}</span>
                         </span>
-                        {e.lesson.type.name !== "Mācību stunda" && <span className="block text-sm text-muted-foreground">{e.lesson.type.name}</span>}
+                        <GradeFor e={e} />
                       </span>
                       <span className="shrink-0 text-sm text-muted-foreground">{e.isNew ? <Mark>jauna</Mark> : sameDay(parseDate(e.timeCreated), now) ? "šodien" : dayMonthShort(e.timeCreated)}</span>
                     </button>
