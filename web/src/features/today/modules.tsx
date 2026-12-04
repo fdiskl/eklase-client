@@ -127,7 +127,7 @@ export function Tests({ tests, onOpen, now }: { tests: UpcomingTest[]; onOpen: (
   useSubjectColors();
   if (!tests.length) return null;
   return (
-    <Module title="Pārbaudes darbi" collapsible count={tests.length > MAX_TESTS ? `${MAX_TESTS} no ${tests.length}` : undefined} action={{ to: "/tests", label: "Visi" }}>
+    <Module title="Pārbaudes darbi" collapsible count={<TestsCount tests={tests} now={now} />} action={{ to: "/tests", label: "Visi" }}>
       <ul className={LIST}>
         {tests.slice(0, MAX_TESTS).map((t) => (
           <li key={`${t.date}${t.subject}${t.lessonNumber}`}>
@@ -152,6 +152,16 @@ export function Tests({ tests, onOpen, now }: { tests: UpcomingTest[]; onOpen: (
         ))}
       </ul>
     </Module>
+  );
+}
+
+/** "2, tuvākais rīt": how many and when the first one is, which is all a folded heading shows. */
+function TestsCount({ tests, now }: { tests: UpcomingTest[]; now: Date }) {
+  const first = countdown(tests[0].date, now);
+  return (
+    <>
+      {tests.length}, tuvākais {daysFrom(tests[0].date, now) <= 2 ? <Mark>{first}</Mark> : first}
+    </>
   );
 }
 
@@ -284,9 +294,10 @@ export function Grades({ now }: { now: Date }) {
   const [, openGrade] = useGradeParam();
   const preload = useGradePreload();
   const { isSeen } = useGradesSeen();
+  const unseen = (q.data?.evaluations ?? []).filter((e) => !e.isNonAttendance && e.isNew && !isSeen(e.id)).length;
 
   return (
-    <Module title="Pēdējās atzīmes" collapsible action={{ to: "/grades", label: "Visas" }}>
+    <Module title="Pēdējās atzīmes" collapsible count={unseen > 0 ? <Mark>{plural(unseen, "jauna", "jaunas")}</Mark> : undefined} action={{ to: "/grades", label: "Visas" }}>
       <Query q={q} lines={3}>
         {(data) => {
           const since = startOfDay(addDays(now, -NEW_GRADE_DAYS));

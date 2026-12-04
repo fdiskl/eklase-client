@@ -42,9 +42,17 @@ export function Homework({ items, wasDone, onOpen, now }: Props) {
       (a.task.lessonNumberInDiary ?? 99) - (b.task.lessonNumberInDiary ?? 99) ||
       a.task.id - b.task.id,
   );
-  const left = items.filter((x) => !isDone(x.task.id)).length;
+  const open = items.filter((x) => !isDone(x.task.id));
+  const left = open.length;
+  // Folded on phones, the heading is all that shows: say how many are due by tomorrow.
+  const soon = open.filter((x) => daysFrom(x.date, now) <= 1).length;
+  const count = left ? (
+    <>
+      {left} jāizdara{soon > 0 && <>, <Mark>{soon} līdz rītam</Mark></>}
+    </>
+  ) : undefined;
   return (
-    <Module title="Mājasdarbi" collapsible count={left ? `${left} jāizdara` : undefined}>
+    <Module title="Mājasdarbi" collapsible count={count}>
       {!sorted.length && <p className="py-3 text-muted-foreground">{items.length ? "Viss izdarīts." : "Mājasdarbu nav."}</p>}
       <ul className={LIST}>
         {sorted.map((item) => {
