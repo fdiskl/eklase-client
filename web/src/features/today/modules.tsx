@@ -3,7 +3,7 @@ import { CalendarX2, StickyNote, ThumbsDown, ThumbsUp } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { addDays, dayMonthShort, fullDate, parseDate, plural, sameDay, startOfDay } from "../../lib/format";
-import { useBells } from "../../lib/local";
+import { useBells, useGradesSeen } from "../../lib/local";
 import { subjectStyle, useSubjectColors } from "../../lib/subjects";
 import { Subject, SubjectDot } from "../../ui/Card";
 import { Button, Chevron, Mark } from "../../ui/Controls";
@@ -283,6 +283,7 @@ export function Grades({ now }: { now: Date }) {
   const q = useSummary();
   const [, openGrade] = useGradeParam();
   const preload = useGradePreload();
+  const { isSeen } = useGradesSeen();
 
   return (
     <Module title="Pēdējās atzīmes" collapsible action={{ to: "/grades", label: "Visas" }}>
@@ -291,6 +292,7 @@ export function Grades({ now }: { now: Date }) {
           const since = startOfDay(addDays(now, -NEW_GRADE_DAYS));
           const all = (data?.evaluations ?? [])
             .filter((e) => !e.isNonAttendance)
+            .map((e) => (e.isNew && isSeen(e.id) ? { ...e, isNew: false } : e))
             .sort((a, b) => Number(b.isNew) - Number(a.isNew) || parseDate(b.timeCreated).getTime() - parseDate(a.timeCreated).getTime());
           const fresh = all.filter((e) => e.isNew || parseDate(e.timeCreated) >= since).length;
           const recent = all.slice(0, Math.max(fresh, MIN_GRADES));
