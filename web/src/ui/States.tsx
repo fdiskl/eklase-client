@@ -1,6 +1,6 @@
 import type { UseQueryResult } from "@tanstack/react-query";
-import { CircleAlert, NotebookText } from "lucide-react";
-import type { ReactNode } from "react";
+import { CircleAlert, Loader2, NotebookText } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "../lib/api";
 import { Button } from "./Controls";
@@ -41,12 +41,29 @@ export function errorMessage(err: unknown): string {
   return "Neizdevās ielādēt datus.";
 }
 
-export function ErrorState({ error, retry }: { error: unknown; retry?: () => void }) {
+/** `retry` may return a promise (e.g. `() => q.refetch()`); the button then shows it's working until that settles. */
+export function ErrorState({ error, retry }: { error: unknown; retry?: () => unknown }) {
+  // A failed query stays in its error state while it refetches, so without this the tap looks ignored.
+  const [busy, setBusy] = useState(false);
+  const onRetry = () => {
+    if (busy) return;
+    const r = retry?.();
+    if (r instanceof Promise) {
+      setBusy(true);
+      r.catch(() => {}).finally(() => setBusy(false));
+    }
+  };
   return (
     <div className="my-4 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg bg-destructive/8 px-4 py-3" role="alert">
       <CircleAlert aria-hidden size={18} className="shrink-0 text-destructive" />
       <p className="min-w-0 flex-1 basis-52">{errorMessage(error)}</p>
-      {retry && <Button onClick={retry}>Mēģināt vēlreiz</Button>}
+      {retry && (
+        // aria-disabled, not disabled: a disabled button would drop keyboard focus to <body> mid-retry.
+        <Button onClick={onRetry} aria-disabled={busy} aria-busy={busy} className="pointer-coarse:h-11 aria-disabled:opacity-60">
+          {busy && <Loader2 aria-hidden className="animate-spin" />}
+          {busy ? "Ielādē…" : "Mēģināt vēlreiz"}
+        </Button>
+      )}
     </div>
   );
 }
