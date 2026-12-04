@@ -65,7 +65,7 @@ export function Shell() {
         )}
       </nav>
 
-      <div className="pb-[calc(var(--tabbar-h)+env(safe-area-inset-bottom))] min-[900px]:ml-(--nav-w) min-[900px]:min-h-dvh min-[900px]:pb-0">
+      <div className="pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[calc(var(--tabbar-h)+env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)] min-[900px]:ml-(--nav-w) min-[900px]:min-h-dvh min-[900px]:pb-0">
         {u?.isArchived && (
           <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-urgent px-4 py-2 text-sm text-urgent-foreground min-[900px]:px-8" role="status">
             <span>
@@ -90,7 +90,7 @@ export function Shell() {
       </div>
 
       <nav
-        className="fixed inset-x-0 bottom-0 z-20 grid h-[calc(var(--tabbar-h)+env(safe-area-inset-bottom))] grid-cols-5 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md min-[900px]:hidden"
+        className="fixed inset-x-0 bottom-0 z-20 grid h-[calc(var(--tabbar-h)+env(safe-area-inset-bottom))] grid-cols-5 border-t bg-card/95 pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] backdrop-blur-md min-[900px]:hidden"
         aria-label="Galvenā navigācija"
       >
         {NAV.filter((n) => n.tab).map((n) => (
