@@ -243,7 +243,7 @@ function SubjectRow({ row, cmp, ratingsPending, onOpen, onGrade }: { row: RowDat
   const preload = useGradePreload();
   const last = grades.slice(-6);
   return (
-    <li className={cn(ROW, "relative items-center gap-y-1.5 py-2.5 hover:bg-accent sm:px-2")}>
+    <li className={cn(ROW, "relative items-center gap-y-1.5 rounded-lg py-2.5 hover:bg-accent sm:px-2")}>
       <button type="button" onClick={onOpen} className="flex min-h-8 min-w-0 items-center gap-2.5 text-left font-medium after:absolute after:inset-0">
         <SubjectDot name={j.name} />
         <span className="line-clamp-2 leading-snug">{j.name}</span>

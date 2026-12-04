@@ -28,7 +28,7 @@ export function Row({ lead, children, trail, onClick, marked, subject }: RowProp
       {trail !== undefined && <span className="shrink-0 text-right text-sm text-muted-foreground">{trail}</span>}
     </>
   );
-  const inner = cn("flex min-h-14 w-full items-center gap-3 px-2 py-3 text-left", subject && "pl-[18px]", marked && "rounded-md bg-urgent/20");
+  const inner = cn("flex min-h-14 w-full items-center gap-3 px-2 py-3 text-left", subject && "pl-[18px]", marked && "rounded-lg bg-urgent/20");
   return (
     <li
       className={cn(
@@ -38,7 +38,7 @@ export function Row({ lead, children, trail, onClick, marked, subject }: RowProp
       style={subject ? subjectStyle(subject) : undefined}
     >
       {onClick ? (
-        <button type="button" className={cn(inner, "rounded-md", !marked && "hover:bg-accent")} onClick={onClick}>
+        <button type="button" className={cn(inner, "rounded-lg", !marked && "hover:bg-accent")} onClick={onClick}>
           {body}
         </button>
       ) : (

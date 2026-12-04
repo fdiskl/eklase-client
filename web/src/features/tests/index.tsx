@@ -228,7 +228,7 @@ function PastRow({ t, onClick }: { t: PastTest; onClick: () => void }) {
   const topic = stripHtml(t.topic?.text);
   return (
     <li className="border-b">
-      <button type="button" onClick={onClick} className="flex min-h-16 w-full items-center gap-4 py-2.5 pr-2 text-left hover:bg-accent sm:px-2">
+      <button type="button" onClick={onClick} className="-mx-2 flex min-h-16 w-[calc(100%+1rem)] items-center gap-4 rounded-lg px-2 py-2.5 text-left hover:bg-accent sm:mx-0 sm:w-full">
         <span className="w-14 shrink-0 text-sm leading-tight text-muted-foreground">
           {dayMonthShort(t.date)}
         </span>
