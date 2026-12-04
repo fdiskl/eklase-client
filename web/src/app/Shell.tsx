@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { NavLink, Outlet, ScrollRestoration, useLocation, type Location } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useFolderIds } from "../features/mail/queries";
@@ -10,19 +10,37 @@ import { icons } from "./icons";
 import { NAV } from "./nav";
 import { intent, preloadRoute } from "./preload";
 
+/**
+ * One scroll position per section (/grades, /mail…), not per URL: opening a grade (?g=), a message (/mail/12) or
+ * another week leaves the page where it is, while switching sections returns to where you left that one, or to the top.
+ */
+const scrollKey = (l: Location) => "/" + l.pathname.split("/")[1];
+
+/** Tapping the link to the page you're already on scrolls it back to the top, as native tab bars do. */
+function toTop(to: string, l: Location) {
+  return (e: React.MouseEvent) => {
+    if (l.pathname !== to || l.search || l.hash || window.scrollY === 0) return;
+    e.preventDefault();
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: still ? "auto" : "smooth" });
+  };
+}
+
 const tab =
-  "relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-muted-foreground aria-[current=page]:font-semibold aria-[current=page]:text-primary aria-[current=page]:[&_svg]:stroke-[2.3] focus-visible:-outline-offset-2";
+  "relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-muted-foreground hover:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-primary aria-[current=page]:[&_svg]:stroke-[2.3] focus-visible:-outline-offset-2";
 
 export function Shell() {
   const user = useUser();
   const qc = useQueryClient();
-  const { pathname } = useLocation();
+  const location = useLocation();
+  const { pathname } = location;
   const unread = useFolderIds("standardType_fmft_unread").data?.length ?? 0;
   const moreActive = !NAV.some((n) => n.tab && (n.to === "/" ? pathname === "/" : pathname.startsWith(n.to)));
   const u = user.data;
 
   return (
     <div className="min-h-dvh">
+      <ScrollRestoration getKey={scrollKey} />
       <a href="#main" className="absolute top-2 -left-[999px] z-100 rounded-md bg-foreground px-3 py-2 text-background focus:left-2">
         Pāriet uz saturu
       </a>
@@ -38,6 +56,7 @@ export function Shell() {
                 to={n.to}
                 end={n.to === "/"}
                 {...intent(() => preloadRoute(qc, n.to))}
+                onClick={toTop(n.to, location)}
                 className="flex min-h-10 items-center gap-3 rounded-md px-3 text-[0.9375rem] font-medium text-muted-foreground hover:bg-accent hover:text-foreground aria-[current=page]:bg-primary/8 aria-[current=page]:font-semibold aria-[current=page]:text-primary pointer-coarse:min-h-11"
               >
                 {icons[n.icon]}
@@ -65,7 +84,7 @@ export function Shell() {
         )}
       </nav>
 
-      <div className="pb-[calc(var(--tabbar-h)+env(safe-area-inset-bottom))] min-[900px]:ml-(--nav-w) min-[900px]:min-h-dvh min-[900px]:pb-0">
+      <div className="pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[calc(var(--tabbar-h)+env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)] min-[900px]:ml-(--nav-w) min-[900px]:min-h-dvh min-[900px]:pb-0">
         {u?.isArchived && (
           <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-urgent px-4 py-2 text-sm text-urgent-foreground min-[900px]:px-8" role="status">
             <span>
@@ -84,23 +103,25 @@ export function Shell() {
             </Button>
           </div>
         )}
-        <main id="main">
+        {/* Focusable so "Pāriet uz saturu" moves keyboard focus here, not just the scroll position. */}
+        <main id="main" tabIndex={-1} className="outline-none">
+
           <Outlet />
         </main>
       </div>
 
       <nav
-        className="fixed inset-x-0 bottom-0 z-20 grid h-[calc(var(--tabbar-h)+env(safe-area-inset-bottom))] grid-cols-5 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md min-[900px]:hidden"
+        className="fixed inset-x-0 bottom-0 z-20 grid h-[calc(var(--tabbar-h)+env(safe-area-inset-bottom))] grid-cols-5 border-t bg-card/95 pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] backdrop-blur-md min-[900px]:hidden"
         aria-label="Galvenā navigācija"
       >
         {NAV.filter((n) => n.tab).map((n) => (
-          <NavLink key={n.to} to={n.to} end={n.to === "/"} className={tab} {...intent(() => preloadRoute(qc, n.to))}>
+          <NavLink key={n.to} to={n.to} end={n.to === "/"} className={tab} {...intent(() => preloadRoute(qc, n.to))} onClick={toTop(n.to, location)}>
             {icons[n.icon]}
             <span>{n.short ?? n.label}</span>
             {n.icon === "mail" && <Unread n={unread} className="absolute top-1.5 left-1/2 ml-1.5 ring-2 ring-card" />}
           </NavLink>
         ))}
-        <NavLink to="/more" {...intent(() => preloadRoute(qc, "/more"))} className={cn(tab, moreActive && "font-semibold text-primary [&_svg]:stroke-[2.3]")}>
+        <NavLink to="/more" {...intent(() => preloadRoute(qc, "/more"))} onClick={toTop("/more", location)} className={cn(tab, moreActive && "font-semibold text-primary [&_svg]:stroke-[2.3]")}>
           {icons.more}
           <span>Vairāk</span>
         </NavLink>

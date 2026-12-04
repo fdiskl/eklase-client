@@ -38,7 +38,7 @@ export function Row({ lead, children, trail, onClick, marked, subject }: RowProp
       style={subject ? subjectStyle(subject) : undefined}
     >
       {onClick ? (
-        <button type="button" className={cn(inner, "rounded-lg", !marked && "hover:bg-accent")} onClick={onClick}>
+        <button type="button" className={cn(inner, "rounded-lg", marked ? "hover:bg-urgent/35" : "hover:bg-accent")} onClick={onClick}>
           {body}
         </button>
       ) : (
