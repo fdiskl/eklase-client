@@ -28,6 +28,7 @@
 .low { --c: var(--g-low); }
 .none { --c: var(--g-none); }
 
-/* Tests: solid fill, white text */
-.test { background: var(--c); color: #fff; }
-@media (prefers-color-scheme: dark) { .test { color: #0f1420; } }
+/* Tests: solid fill with paper-coloured text (white in light mode, navy in dark), from tokens rather than raw hex.
+   Amber is too light for white text (about 2.6:1), so it takes dark ink, like the highlighter. */
+.test { background: var(--c); color: var(--sheet); }
+.test.mid { color: var(--hl-ink); }
