@@ -17,14 +17,21 @@ export function Page({ title, subtitle, actions, wide, children }: { title: Reac
   );
 }
 
-/** A titled block within a page. The heading sits on a ruled line. */
-export function Section({ title, aside, children }: { title: ReactNode; aside?: ReactNode; children: ReactNode }) {
+/** The exercise-book rule under a block heading (Today's modules, page sections). Softer in dark mode, where light ink on navy glares. */
+export const HEADING_RULE = "border-b-2 border-foreground/80 dark:border-foreground/40";
+
+/**
+ * A titled block within a page, the same shape as Today's modules: the heading sits on a ruled line, a muted count
+ * beside it, `aside` at the right. Spacing between sections is the parent's job (grid gap).
+ */
+export function Section({ title, count, aside, children }: { title: ReactNode; count?: ReactNode; aside?: ReactNode; children: ReactNode }) {
   return (
-    <section className="mt-8 first-of-type:mt-0">
-      <div className="mb-1 flex items-baseline justify-between gap-3 pb-2">
-        <h2>{title}</h2>
-        {aside && <div className="text-sm text-muted-foreground">{aside}</div>}
-      </div>
+    <section>
+      <header className={cn("mb-1 flex items-baseline gap-2 pb-2", HEADING_RULE)}>
+        <h2 className="font-semibold">{title}</h2>
+        {count != null && <span className="text-sm text-muted-foreground tabular-nums">{count}</span>}
+        {aside && <div className="ml-auto text-sm text-muted-foreground">{aside}</div>}
+      </header>
       {children}
     </section>
   );

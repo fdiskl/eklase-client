@@ -6,7 +6,7 @@ import { subjectStyle, useSubjectColors } from "../../lib/subjects";
 import { SubjectDot } from "../../ui/Card";
 import { Mark, Segmented } from "../../ui/Controls";
 import { Grade } from "../../ui/Grade";
-import { Page } from "../../ui/Page";
+import { HEADING_RULE, Page } from "../../ui/Page";
 import { Empty, Query } from "../../ui/States";
 import { byDay, countdown, currentTerm, daysFromToday, groupByWeek, SOON_DAYS, untilLabel, usePastTests, usePeriods, useSchedule } from "./data";
 import { TestSheet } from "./TestSheet";
@@ -107,7 +107,7 @@ function Upcoming({ openKey, onOpen, onClose }: ListProps) {
               {groupByWeek(upcoming).map((g) => (
                 <section key={g.key} aria-label={g.label}>
                   <GroupTitle label={g.label} n={g.items.length} />
-                  <ul className="grid gap-4">
+                  <ul className="grid gap-4 pt-3">
                     {byDay(g.items).map((d) => (
                       <li key={d.date} className="grid grid-cols-[3.75rem_minmax(0,1fr)] gap-3 sm:gap-5">
                         <DateLeaf date={d.date} />
@@ -132,9 +132,9 @@ function Upcoming({ openKey, onOpen, onClose }: ListProps) {
 
 function GroupTitle({ label, n }: { label: string; n: number }) {
   return (
-    <h2 className="mb-3 flex items-baseline gap-2 text-base font-semibold">
+    <h2 className={cn("mb-1 flex items-baseline gap-2 pb-2 font-semibold", HEADING_RULE)}>
       {label}
-      <span className="text-sm text-muted-foreground tabular-nums" aria-label={plural(n, "darbs", "darbi")}>
+      <span className="text-sm font-normal text-muted-foreground tabular-nums" aria-label={plural(n, "darbs", "darbi")}>
         {n}
       </span>
     </h2>
@@ -208,7 +208,7 @@ function Past({ openKey, onOpen, onClose }: ListProps) {
               {byMonth(list).map((g) => (
                 <section key={g.key} aria-label={g.label}>
                   <GroupTitle label={g.label} n={g.items.length} />
-                  <ul className="border-t">
+                  <ul>
                     {g.items.map((t) => (
                       <PastRow key={t.key} t={t} onClick={() => onOpen(t.key)} />
                     ))}

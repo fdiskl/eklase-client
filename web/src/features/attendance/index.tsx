@@ -8,7 +8,7 @@ import { Subject } from "../../ui/Card";
 import { Button, Chevron, Segmented, Tag } from "../../ui/Controls";
 import { Row, Ruled } from "../../ui/List";
 import { Modal } from "../../ui/Modal";
-import { Page } from "../../ui/Page";
+import { Page, Section } from "../../ui/Page";
 import { Empty, Query } from "../../ui/States";
 import { bySubject, defaultPeriod, DISCIPLINE_TYPE, EXCUSE_TYPE, flatten, REASON, useExcuses, usePeriods, useStats, type SubjectTally } from "./data";
 import type { AbsenceExcuse, AttendanceStats, StudyPeriod } from "./types";
@@ -87,25 +87,15 @@ function PeriodView({ period, open }: { period: StudyPeriod; open: Open }) {
       </Query>
       <div className="mt-10 grid grid-cols-[minmax(0,1fr)] items-start gap-x-12 gap-y-10 min-[1100px]:grid-cols-[repeat(2,minmax(0,1fr))]">
         {stats.data && <Subjects stats={stats.data} open={open} />}
-        <section>
-          <Heading title="Attaisnojumi" n={excuses.data?.length} />
+        <Section title="Attaisnojumi" count={excuses.data?.length || undefined}>
           <Query q={excuses} lines={2}>
             {(xs) =>
-              xs.length ? <Excuses xs={xs} open={open} /> : <p className="text-muted-foreground">Šajā periodā nav reģistrētu attaisnojumu. Tos ieraksta vecāki vai klases audzinātājs.</p>
+              xs.length ? <Excuses xs={xs} open={open} /> : <p className="py-3 text-muted-foreground">Šajā periodā nav reģistrētu attaisnojumu. Tos ieraksta vecāki vai klases audzinātājs.</p>
             }
           </Query>
-        </section>
+        </Section>
       </div>
     </>
-  );
-}
-
-function Heading({ title, n }: { title: string; n?: number }) {
-  return (
-    <h2 className="mb-2 flex items-baseline gap-2">
-      {title}
-      {!!n && <span className="text-sm font-semibold text-muted-foreground tabular-nums">{n}</span>}
-    </h2>
   );
 }
 
@@ -180,8 +170,7 @@ function Subjects({ stats, open }: { stats: AttendanceStats; open: Open }) {
   const max = subjects[0].total;
   const selected = subjects.find((x) => x.subject === open.subject);
   return (
-    <section>
-      <Heading title="Pa priekšmetiem" n={subjects.length} />
+    <Section title="Pa priekšmetiem" count={subjects.length}>
       <Ruled className="-mx-2">
         {subjects.map((x) => (
           <Row key={x.subject} onClick={() => open.set("subject", x.subject)} trail={<Trail><span className="text-base font-bold text-foreground tabular-nums">{x.total}</span></Trail>}>
@@ -201,7 +190,7 @@ function Subjects({ stats, open }: { stats: AttendanceStats; open: Open }) {
           </Ruled>
         )}
       </Modal>
-    </section>
+    </Section>
   );
 }
 

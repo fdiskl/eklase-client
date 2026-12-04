@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useMedia } from "@/lib/useMedia";
+import { HEADING_RULE } from "../../ui/Page";
 
 /**
  * A titled block on Today: heading on a rule, no box.
@@ -16,7 +17,7 @@ export function Module({ title, count, nav, action, collapsible, children }: { t
   const open = !folds || expanded;
   return (
     <section className={folds && !open ? "mb-6" : "mb-10"}>
-      <header className="flex items-baseline gap-2 border-b-2 border-foreground/80 pb-2">
+      <header className={cn("flex items-baseline gap-2 pb-2", HEADING_RULE)}>
         {nav && <div className="-my-2 -ml-2.5 flex items-center self-center">{nav}</div>}
         {folds ? (
           <h2 className="min-w-0 flex-1 font-semibold">
