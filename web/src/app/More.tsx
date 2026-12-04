@@ -14,8 +14,8 @@ export default function More() {
       <ul className="overflow-hidden rounded-xl bg-card ring-1 ring-border">
         {NAV.filter((n) => !n.tab).map((n) => (
           <li key={n.to} className="border-b last:border-b-0">
-            <Link to={n.to} {...intent(() => preloadRoute(qc, n.to))} className="flex min-h-15 items-center gap-4 px-4 font-medium hover:bg-accent focus-visible:-outline-offset-2">
-              <span className="text-primary">{icons[n.icon]}</span>
+            <Link to={n.to} {...intent(() => preloadRoute(qc, n.to))} className="flex min-h-14 items-center gap-3.5 px-4 py-2.5 font-medium hover:bg-accent focus-visible:-outline-offset-2">
+              <span className="text-muted-foreground">{icons[n.icon]}</span>
               <span className="flex-1">{n.label}</span>
               <ChevronRight aria-hidden size={18} className="text-muted-foreground" />
             </Link>

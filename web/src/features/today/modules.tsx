@@ -20,6 +20,7 @@ import { daysFrom, dayTimes, dayTitle, dueLabel, openRun, orderedLessons, runNum
 import { useMedia } from "@/lib/useMedia";
 import type { DiaryDay, OpenLesson, TestScheduleDay } from "../diary/types";
 import { useSummary } from "../grades/data";
+import type { Evaluation } from "../grades/types";
 import { useGradeParam, useGradePreload } from "../grades/GradeSheet";
 import { LIST, Module, ROW } from "./Module";
 import { noteDays, type UpcomingTest } from "./upcoming";
@@ -127,7 +128,7 @@ export function Tests({ tests, onOpen, now }: { tests: UpcomingTest[]; onOpen: (
   useSubjectColors();
   if (!tests.length) return null;
   return (
-    <Module title="Pārbaudes darbi" collapsible count={tests.length > MAX_TESTS ? `${MAX_TESTS} no ${tests.length}` : undefined} action={{ to: "/tests", label: "Visi" }}>
+    <Module title="Pārbaudes darbi" collapsible count={<TestsCount tests={tests} now={now} />} action={{ to: "/tests", label: "Visi" }}>
       <ul className={LIST}>
         {tests.slice(0, MAX_TESTS).map((t) => (
           <li key={`${t.date}${t.subject}${t.lessonNumber}`}>
@@ -152,6 +153,16 @@ export function Tests({ tests, onOpen, now }: { tests: UpcomingTest[]; onOpen: (
         ))}
       </ul>
     </Module>
+  );
+}
+
+/** "2, tuvākais rīt": how many and when the first one is, which is all a folded heading shows. */
+function TestsCount({ tests, now }: { tests: UpcomingTest[]; now: Date }) {
+  const first = countdown(tests[0].date, now);
+  return (
+    <>
+      {tests.length}, tuvākais {daysFrom(tests[0].date, now) <= 2 ? <Mark>{first}</Mark> : first}
+    </>
   );
 }
 
@@ -273,6 +284,19 @@ export function Day({ day, schedule, due, onOpen, now, onPrev, onNext }: Plan & 
   );
 }
 
+/** What a grade was for: the lesson type when it isn't an ordinary lesson, then the lesson's topic. */
+function GradeFor({ e }: { e: Evaluation }) {
+  const type = e.lesson.type.name !== "Mācību stunda" ? e.lesson.type.name : "";
+  const topic = plainText(e.lesson.subject);
+  if (!type && !topic) return null;
+  return (
+    <span className="line-clamp-1 text-sm text-muted-foreground wrap-anywhere">
+      {type && <span className="font-medium">{type}{topic && ": "}</span>}
+      {topic}
+    </span>
+  );
+}
+
 const NEW_GRADE_DAYS = 7;
 const MIN_GRADES = 3;
 const MAX_GRADES = 5;
@@ -284,9 +308,10 @@ export function Grades({ now }: { now: Date }) {
   const [, openGrade] = useGradeParam();
   const preload = useGradePreload();
   const { isSeen } = useGradesSeen();
+  const unseen = (q.data?.evaluations ?? []).filter((e) => !e.isNonAttendance && e.isNew && !isSeen(e.id)).length;
 
   return (
-    <Module title="Pēdējās atzīmes" collapsible action={{ to: "/grades", label: "Visas" }}>
+    <Module title="Pēdējās atzīmes" collapsible count={unseen > 0 ? <Mark>{plural(unseen, "jauna", "jaunas")}</Mark> : undefined} action={{ to: "/grades", label: "Visas" }}>
       <Query q={q} lines={3}>
         {(data) => {
           const since = startOfDay(addDays(now, -NEW_GRADE_DAYS));
@@ -309,7 +334,7 @@ export function Grades({ now }: { now: Date }) {
                           <SubjectDot name={e.disciplineName ?? ""} />
                           <span className="truncate">{e.disciplineName}</span>
                         </span>
-                        {e.lesson.type.name !== "Mācību stunda" && <span className="block text-sm text-muted-foreground">{e.lesson.type.name}</span>}
+                        <GradeFor e={e} />
                       </span>
                       <span className="shrink-0 text-sm text-muted-foreground">{e.isNew ? <Mark>jauna</Mark> : sameDay(parseDate(e.timeCreated), now) ? "šodien" : dayMonthShort(e.timeCreated)}</span>
                     </button>

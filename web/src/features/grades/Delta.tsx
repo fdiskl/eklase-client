@@ -16,15 +16,21 @@ export function Delta({ from, to, scale, className }: { from: number; to: number
 }
 
 /** One average with the class next to it. */
-export function Figure({ label, value, scale, klass, note, big }: { label: string; value: number; scale: Scale; klass?: number; note?: string; big?: boolean }) {
+export function Figure({ label, value, scale, klass, change, note, big }: { label: string; value: number; scale: Scale; klass?: number; /** How it moved lately: the earlier value and over what. */ change?: { from: number; to: number; over: string }; note?: string; big?: boolean }) {
   return (
     <div>
       <p className="text-sm text-muted-foreground">{label}</p>
-      <p className={cn("leading-tight font-semibold tracking-tight", big ? "text-[2.5rem]" : "text-2xl")}>{fmtAvg(value, scale)}</p>
+      <p className={cn("font-bold tracking-tight tabular-nums", big ? "mt-1.5 mb-1 text-[length:var(--t-2xl)] leading-none" : "text-2xl leading-tight")}>{fmtAvg(value, scale)}</p>
       {klass != null && (
         <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
           <span className="whitespace-nowrap">klasē {fmtAvg(klass, scale)}</span>
           <Delta from={klass} to={value} scale={scale} />
+        </p>
+      )}
+      {change && (
+        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+          <span className="whitespace-nowrap">{change.over}</span>
+          <Delta from={change.from} to={change.to} scale={scale} />
         </p>
       )}
       {note && <p className="mt-0.5 text-sm text-muted-foreground">{note}</p>}

@@ -11,6 +11,7 @@ import { GradeSheet } from "../grades/GradeSheet";
 import { focusDay } from "./focus";
 import { Homework, useDoneAtOpen } from "./Homework";
 import { Day, Grades, Notices, Tests } from "./modules";
+import { NowNext } from "./NowNext";
 import { upcomingTests } from "./upcoming";
 
 const TEST_HORIZON_DAYS = 7;
@@ -54,6 +55,7 @@ export default function Today() {
       {!thisWeek.isError && !ready && <Loading lines={8} />}
       {ready && (
         <>
+          {day && <NowNext day={day} schedule={schedule} due={due} onOpen={setOpen} now={now} />}
           {/* Everything else first, side by side on wide screens: two columns, or three when there are exactly three
               blocks (tests and notices only show when there's something). The day's lessons in full underneath. */}
           <div className="grid items-start gap-x-14 min-[900px]:grid-cols-2 min-[900px]:has-[>:nth-child(3):last-child]:grid-cols-3">
