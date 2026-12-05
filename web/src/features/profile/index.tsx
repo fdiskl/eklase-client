@@ -14,6 +14,8 @@ import { Empty, Query } from "../../ui/States";
 import { BellsSetting } from "./Bells";
 import { ColorsSetting } from "./Colors";
 import { Group, SettingRow } from "./Settings";
+import { ShortcutsSetting } from "./Shortcuts";
+import { useMedia } from "../../lib/useMedia";
 import type { Link, Links, NotificationSettings, ProfilesByYear, YearProfile } from "./types";
 
 /** "30.07.2027." */
@@ -38,6 +40,8 @@ function useHashModal() {
 export default function Profile() {
   const user = useUser();
   const modal = useHashModal();
+  // Keyboard shortcuts only matter where there's a keyboard (a fine pointer is the closest signal).
+  const keyboard = useMedia("(any-pointer: fine)");
   return (
     <Page title="Profils">
       <Query q={user}>
@@ -50,6 +54,7 @@ export default function Profile() {
                   <YearSetting u={u} {...modal("gads")} />
                   <BellsSetting {...modal("zvani")} />
                   <ColorsSetting {...modal("krasas")} />
+                  {keyboard && <ShortcutsSetting {...modal("isinajumi")} />}
                 </Group>
                 <Account u={u} notifications={modal("pazinojumi")} />
               </div>

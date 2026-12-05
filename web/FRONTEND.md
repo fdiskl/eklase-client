@@ -35,6 +35,9 @@ carry the colour and everything else stays quiet.
   Grades URL params: `?s=` subject modal, `?t=` its tab, `?v=` view, `?p=` period.
 - **Highlight** (`--hl`, `<Mark>`) only for urgent things: today, a test within 2 days, unread.
 - **Bell times** (`src/lib/local.ts`): `useBells()` is always set: the user's own (Settings, this device), else E-klase's `/lesson-times`, else `DEFAULT_BELLS`. No "set your bells" prompts outside Settings.
+- **Keyboard shortcuts** (`src/app/shortcuts.ts`): actions live in `ACTIONS` with a default key; users rebind them in
+  Profile (`#isinajumi`, stored on this device). A page runs its handlers with `useShortcuts({ "week.prev": fn })`.
+  Shortcuts are skipped while typing or while a dialog is open; `?` lists them.
 - **Local data** (`src/lib/local.ts`): own bell schedule and homework done state.
 - **Lessons are never merged**: the diary and Today show each period on its own (`singles()`), with topic and homework in full.
 - Type: Onest only. Sentence case, no all-caps labels, no decorative gradients, no middle-dot meta strings, no "→" in links.

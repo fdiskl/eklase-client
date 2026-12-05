@@ -17,6 +17,7 @@ import type { DiaryDay, OpenLesson } from "./types";
 import { useMedia } from "@/lib/useMedia";
 import { WeekGrid } from "./WeekGrid";
 import { WeekPicker } from "./WeekPicker";
+import { useShortcuts } from "../../app/shortcuts";
 
 /** `?week=YYYY-MM-DD` → that week's Monday (any date in the week is accepted). */
 function parseWeek(v: string | null): Date | null {
@@ -80,6 +81,9 @@ export default function Diary() {
     </span>
   );
   const pickWeek = (m: Date) => goTo(m, m > monday ? "next" : "prev");
+  const prevWeek = () => goTo(addDays(monday, -7), "prev");
+  const nextWeek = () => goTo(addDays(monday, 7), "next");
+  useShortcuts({ "week.prev": prevWeek, "week.next": nextWeek, "week.today": goToday });
 
   return (
     <Page
@@ -100,7 +104,7 @@ export default function Diary() {
               Šodien
             </Button>
           )}
-          <Button variant="icon" className="size-11" aria-label="Iepriekšējā nedēļa" onClick={() => goTo(addDays(monday, -7), "prev")}>
+          <Button variant="icon" className="size-11" aria-label="Iepriekšējā nedēļa" onClick={prevWeek}>
             <Chevron dir="left" />
           </Button>
           {desktop && (
@@ -108,7 +112,7 @@ export default function Diary() {
               {rangeText}
             </WeekPicker>
           )}
-          <Button variant="icon" className="size-11" aria-label="Nākamā nedēļa" onClick={() => goTo(addDays(monday, 7), "next")}>
+          <Button variant="icon" className="size-11" aria-label="Nākamā nedēļa" onClick={nextWeek}>
             <Chevron />
           </Button>
         </nav>

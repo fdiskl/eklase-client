@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import { ek } from "./api";
 
-function store<T>(key: string, initial: T) {
+export function store<T>(key: string, initial: T) {
   let value: T = (() => {
     try {
       const raw = localStorage.getItem(key);

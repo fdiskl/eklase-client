@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { NavLink, Outlet, ScrollRestoration, useLocation, type Location } from "react-router-dom";
+import { useState } from "react";
+import { NavLink, Outlet, ScrollRestoration, useLocation, useNavigate, type Location } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useFolderIds } from "../features/mail/queries";
@@ -9,6 +10,8 @@ import { useUser } from "../lib/queries";
 import { icons } from "./icons";
 import { NAV } from "./nav";
 import { intent, preloadRoute } from "./preload";
+import { useShortcuts } from "./shortcuts";
+import { ShortcutsHelp } from "./ShortcutsHelp";
 
 /**
  * One scroll position per section (/grades, /mail…), not per URL: opening a grade (?g=), a message (/mail/12) or
@@ -37,6 +40,20 @@ export function Shell() {
   const unread = useFolderIds("standardType_fmft_unread").data?.length ?? 0;
   const moreActive = !NAV.some((n) => n.tab && (n.to === "/" ? pathname === "/" : pathname.startsWith(n.to)));
   const u = user.data;
+  const navigate = useNavigate();
+  const [help, setHelp] = useState(false);
+  useShortcuts({
+    ...Object.fromEntries(
+      NAV.map((n) => [
+        `go:${n.to}`,
+        () => {
+          preloadRoute(qc, n.to);
+          navigate(n.to);
+        },
+      ]),
+    ),
+    help: () => setHelp(true),
+  });
 
   return (
     <div className="min-h-dvh">
@@ -125,6 +142,7 @@ export function Shell() {
           <span>Vairāk</span>
         </NavLink>
       </nav>
+      <ShortcutsHelp open={help} onClose={() => setHelp(false)} />
     </div>
   );
 }
