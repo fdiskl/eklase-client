@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { ChevronDown } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { addDays, dayMonth, dayMonthShort, fullDate, isoDate, parseDate, sameDay, startOfWeek } from "../../lib/format";
@@ -15,6 +16,7 @@ import { homeworkByDue, useNow, type DueTask } from "./plan";
 import type { DiaryDay, OpenLesson } from "./types";
 import { useMedia } from "@/lib/useMedia";
 import { WeekGrid } from "./WeekGrid";
+import { WeekPicker } from "./WeekPicker";
 
 /** `?week=YYYY-MM-DD` → that week's Monday (any date in the week is accepted). */
 function parseWeek(v: string | null): Date | null {
@@ -77,12 +79,20 @@ export default function Diary() {
       {isCurrent && <span className="visually-hidden">, šī nedēļa</span>}
     </span>
   );
+  const pickWeek = (m: Date) => goTo(m, m > monday ? "next" : "prev");
 
   return (
     <Page
       wide
       title={<span className="leading-11">Dienasgrāmata</span>}
-      subtitle={desktop ? undefined : rangeText}
+      subtitle={
+        desktop ? undefined : (
+          <WeekPicker monday={monday} now={now} onPick={pickWeek} className="-ml-2 inline-flex items-center gap-1">
+            {rangeText}
+            <ChevronDown aria-hidden size={16} className="text-muted-foreground" />
+          </WeekPicker>
+        )
+      }
       actions={
         <nav className="flex items-center gap-1" aria-label="Nedēļas">
           {!onToday && (
@@ -93,7 +103,11 @@ export default function Diary() {
           <Button variant="icon" className="size-11" aria-label="Iepriekšējā nedēļa" onClick={() => goTo(addDays(monday, -7), "prev")}>
             <Chevron dir="left" />
           </Button>
-          {desktop && <span className="min-w-38 text-center text-[1.0625rem] font-semibold">{rangeText}</span>}
+          {desktop && (
+            <WeekPicker monday={monday} now={now} onPick={pickWeek} className="min-w-38 text-center text-[1.0625rem] font-semibold">
+              {rangeText}
+            </WeekPicker>
+          )}
           <Button variant="icon" className="size-11" aria-label="Nākamā nedēļa" onClick={() => goTo(addDays(monday, 7), "next")}>
             <Chevron />
           </Button>
