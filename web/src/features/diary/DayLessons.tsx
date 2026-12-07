@@ -14,12 +14,10 @@ interface Props {
   due?: Map<string, DueTask[]>;
   onOpen: (o: OpenLesson) => void;
   now: Date;
-  /** Leave free periods between lessons as blank slots. */
-  gaps?: boolean;
 }
 
-/** A day from top to bottom: number and times on the left, every lesson written out in full, the one on now outlined. */
-export function DayLessons({ day, schedule, due, onOpen, now, gaps }: Props) {
+/** A day from top to bottom: number and times on the left, every lesson written out in full (free periods as blank slots), the one on now outlined. */
+export function DayLessons({ day, schedule, due, onOpen, now }: Props) {
   useSubjectColors();
   const bells = useBells();
   const isToday = sameDay(parseDate(day.date), now);
@@ -28,7 +26,7 @@ export function DayLessons({ day, schedule, due, onOpen, now, gaps }: Props) {
 
   return (
     <ol className="grid gap-2">
-      {(gaps ? withGaps(singles(lessons)) : singles(lessons)).map((run, i) => {
+      {withGaps(singles(lessons)).map((run, i) => {
         if (typeof run === "number") {
           const times = bells[run];
           return (

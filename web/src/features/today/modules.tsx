@@ -192,7 +192,7 @@ export function Day({ day, schedule, due, onOpen, now, onPrev, onNext }: Plan & 
     >
       {!wide ? (
         <div className="pt-3">
-          <DayLessons day={day} schedule={schedule} due={due} onOpen={onOpen} now={now} gaps />
+          <DayLessons day={day} schedule={schedule} due={due} onOpen={onOpen} now={now} />
         </div>
       ) : (
         <table className="w-full table-fixed border-collapse text-left">
