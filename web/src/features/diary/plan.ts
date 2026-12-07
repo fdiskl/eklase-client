@@ -155,6 +155,19 @@ export function runsOf(lessons: Lesson[]): Lesson[][] {
 /** Every lesson on its own, even when the same subject runs twice in a row (the diary and Today show each period). */
 export const singles = (lessons: Lesson[]): Lesson[][] => lessons.map((l) => [l]);
 
+/** Runs with the lesson numbers missing between them (free periods) put in as bare numbers, so they show as blank slots. */
+export function withGaps(runs: Lesson[][]): (Lesson[] | number)[] {
+  const out: (Lesson[] | number)[] = [];
+  let last: number | undefined;
+  for (const run of runs) {
+    const n = run[0].lessonNumber;
+    if (n != null && last != null) for (let k = last + 1; k < n; k++) out.push(k);
+    out.push(run);
+    last = run[run.length - 1].lessonNumber ?? last;
+  }
+  return out;
+}
+
 const uniq = <T,>(xs: T[], key: (x: T) => unknown) => xs.filter((x, i) => xs.findIndex((y) => key(y) === key(x)) === i);
 
 /** One lesson standing for a run: topics, homework, grades and tests of all its lessons together. */

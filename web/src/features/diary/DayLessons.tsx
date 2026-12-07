@@ -4,7 +4,7 @@ import { useBells } from "../../lib/local";
 import { useSubjectColors } from "../../lib/subjects";
 import { lessonsOf } from "./data";
 import { LessonCard } from "./LessonCard";
-import { openRun, orderedLessons, runState, runTimes, singles, type DueTask } from "./plan";
+import { lessonState, openRun, orderedLessons, runState, runTimes, singles, withGaps, type DueTask } from "./plan";
 import type { DiaryDay, OpenLesson, TestScheduleDay } from "./types";
 
 interface Props {
@@ -14,10 +14,12 @@ interface Props {
   due?: Map<string, DueTask[]>;
   onOpen: (o: OpenLesson) => void;
   now: Date;
+  /** Leave free periods between lessons as blank slots. */
+  gaps?: boolean;
 }
 
 /** A day from top to bottom: number and times on the left, every lesson written out in full, the one on now outlined. */
-export function DayLessons({ day, schedule, due, onOpen, now }: Props) {
+export function DayLessons({ day, schedule, due, onOpen, now, gaps }: Props) {
   useSubjectColors();
   const bells = useBells();
   const isToday = sameDay(parseDate(day.date), now);
@@ -26,7 +28,27 @@ export function DayLessons({ day, schedule, due, onOpen, now }: Props) {
 
   return (
     <ol className="grid gap-2">
-      {singles(lessons).map((run, i) => {
+      {(gaps ? withGaps(singles(lessons)) : singles(lessons)).map((run, i) => {
+        if (typeof run === "number") {
+          const times = bells[run];
+          return (
+            <li key={`gap-${run}`} className="grid grid-cols-[3.25rem_minmax(0,1fr)] gap-3">
+              <span className="pt-3 leading-tight tabular-nums text-muted-foreground">
+                <span className="block text-lg font-bold">
+                  {run}.<span className="visually-hidden"> stunda, brīva</span>
+                </span>
+                {times && (
+                  <span className="mt-0.5 block text-sm">
+                    {times[0]}
+                    <br />
+                    {times[1]}
+                  </span>
+                )}
+              </span>
+              <span aria-hidden className={cn("min-h-16 rounded-xl border border-dashed", isToday && lessonState(bells, run, now) === "current" && "border-foreground")} />
+            </li>
+          );
+        }
         const state = isToday ? runState(bells, run, now) : null;
         const times = runTimes(bells, run);
         const o = openRun(run, day.date, schedule, due);

@@ -16,7 +16,7 @@ import { DayExtras } from "../diary/DayExtras";
 import { TestMark } from "../diary/Markers";
 import { DayLessons } from "../diary/DayLessons";
 import { homeworkLines, testText } from "../diary/LessonCard";
-import { daysFrom, dayTimes, dayTitle, dueLabel, openRun, orderedLessons, runNumbers, runState, runTimes, singles, type DueTask } from "../diary/plan";
+import { daysFrom, dayTimes, dayTitle, dueLabel, openRun, orderedLessons, runNumbers, runState, runTimes, singles, withGaps, type DueTask } from "../diary/plan";
 import { useMedia } from "@/lib/useMedia";
 import type { DiaryDay, OpenLesson, TestScheduleDay } from "../diary/types";
 import { useSummary } from "../grades/data";
@@ -192,7 +192,7 @@ export function Day({ day, schedule, due, onOpen, now, onPrev, onNext }: Plan & 
     >
       {!wide ? (
         <div className="pt-3">
-          <DayLessons day={day} schedule={schedule} due={due} onOpen={onOpen} now={now} />
+          <DayLessons day={day} schedule={schedule} due={due} onOpen={onOpen} now={now} gaps />
         </div>
       ) : (
         <table className="w-full table-fixed border-collapse text-left">
@@ -220,7 +220,25 @@ export function Day({ day, schedule, due, onOpen, now, onPrev, onNext }: Plan & 
             </tr>
           </thead>
           <tbody>
-            {singles(lessons).map((run, i) => {
+            {withGaps(singles(lessons)).map((run, i) => {
+              if (typeof run === "number") {
+                const times = bells[run];
+                return (
+                  <tr key={`gap-${run}`} className="h-14 border-t align-top text-muted-foreground">
+                    <td className="py-3 pr-3 pl-2 tabular-nums">
+                      <span className="block font-bold">
+                        {run}.<span className="visually-hidden"> stunda, brīva</span>
+                      </span>
+                      {times && (
+                        <span className="block text-sm">
+                          {times[0]}–{times[1]}
+                        </span>
+                      )}
+                    </td>
+                    <td colSpan={3} />
+                  </tr>
+                );
+              }
               const o = openRun(run, day.date, schedule, due);
               const l = o.lesson;
               const room = l.roomNumber?.trim();
