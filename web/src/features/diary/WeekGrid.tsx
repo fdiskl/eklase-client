@@ -21,11 +21,11 @@ interface Props {
   now: Date;
 }
 
-/** Lesson numbers that appear in the week, as a contiguous range (gaps stay as blank rows), then rows for lessons without a number. */
+/** Lesson numbers from the 1st (or an earlier 0th) to the last in the week (free periods stay as blank rows), then rows for lessons without a number. */
 function slotsOf(days: DiaryDay[]) {
   const nums = days.flatMap((d) => realLessons(d).map((l) => l.lessonNumber)).filter((n): n is number => n != null);
   const slots: (number | null)[] = [];
-  if (nums.length) for (let n = Math.min(...nums); n <= Math.max(...nums); n++) slots.push(n);
+  if (nums.length) for (let n = Math.min(1, ...nums); n <= Math.max(...nums); n++) slots.push(n);
   const unnumbered = Math.max(0, ...days.map((d) => realLessons(d).filter((l) => l.lessonNumber == null).length));
   for (let i = 0; i < unnumbered; i++) slots.push(null);
   return slots;
