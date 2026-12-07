@@ -1,4 +1,5 @@
 import { StickyNote } from "lucide-react";
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { cn } from "@/lib/utils";
 import { fullDate, parseDate, plural, sameDay } from "../../lib/format";
 import { useBells } from "../../lib/local";
@@ -19,6 +20,8 @@ interface Props {
   /** Show a day's notes and behaviour entries. */
   onNotes: (d: DiaryDay) => void;
   now: Date;
+  /** Squeeze the week into the window: equal rows, cards cut to a line or two each. */
+  compact?: boolean;
 }
 
 /** Lesson numbers from the 1st (or an earlier 0th) to the last in the week (free periods stay as blank rows), then rows for lessons without a number. */
@@ -44,11 +47,13 @@ function lanesOf(runs: Lesson[][]) {
 /**
  * Desktop timetable: days as columns, lesson numbers as rows with their bell times. Every lesson is its own block
  * (two periods of the same subject are two blocks) with its topic, homework and test written out in full, so a row is
- * as tall as its longest lesson and the page scrolls.
+ * as tall as its longest lesson and the page scrolls. `compact` instead fits the week to the window.
  */
-export function WeekGrid({ days, schedule, due, onOpen, onNotes, now }: Props) {
+export function WeekGrid({ days, schedule, due, onOpen, onNotes, now, compact }: Props) {
   useSubjectColors();
   const bells = useBells();
+  const ref = useRef<HTMLDivElement>(null);
+  const top = useDocTop(ref, compact);
   const slots = slotsOf(days);
   if (!slots.length) return null;
   const firstUnnumbered = slots.indexOf(null);
@@ -56,15 +61,22 @@ export function WeekGrid({ days, schedule, due, onOpen, onNotes, now }: Props) {
 
   return (
     <div
+      ref={ref}
       className="grid gap-x-1.5"
-      style={{ gridTemplateColumns: `4rem repeat(${days.length}, minmax(0, 1fr))`, gridTemplateRows: `auto repeat(${slots.length}, minmax(4.5rem, auto))` }}
+      style={{
+        gridTemplateColumns: `4rem repeat(${days.length}, minmax(0, 1fr))`,
+        gridTemplateRows: `auto repeat(${slots.length}, ${compact ? "minmax(0, 1fr)" : "minmax(4.5rem, auto)"})`,
+        // Down to 1rem above the window's bottom edge (eating most of the page's 4rem bottom padding so nothing scrolls),
+        // but never so short that a row can't show the subject.
+        ...(compact && { height: `calc(100dvh - ${top}px - 1rem)`, minHeight: `calc(3rem + ${slots.length} * 3.25rem)`, marginBottom: "-3rem" }),
+      }}
     >
       <div aria-hidden className="row-span-full row-start-1 grid grid-rows-subgrid">
         <span />
         {slots.map((n, r) => {
           const on = showsToday && lessonState(bells, n ?? undefined, now) === "current";
           return (
-            <span key={r} className="flex flex-col items-end justify-start border-t pt-2 pr-2 leading-tight tabular-nums">
+            <span key={r} className={cn("flex flex-col items-end justify-start overflow-hidden border-t pr-2 leading-tight tabular-nums", compact ? "pt-1" : "pt-2")}>
               <span className={cn("text-base leading-tight font-bold", on && "rounded-sm bg-urgent px-1.5 text-urgent-foreground")}>{n != null ? `${n}.` : "–"}</span>
               {n != null && bells[n] && (
                 <span className="mt-0.5 text-right text-[0.8125rem] leading-[1.25] text-muted-foreground">
@@ -122,7 +134,7 @@ export function WeekGrid({ days, schedule, due, onOpen, onNotes, now }: Props) {
                 return (
                   <div
                     key={j}
-                    className="col-start-1 p-[3px]"
+                    className="col-start-1 min-h-0 p-[3px]"
                     style={{
                       gridRow: `${slot + 2} / span ${run.length}`,
                       ...(lanes[j].lanes > 1 && { width: `${100 / lanes[j].lanes}%`, marginLeft: `${(100 / lanes[j].lanes) * lanes[j].lane}%` }),
@@ -134,7 +146,8 @@ export function WeekGrid({ days, schedule, due, onOpen, onNotes, now }: Props) {
                       state={today ? runState(bells, run, now) : null}
                       onOpen={onOpen}
                       now={now}
-                      className="h-full px-3 py-2.5"
+                      compact={compact}
+                      className={compact ? "h-full px-2.5 py-1.5" : "h-full px-3 py-2.5"}
                     />
                   </div>
                 );
@@ -149,4 +162,17 @@ export function WeekGrid({ days, schedule, due, onOpen, onNotes, now }: Props) {
       })}
     </div>
   );
+}
+
+/** The element's distance from the top of the document (not the viewport), kept up to date on resize. */
+function useDocTop(ref: RefObject<HTMLElement | null>, on?: boolean) {
+  const [top, setTop] = useState(0);
+  useLayoutEffect(() => {
+    if (!on) return;
+    const measure = () => ref.current && setTop(Math.round(ref.current.getBoundingClientRect().top + window.scrollY));
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [ref, on]);
+  return top;
 }

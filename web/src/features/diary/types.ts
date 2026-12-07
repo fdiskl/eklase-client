@@ -50,11 +50,19 @@ export interface Evaluation {
   hasComments: boolean;
 }
 
+/** An assignment in an outside system (Uzdevumi.lv, Soma) attached to a lesson. */
 export interface ThirdPartyEvent {
   applicationId?: string | number;
+  /** "uzdevumi.lv" */
+  applicationName?: string | null;
   name: string;
+  /** Relative to my.e-klase.lv: an SSO hop (/Auth/OAuth/RemoteApp?…&destination_uri=…) into the other system. */
   url?: string | null;
   isDeleted?: boolean;
+  status?: string | null;
+  /** When it's open, e.g. 13:35–13:55 during the lesson. */
+  timePeriod?: { from: string; to: string } | null;
+  date?: string;
   lastModification?: Modification;
 }
 

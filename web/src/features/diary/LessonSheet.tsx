@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { ExternalLink } from "lucide-react";
 import { dayMonth, fullDate, parseDate, sameDay, time } from "../../lib/format";
 import { lessonTimeLabel, useBells } from "../../lib/local";
 import { useSubjectColors } from "../../lib/subjects";
@@ -8,7 +9,8 @@ import { Grade } from "../../ui/Grade";
 import { Rich } from "../../ui/Rich";
 import { Modal } from "../../ui/Modal";
 import { useGradeParam, useGradePreload } from "../grades/GradeSheet";
-import { isNoLesson } from "./data";
+import { eventsOf, eventUrl, isNoLesson } from "./data";
+import { eventSource } from "./LessonCard";
 import { dueLabel } from "./plan";
 import type { Evaluation, Modification, OpenLesson } from "./types";
 
@@ -66,7 +68,7 @@ function LessonDetail({ lesson: l, date, test, scheduled, homework: hw }: OpenLe
   const tests = [...(scheduled ? [scheduled.description] : []), ...(l.scheduledTests ?? []).map((t) => t.description)].filter(
     (d, i, all) => (d.text || d.attachments?.length) && all.findIndex((x) => x.text === d.text) === i,
   );
-  const events = (l.thirdPartyEvents ?? []).filter((e) => !e.isDeleted);
+  const events = eventsOf(l);
 
   const teachers = [...new Set([...subjects.map((x) => x.creation?.authorName), ...homework.map((h) => h.authorName), ...(scheduled?.discipline.teacherNames ?? [])].filter(Boolean))] as string[];
   const mods: Modification[] = [
@@ -134,18 +136,30 @@ function LessonDetail({ lesson: l, date, test, scheduled, homework: hw }: OpenLe
 
       {events.length > 0 && (
         <Block title="Uzdevumi citās vietnēs">
-          <ul className="grid gap-1">
-            {events.map((e, i) => (
-              <li key={i}>
-                {e.url ? (
-                  <a className="text-primary underline" href={e.url} target="_blank" rel="noopener noreferrer">
-                    {e.name}
-                  </a>
-                ) : (
-                  e.name
-                )}
-              </li>
-            ))}
+          <ul className="grid gap-3">
+            {events.map((e, i) => {
+              const href = eventUrl(e);
+              return (
+                <li key={i} className="grid gap-0.5">
+                  <span className="text-sm font-semibold text-muted-foreground">{eventSource(e)}</span>
+                  {href ? (
+                    <a className="inline-flex items-start gap-1.5 font-semibold text-primary underline" href={href} target="_blank" rel="noopener noreferrer">
+                      {e.name}
+                      <ExternalLink aria-hidden size={16} className="mt-1 shrink-0" />
+                      <span className="visually-hidden"> (atveras jaunā cilnē)</span>
+                    </a>
+                  ) : (
+                    <span className="font-semibold">{e.name}</span>
+                  )}
+                  {e.timePeriod && (
+                    <Quiet>
+                      Pieejams {time(e.timePeriod.from)}–{time(e.timePeriod.to)}
+                      {e.lastModification && `, uzdeva ${e.lastModification.authorName}`}
+                    </Quiet>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </Block>
       )}

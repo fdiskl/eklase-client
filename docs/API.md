@@ -350,7 +350,7 @@ Each entry in `lessons[]`:
 | `homeTasks[]` | array | Homework **given in** this lesson: `{id, task{text,attachments[]}, lessonDate, lessonNumberInDiary, journalName, authorName, timeCreated, lastModification, areAnswersEnabled, hasStudentAnswer}` |
 | `evaluations[]` | array | Grades for this lesson (see below) |
 | `scheduledTests[]` | array | `{description{text,attachments}}` |
-| `thirdPartyEvents[]` | array | `{applicationId, name, url, isDeleted, lastModification}` (e.g. Uzdevumi.lv assignments) |
+| `thirdPartyEvents[]` | array | `{applicationId, applicationName, name, url, status, isDeleted, timePeriod{from,to}, date, lastModification}` (e.g. Uzdevumi.lv assignments). `url` is relative to `https://my.e-klase.lv` (`/Auth/OAuth/RemoteApp?client_id=…&destination_uri=…`, an SSO hop into the other system). |
 | `videoMeetings[]` | array | |
 
 Each entry in `evaluations[]` (the same shape as in `/evaluations/summary`):

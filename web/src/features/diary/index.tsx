@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, FoldVertical, UnfoldVertical } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { addDays, dayMonth, dayMonthShort, fullDate, isoDate, parseDate, sameDay, startOfWeek } from "../../lib/format";
@@ -18,6 +18,10 @@ import { useMedia } from "@/lib/useMedia";
 import { WeekGrid } from "./WeekGrid";
 import { WeekPicker } from "./WeekPicker";
 import { useShortcuts } from "../../app/shortcuts";
+import { store } from "../../lib/local";
+
+/** Desktop week: everything written out (page scrolls) or squeezed into one screen. Remembered on this device. */
+const compactWeek = store<boolean>("ek.diaryCompact", false);
 
 /** `?week=YYYY-MM-DD` → that week's Monday (any date in the week is accepted). */
 function parseWeek(v: string | null): Date | null {
@@ -83,7 +87,9 @@ export default function Diary() {
   const pickWeek = (m: Date) => goTo(m, m > monday ? "next" : "prev");
   const prevWeek = () => goTo(addDays(monday, -7), "prev");
   const nextWeek = () => goTo(addDays(monday, 7), "next");
-  useShortcuts({ "week.prev": prevWeek, "week.next": nextWeek, "week.today": goToday });
+  const compact = compactWeek.use();
+  const toggleCompact = () => compactWeek.set(!compactWeek.get());
+  useShortcuts({ "week.prev": prevWeek, "week.next": nextWeek, "week.today": goToday, "week.compact": () => desktop && toggleCompact() });
 
   return (
     <Page
@@ -99,6 +105,18 @@ export default function Diary() {
       }
       actions={
         <nav className="flex items-center gap-1" aria-label="Nedēļas">
+          {desktop && (
+            <Button
+              variant="icon"
+              className="size-11"
+              aria-pressed={compact}
+              aria-label={compact ? "Rādīt visu informāciju" : "Ietilpināt nedēļu ekrānā"}
+              title={compact ? "Vairāk informācijas" : "Mazāk informācijas"}
+              onClick={toggleCompact}
+            >
+              {compact ? <UnfoldVertical /> : <FoldVertical />}
+            </Button>
+          )}
           {!onToday && (
             <Button className="h-11 px-4" onClick={goToday}>
               Šodien
@@ -122,7 +140,7 @@ export default function Diary() {
         <ErrorState error={q.error} retry={() => q.refetch()} />
       ) : desktop ? (
         <div key={isoDate(monday)} className={cn(slide(dir))}>
-          <DesktopWeek days={q.data} schedule={schedule} due={due} onOpen={setOpen} onNotes={setNotes} now={now} />
+          <DesktopWeek days={q.data} schedule={schedule} due={due} onOpen={setOpen} onNotes={setNotes} now={now} compact={compact} />
         </div>
       ) : (
         <PhoneWeek
@@ -164,11 +182,11 @@ interface WeekProps {
   now: Date;
 }
 
-function DesktopWeek({ days, schedule, due, onOpen, onNotes, now }: WeekProps & { onNotes: (d: DiaryDay) => void }) {
+function DesktopWeek({ days, schedule, due, onOpen, onNotes, now, compact }: WeekProps & { onNotes: (d: DiaryDay) => void; compact: boolean }) {
   if (!days) return <Loading lines={10} />;
   const shown = visibleDays(days);
   return shown.some((d) => realLessons(d).length) ? (
-    <WeekGrid days={shown} schedule={schedule} due={due} onOpen={onOpen} onNotes={onNotes} now={now} />
+    <WeekGrid days={shown} schedule={schedule} due={due} onOpen={onOpen} onNotes={onNotes} now={now} compact={compact} />
   ) : (
     <Empty title={shown.some((d) => d.isEmptyDay || d.lessons?.length) ? "Šonedēļ ir brīvdienas." : "Šai nedēļai stundas nav ierakstītas."} hint="Pārej uz citu nedēļu ar bultiņām augšā.">
       {shown.map((d) => (

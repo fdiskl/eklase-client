@@ -3,7 +3,7 @@ import { queryOptions, useQuery, useQueryClient, type QueryClient } from "@tanst
 import { useEffect } from "react";
 import { ek } from "../../lib/api";
 import { addDays, isoDate, parseDate, sameDay, startOfWeek, stripHtml } from "../../lib/format";
-import type { DiaryDay, Lesson, ScheduledTest, TestScheduleDay } from "./types";
+import type { DiaryDay, Lesson, ScheduledTest, TestScheduleDay, ThirdPartyEvent } from "./types";
 
 // ---- Queries ----
 
@@ -107,3 +107,9 @@ export function weekdayWhen(d: Date) {
 export const weekdayAbbr = (d: Date) => ["Sv", "Pr", "Ot", "Tr", "Ce", "Pk", "Se"][d.getDay()];
 
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Outside-system assignments of a lesson that haven't been deleted. */
+export const eventsOf = (l: Lesson) => (l.thirdPartyEvents ?? []).filter((e) => !e.isDeleted);
+
+/** Absolute link for an event: E-klase gives a path on my.e-klase.lv that signs in to the other system and goes on. */
+export const eventUrl = (e: ThirdPartyEvent) => (e.url ? new URL(e.url, "https://my.e-klase.lv").href : null);

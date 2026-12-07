@@ -16,6 +16,7 @@ export const ACTIONS: ShortcutAction[] = [
   { id: "week.prev", label: "Iepriekšējā nedēļa", group: "Dienasgrāmata", key: "ArrowLeft" },
   { id: "week.next", label: "Nākamā nedēļa", group: "Dienasgrāmata", key: "ArrowRight" },
   { id: "week.today", label: "Šodiena", group: "Dienasgrāmata", key: "t" },
+  { id: "week.compact", label: "Vairāk / mazāk informācijas", group: "Dienasgrāmata", key: "v" },
   { id: "help", label: "Rādīt īsinājumtaustiņus", group: "Vispārīgi", key: "?" },
 ];
 
