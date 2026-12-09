@@ -2,7 +2,7 @@
 import { Forward, PencilLine, Reply } from "lucide-react";
 import { useMemo, useState, type MouseEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { download, downloadAttachment } from "../../lib/api";
+import { openAttachment, openFile } from "../../ui/FileViewer";
 import { plural } from "../../lib/format";
 import type { Attachment } from "../../lib/types";
 import { cn } from "@/lib/utils";
@@ -35,10 +35,10 @@ function Body({ html, attachments }: { html: string; attachments: Attachment[] }
     } else if (att) {
       e.preventDefault();
       const name = attachments.find((x) => x.id === att)?.name ?? (a.textContent?.trim() || "pielikums");
-      downloadAttachment({ id: att, name }).catch(() => window.open(a.href, "_blank", "noopener"));
+      openAttachment({ id: att, name, sizeInBytes: attachments.find((x) => x.id === att)?.sizeInBytes });
     } else if (fin) {
       e.preventDefault();
-      download("/evaluation-reports/final-evaluations", { parameters: fin }, "gala-vertejumi.pdf").catch(() => window.open(a.href, "_blank", "noopener"));
+      openFile({ path: "/evaluation-reports/final-evaluations", params: { parameters: fin }, name: "gala-vertejumi.pdf" });
     }
   };
   // The click handler only intercepts links; keyboard activation of links fires click too.

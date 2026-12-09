@@ -1,3 +1,4 @@
+import { FileViewer } from "../ui/FileViewer";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { NavLink, Outlet, ScrollRestoration, useLocation, useNavigate, type Location } from "react-router-dom";
@@ -143,6 +144,7 @@ export function Shell() {
         </NavLink>
       </nav>
       <ShortcutsHelp open={help} onClose={() => setHelp(false)} />
+      <FileViewer />
     </div>
   );
 }

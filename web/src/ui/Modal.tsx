@@ -15,6 +15,8 @@ interface Props {
   footer?: ReactNode;
   /** sm 440px, md 600px (default), lg 840px, xl 1080px. */
   size?: "sm" | "md" | "lg" | "xl";
+  /** The body is a bare flex column that fills a tall dialog (full screen on phones); the child does its own scrolling. */
+  fill?: boolean;
   className?: string;
 }
 
@@ -24,7 +26,7 @@ const SIZE = { sm: "sm:max-w-[440px]", md: "sm:max-w-[600px]", lg: "sm:max-w-[84
  * The app's only overlay: a centred dialog, or a bottom sheet you can swipe down to close on phones. Title and
  * footer stay put and the body scrolls. Open state should live in the URL or page state so closing returns you to where you were.
  */
-export function Modal({ open, onClose, size = "md", className, ...content }: Props) {
+export function Modal({ open, onClose, size = "md", fill, className, ...content }: Props) {
   // Keep showing the last content while the close animation runs (callers usually clear it together with `open`).
   const last = useRef(content);
   if (open) last.current = content;
@@ -41,7 +43,9 @@ export function Modal({ open, onClose, size = "md", className, ...content }: Pro
     },
     ...(description ? {} : { "aria-describedby": undefined }),
   };
-  const body = (
+  const body = fill ? (
+    <div className="flex min-h-0 flex-1 flex-col">{children}</div>
+  ) : (
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">{children}</div>
   );
   const foot = footer && (
@@ -50,7 +54,8 @@ export function Modal({ open, onClose, size = "md", className, ...content }: Pro
     </footer>
   );
 
-  if (phone)
+  // A swipe-down sheet would fight with panning a document, so a filling modal takes the whole phone screen.
+  if (phone && !fill)
     return (
       <Drawer open={open} onOpenChange={(o) => !o && onClose()}>
         <DrawerContent {...focus} className={cn("max-h-[88dvh] gap-0 overflow-hidden bg-card", className)}>
@@ -68,9 +73,14 @@ export function Modal({ open, onClose, size = "md", className, ...content }: Pro
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent
         {...focus}
-        className={cn("flex max-h-[88dvh] w-full flex-col gap-0 overflow-hidden rounded-2xl bg-card p-0", SIZE[size], className)}
+        className={cn(
+          "flex max-h-[88dvh] w-full flex-col gap-0 overflow-hidden rounded-2xl bg-card p-0",
+          SIZE[size],
+          fill && "h-[88dvh] max-sm:inset-0 max-sm:h-dvh max-sm:max-h-none max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-0",
+          className,
+        )}
       >
-        <header className="shrink-0 border-b px-5 py-4 pr-12 sm:px-6">
+        <header className={cn("shrink-0 border-b px-5 py-4 pr-12 sm:px-6", fill && "max-sm:pt-[max(1rem,env(safe-area-inset-top))]")}>
           <DialogTitle className="text-lg leading-tight font-semibold">{title}</DialogTitle>
           {description && <DialogDescription className="mt-1">{description}</DialogDescription>}
         </header>

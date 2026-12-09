@@ -151,17 +151,27 @@ export function ekUpload<T>(path: string, form: FormData, onProgress: (p: number
   });
 }
 
-/** GET a binary file (attachments, PDF reports) and hand it to the browser. */
-export async function download(path: string, params?: Params, fallbackName = "fails") {
-  const res = await request(path, params);
+/** GET a binary file (attachments, PDF reports) with its file name from Content-Disposition. */
+export async function fetchFile(path: string, params?: Params, fallbackName = "fails", signal?: AbortSignal): Promise<{ blob: Blob; name: string }> {
+  const res = await request(path, params, signal ? { signal } : undefined);
   const blob = await res.blob();
   const cd = res.headers.get("Content-Disposition") ?? "";
   const m = /filename\*=UTF-8''([^;]+)|filename="?([^";]+)"?/i.exec(cd);
-  const name = m ? decodeURIComponent(m[1] ?? m[2]) : fallbackName;
+  return { blob, name: m ? decodeURIComponent(m[1] ?? m[2]) : fallbackName };
+}
+
+/** Hand a blob to the browser as a download. */
+export function saveBlob(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
   const a = Object.assign(document.createElement("a"), { href: url, download: name });
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+/** GET a binary file and hand it to the browser. */
+export async function download(path: string, params?: Params, fallbackName = "fails") {
+  const { blob, name } = await fetchFile(path, params, fallbackName);
+  saveBlob(blob, name);
 }
 
 /** Download an attachment ({id: guid, name}) from any rich-text block. */

@@ -11,6 +11,10 @@ API reference: `../docs/API.md`. Sample responses (personal data, git-ignored) l
   `time`, `isoDate`, `startOfWeek`, `addDays`), `stripHtml`, `plural`.
 - `src/lib/types.ts` — shared types (`User`, `Attachment`, `RichText`). Feature types go in the feature folder.
 - `src/lib/queries.ts` — `queryClient`, `useUser()`.
+- `src/ui/FileViewer.tsx` — `openAttachment(a)` / `openFile({path, params, name})` show a file in a modal (PDF via pdf.js,
+  .docx via docx-preview, images, text, audio/video; anything else offers a download). Renderers load lazily from `FilePreview.tsx`.
+  Attachments open here (chips also get a direct-download button with a mouse). PDF/docx/images zoom and pan via
+  `Zoomable` (pinch, double tap, Ctrl+wheel); the modal is full screen on phones (`Modal fill`).
 - `src/ui/` — shared components: `Grade`, `Page`/`Section`, `Ruled`/`Row`, `Rich`/`Attachments`,
   `Loading`/`Empty`/`ErrorState`/`Query`, `Modal`, `Segmented`/`Button`/`Mark`/`Tag`/`Chevron`.
 - `src/app/` — shell, nav, login, routes. `src/features/<name>/index.tsx` default-exports each page.

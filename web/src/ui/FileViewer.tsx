@@ -1,0 +1,154 @@
+// Opens attachments (mail, lesson topics and homework) in a modal instead of downloading them straight away.
+// Any component calls `openFile(...)`; one <FileViewer /> in the shell shows it. The heavy renderers (pdf.js,
+// docx-preview) live in FilePreview.tsx and load only when a file is first opened.
+import { Download, ExternalLink, Minus, Plus } from "lucide-react";
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from "react";
+import { fetchFile, saveBlob } from "../lib/api";
+import { fileSize } from "../lib/format";
+import { Button } from "./Controls";
+import { Modal } from "./Modal";
+import { ErrorState, Loading } from "./States";
+
+const FilePreview = lazy(() => import("./FilePreview"));
+
+export interface FileSource {
+  /** API path, e.g. `/attachments/<guid>`. */
+  path: string;
+  params?: Record<string, string>;
+  name: string;
+  sizeInBytes?: number;
+}
+
+export type FileKind = "pdf" | "docx" | "image" | "text" | "video" | "audio" | "other";
+
+const EXT: Record<string, FileKind> = {
+  pdf: "pdf",
+  docx: "docx", docm: "docx", dotx: "docx",
+  png: "image", jpg: "image", jpeg: "image", gif: "image", webp: "image", bmp: "image", svg: "image", avif: "image", heic: "image",
+  txt: "text", csv: "text", md: "text", json: "text", xml: "text", log: "text", html: "text", htm: "text",
+  mp4: "video", webm: "video", mov: "video", m4v: "video",
+  mp3: "audio", m4a: "audio", ogg: "audio", oga: "audio", wav: "audio", aac: "audio", flac: "audio",
+};
+
+export function kindOf(name: string, type = ""): FileKind {
+  const ext = /\.([a-z0-9]+)$/i.exec(name)?.[1]?.toLowerCase() ?? "";
+  if (EXT[ext]) return EXT[ext];
+  if (type === "application/pdf") return "pdf";
+  if (type.includes("wordprocessingml")) return "docx";
+  if (type.startsWith("image/")) return "image";
+  if (type.startsWith("text/")) return "text";
+  if (type.startsWith("video/")) return "video";
+  if (type.startsWith("audio/")) return "audio";
+  return "other";
+}
+
+// ---- Store ----
+
+let current: FileSource | null = null;
+const listeners = new Set<() => void>();
+const set = (f: FileSource | null) => {
+  current = f;
+  listeners.forEach((l) => l());
+};
+const subscribe = (l: () => void) => (listeners.add(l), () => listeners.delete(l));
+
+/** Show a file in the viewer. */
+export const openFile = (f: FileSource) => set(f);
+/** Show an attachment ({id, name}) in the viewer. */
+export const openAttachment = (a: { id: string; name: string; sizeInBytes?: number }) =>
+  openFile({ path: `/attachments/${a.id}`, name: a.name, sizeInBytes: a.sizeInBytes });
+
+// ---- Viewer ----
+
+const ZOOM_MIN = 0.5, ZOOM_MAX = 5;
+export const clampZoom = (z: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
+const ZOOMABLE: FileKind[] = ["pdf", "docx", "image"];
+
+type Loaded = { blob: Blob; name: string; kind: FileKind };
+
+const KIND_LABEL: Record<FileKind, string> = {
+  pdf: "PDF", docx: "Word dokuments", image: "Attēls", text: "Teksts", video: "Video", audio: "Audio", other: "Fails",
+};
+
+export function FileViewer() {
+  const file = useSyncExternalStore(subscribe, () => current);
+  const [state, setState] = useState<{ for: FileSource; data?: Loaded; error?: unknown } | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    if (!file) return;
+    setState({ for: file });
+    setZoom(1);
+    const ctl = new AbortController();
+    fetchFile(file.path, file.params, file.name, ctl.signal).then(
+      ({ blob }) => setState({ for: file, data: { blob, name: file.name, kind: kindOf(file.name, blob.type) } }),
+      (error) => !ctl.signal.aborted && setState({ for: file, error }),
+    );
+    return () => ctl.abort();
+  }, [file, retry]);
+
+  const shown = state?.for === file ? state : null;
+  const data = shown?.data;
+  const size = data?.blob.size ?? file?.sizeInBytes;
+  const browserCanOpen = data && data.kind !== "docx" && data.kind !== "other";
+
+  const openInTab = () => {
+    if (!data) return;
+    // Give the blob a type the browser shows inline (E-klase often sends application/octet-stream).
+    const type = data.kind === "pdf" ? "application/pdf" : data.kind === "text" ? "text/plain;charset=utf-8" : data.blob.type;
+    const url = URL.createObjectURL(type && type !== data.blob.type ? new Blob([data.blob], { type }) : data.blob);
+    window.open(url, "_blank", "noopener");
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  };
+
+  return (
+    <Modal
+      open={!!file}
+      onClose={() => set(null)}
+      size="xl"
+      fill
+      title={<span className="wrap-anywhere">{file?.name}</span>}
+      description={[data ? KIND_LABEL[data.kind] : null, size ? fileSize(size) : null].filter(Boolean).join(", ") || undefined}
+      footer={
+        <>
+          {data && ZOOMABLE.includes(data.kind) && (
+            <div className="mr-auto flex items-center gap-0.5">
+              <Button variant="icon" aria-label="Tālināt" disabled={zoom <= ZOOM_MIN} onClick={() => setZoom((z) => clampZoom(z / 1.25))}>
+                <Minus aria-hidden size={18} />
+              </Button>
+              <button type="button" className="min-w-14 rounded-md px-1 py-2 text-center text-sm tabular-nums hover:bg-accent" onClick={() => setZoom(1)} aria-label="Atjaunot mērogu">
+                {Math.round(zoom * 100)}%
+              </button>
+              <Button variant="icon" aria-label="Tuvināt" disabled={zoom >= ZOOM_MAX} onClick={() => setZoom((z) => clampZoom(z * 1.25))}>
+                <Plus aria-hidden size={18} />
+              </Button>
+            </div>
+          )}
+          {browserCanOpen && (
+            <Button onClick={openInTab}>
+              <ExternalLink aria-hidden /> <span className="max-sm:sr-only">Atvērt cilnē</span>
+            </Button>
+          )}
+          <Button variant="primary" disabled={!data} onClick={() => data && saveBlob(data.blob, data.name)}>
+            <Download aria-hidden /> <span className="max-sm:sr-only">Lejupielādēt</span>
+          </Button>
+        </>
+      }
+    >
+      {shown?.error ? (
+        <div className="flex-1 overflow-auto bg-muted p-6">
+          <ErrorState error={shown.error} retry={() => setRetry((r) => r + 1)} />
+        </div>
+      ) : !data ? (
+        <div className="flex-1 bg-muted p-6">
+          <Loading lines={4} />
+        </div>
+      ) : (
+        <Suspense fallback={<div className="flex-1 bg-muted p-6"><Loading lines={4} /></div>}>
+          <FilePreview blob={data.blob} kind={data.kind} zoom={zoom} setZoom={setZoom} onDownload={() => saveBlob(data.blob, data.name)} />
+        </Suspense>
+      )}
+    </Modal>
+  );
+}
