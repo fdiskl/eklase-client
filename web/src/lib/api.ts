@@ -1,4 +1,5 @@
 import { forgetCache } from "./persist";
+import { canDownloadFiles, embedHeaders, telegramDownload } from "./telegram";
 
 // Thin client for the Worker proxy at /api/ek/* (which forwards to https://my.e-klase.lv/family/api).
 // See docs/API.md for every endpoint and its response shape.
@@ -52,7 +53,7 @@ export function apiUrl(path: string, params: Params = {}): string {
 
 function profileHeaders(): HeadersInit {
   const p = getProfile();
-  return p ? { "x-profile-id": p.profileId, "x-class-id": String(p.classId) } : {};
+  return { ...embedHeaders(), ...(p ? { "x-profile-id": p.profileId, "x-class-id": String(p.classId) } : {}) };
 }
 
 // The proxy refreshes an expired access token on whichever request notices it, rotating the refresh token. If a burst
@@ -160,7 +161,7 @@ export async function fetchFile(path: string, params?: Params, fallbackName = "f
   return { blob, name: m ? decodeURIComponent(m[1] ?? m[2]) : fallbackName };
 }
 
-/** Hand a blob to the browser as a download. */
+/** Hand a blob to the browser as a download. In Telegram use `saveFile`, which can fetch it again. */
 export function saveBlob(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
   const a = Object.assign(document.createElement("a"), { href: url, download: name });
@@ -168,8 +169,31 @@ export function saveBlob(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
+/**
+ * Telegram's webviews ignore blob downloads; Telegram saves a file itself, from a URL it fetches without our cookies.
+ * The proxy gives a short-lived link to just this file (`x-link`). Null if this deployment can't make links.
+ */
+async function telegramSave(path: string, params: Params | undefined, name: string): Promise<boolean> {
+  let link: { url: string; name?: string };
+  try {
+    link = (await (await request(path, params, { headers: { "x-link": "1" } })).json()) as typeof link;
+  } catch (e) {
+    if (e instanceof ApiError && e.type === "LinksDisabled") return false;
+    throw e;
+  }
+  await telegramDownload(link.url, link.name || name);
+  return true;
+}
+
+/** Save a file the user already has as a blob (e.g. open in the viewer) under `name`. */
+export async function saveFile(path: string, params: Params | undefined, blob: Blob, name: string) {
+  if (canDownloadFiles() && (await telegramSave(path, params, name))) return;
+  saveBlob(blob, name);
+}
+
 /** GET a binary file and hand it to the browser. */
 export async function download(path: string, params?: Params, fallbackName = "fails") {
+  if (canDownloadFiles() && (await telegramSave(path, params, fallbackName))) return;
   const { blob, name } = await fetchFile(path, params, fallbackName);
   saveBlob(blob, name);
 }
@@ -182,7 +206,7 @@ export const downloadAttachment = (a: { id: string; name: string }) => download(
 export async function login(username: string, password: string) {
   const res = await fetch("/api/login", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...embedHeaders() },
     body: JSON.stringify({ username, password }),
   });
   if (!res.ok) {
@@ -194,5 +218,5 @@ export async function login(username: string, password: string) {
 export async function logout() {
   setProfile(null);
   await forgetCache();
-  await fetch("/api/logout", { method: "POST" });
+  await fetch("/api/logout", { method: "POST", headers: embedHeaders() });
 }

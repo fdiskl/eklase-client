@@ -1,7 +1,8 @@
 // Proxy: /api/ek/<path>?<query>  ->  https://my.e-klase.lv/family/api/<path>?<query>
 // GET is open; writes are limited to the few calls mail needs (WRITES). Transparently refreshes the access token
 // when it is missing/expired or rejected upstream.
-import { API, clearCookies, getCookie, refresh, REFRESH_COOKIE, sessionCookies, TOKEN_COOKIE, withCookies } from "../../_eklase";
+import { API, clearCookies, getCookie, isEmbedded, refresh, REFRESH_COOKIE, sessionCookies, TOKEN_COOKIE, withCookies } from "../../_eklase";
+import { dispositionName, LINK_TTL, type LinkEnv, seal, tokenTtl } from "../../_links";
 
 const JSON_TYPE = /^application\/json\b/i;
 const FORM_TYPE = /^multipart\/form-data\b/i;
@@ -58,11 +59,15 @@ function checkWrite(request: Request, path: string): Response | null {
   return null;
 }
 
-export const onRequest: PagesFunction = async ({ request, params }) => {
+export const onRequest: PagesFunction<LinkEnv> = async ({ request, params, env }) => {
   const path = ([] as string[]).concat(params.path ?? []).map(encodeURIComponent).join("/");
   const isGet = request.method === "GET";
   const refused = isGet ? null : checkWrite(request, path);
   if (refused) return refused;
+  const embedded = isEmbedded(request);
+  // `x-link: 1` (GET only): instead of the file, answer with a short-lived link to it, for Telegram to download.
+  const wantsLink = isGet && request.headers.get("x-link") === "1";
+  if (wantsLink && !env.FILE_LINK_KEY) return refuse(501, "Download links are not configured", "LinksDisabled");
 
   const url = `${API}/${path}${isGet ? new URL(request.url).search : ""}`;
   // Forward the profile/study-year selection headers used by the official app.
@@ -74,11 +79,14 @@ export const onRequest: PagesFunction = async ({ request, params }) => {
   // A request body can be read only once, so buffer it: it may have to be sent again after a token refresh.
   const body = isGet ? undefined : await request.arrayBuffer();
   if (body && body.byteLength > MAX_BODY) return refuse(413, "Too large", "FileIsTooLarge");
-  const call = (token: string) => fetch(url, { method: request.method, body, redirect: isGet ? "follow" : "manual", headers: { ...base, Authorization: `Bearer ${token}` } });
+  let used = "";
+  const call = (token: string) => (used = token, fetch(url, { method: request.method, body, redirect: isGet ? "follow" : "manual", headers: { ...base, Authorization: `Bearer ${token}` } }));
   if (!isGet && SEND.test(path) && !(await firstAttempt(new URL(request.url).origin, request.headers.get("x-attempt-id")!)))
     return refuse(409, "Already being sent", "DuplicateAttempt");
 
-  const token = getCookie(request, TOKEN_COOKIE);
+  let token = getCookie(request, TOKEN_COOKIE);
+  // A link must outlive the token inside it for a while: start from a fresh one if this one is about to expire.
+  if (wantsLink && token && (tokenTtl(token) ?? Infinity) < LINK_TTL + 60) token = undefined;
   const rt = getCookie(request, REFRESH_COOKIE);
   let cookies: string[] = [];
   let upstream: Response | undefined;
@@ -89,16 +97,27 @@ export const onRequest: PagesFunction = async ({ request, params }) => {
     if ((!upstream || upstream.status === 401) && rt) {
       const tokens = await refresh(rt).catch(() => undefined); // undefined = transient error, keep cookies
       if (tokens) {
-        cookies = sessionCookies(tokens);
+        cookies = sessionCookies(tokens, embedded);
         upstream = undefined;
         upstream = await call(tokens.access_token);
-      } else if (tokens === null) cookies = clearCookies();
+      } else if (tokens === null) cookies = clearCookies(embedded);
     }
   } catch {
     // Keep the rotated refresh token even when the call after it failed.
     return withCookies(refuse(502, "E-klase did not answer", "UpstreamUnreachable"), cookies);
   }
   if (!upstream) return withCookies(Response.json({ error: "Not logged in" }, { status: 401 }), cookies);
+
+  if (wantsLink && upstream.ok) {
+    void upstream.body?.cancel();
+    const name = dispositionName(upstream.headers.get("Content-Disposition")) ?? "fails";
+    const headers: Record<string, string> = {};
+    for (const h of ["x-profile-id", "x-class-id"]) if (base[h]) headers[h] = base[h];
+    const ttl = Math.min(LINK_TTL, (tokenTtl(used) ?? LINK_TTL + 60) - 60);
+    const k = await seal(env.FILE_LINK_KEY!, { url, headers, token: used, name, exp: Math.floor(Date.now() / 1000 + ttl) });
+    const link = Response.json({ url: `/api/file?k=${k}`, name }, { headers: { "Cache-Control": "private, no-store" } });
+    return withCookies(link, cookies);
+  }
 
   const headers = new Headers({ "Cache-Control": "private, no-store" });
   for (const h of ["Content-Type", "Content-Disposition", "Content-Length"]) {

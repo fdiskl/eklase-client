@@ -3,11 +3,13 @@
 // docx-preview) live in FilePreview.tsx and load only when a file is first opened.
 import { Download, ExternalLink, Minus, Plus } from "lucide-react";
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from "react";
-import { fetchFile, saveBlob } from "../lib/api";
+import { fetchFile, saveFile } from "../lib/api";
 import { fileSize } from "../lib/format";
+import { inTelegram } from "../lib/telegram";
 import { Button } from "./Controls";
 import { Modal } from "./Modal";
-import { ErrorState, Loading } from "./States";
+import { toast } from "sonner";
+import { ErrorState, errorMessage, Loading } from "./States";
 
 const FilePreview = lazy(() => import("./FilePreview"));
 
@@ -91,7 +93,12 @@ export function FileViewer() {
   const shown = state?.for === file ? state : null;
   const data = shown?.data;
   const size = data?.blob.size ?? file?.sizeInBytes;
-  const browserCanOpen = data && data.kind !== "docx" && data.kind !== "other";
+  // Telegram's webviews can't open a blob in another tab.
+  const browserCanOpen = data && data.kind !== "docx" && data.kind !== "other" && !inTelegram();
+  const save = () => {
+    if (!file || !data) return;
+    saveFile(file.path, file.params, data.blob, data.name).catch((e) => toast.error(`Neizdevās lejupielādēt: ${errorMessage(e)}`));
+  };
 
   const openInTab = () => {
     if (!data) return;
@@ -130,7 +137,7 @@ export function FileViewer() {
               <ExternalLink aria-hidden /> <span className="max-sm:sr-only">Atvērt cilnē</span>
             </Button>
           )}
-          <Button variant="primary" disabled={!data} onClick={() => data && saveBlob(data.blob, data.name)}>
+          <Button variant="primary" disabled={!data} onClick={save}>
             <Download aria-hidden /> <span className="max-sm:sr-only">Lejupielādēt</span>
           </Button>
         </>
@@ -146,7 +153,7 @@ export function FileViewer() {
         </div>
       ) : (
         <Suspense fallback={<div className="flex-1 bg-muted p-6"><Loading lines={4} /></div>}>
-          <FilePreview blob={data.blob} kind={data.kind} zoom={zoom} setZoom={setZoom} onDownload={() => saveBlob(data.blob, data.name)} />
+          <FilePreview blob={data.blob} kind={data.kind} zoom={zoom} setZoom={setZoom} onDownload={save} />
         </Suspense>
       )}
     </Modal>

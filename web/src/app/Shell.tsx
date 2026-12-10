@@ -13,6 +13,7 @@ import { NAV } from "./nav";
 import { intent, preloadRoute } from "./preload";
 import { useShortcuts } from "./shortcuts";
 import { ShortcutsHelp } from "./ShortcutsHelp";
+import { TelegramBack } from "./TelegramBack";
 
 /**
  * One scroll position per section (/grades, /mail…), not per URL: opening a grade (?g=), a message (/mail/12) or
@@ -59,6 +60,7 @@ export function Shell() {
   return (
     <div className="min-h-dvh">
       <ScrollRestoration getKey={scrollKey} />
+      <TelegramBack />
       <a href="#main" className="absolute top-2 -left-[999px] z-100 rounded-md bg-foreground px-3 py-2 text-background focus:left-2">
         Pāriet uz saturu
       </a>

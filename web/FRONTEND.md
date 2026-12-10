@@ -48,6 +48,20 @@ carry the colour and everything else stays quiet.
 - Motion only in response to the user. Mobile first (390px), desktop ≥900px with left rail. Touch targets ≥ 44px on touch.
 - Copy is Latvian, plain and specific.
 
+## Telegram Mini App
+The same build runs inside Telegram (`src/lib/telegram.ts`). A launch from Telegram (`#tgWebApp…` in the URL) loads
+Telegram's SDK before rendering; the plain website never downloads it. Check with `inTelegram()` / `tg`.
+- `startapp=<section>` in a `t.me/<bot>/<app>` link opens that section (`grades`, `mail`, …).
+- Telegram's back button closes the open dialog (it sends Escape), else goes back in the app's history (`TelegramBack`).
+- Header and background follow `--paper`; vertical swipes don't close the app; external links go through `openLink`.
+- Requests carry `x-embed: 1`: session cookies become `SameSite=None; Partitioned` so they also work in Telegram Web's
+  iframe. Logout and writes check Origin.
+- Downloads: blob links do nothing in Telegram's webviews. `download()`/`saveFile()` ask the proxy for a link instead
+  (`x-link: 1`): `/api/file?k=…` holds the URL and access token, sealed with AES-GCM under the `FILE_LINK_KEY` secret,
+  valid 5 minutes and for that one file. Telegram then downloads it. Without the secret, downloads fall back to blobs.
+- Setup: `npx wrangler pages secret put FILE_LINK_KEY` (any long random string; `.dev.vars` locally); in @BotFather,
+  `/newapp` (or the bot's menu button) with the deployment's URL.
+
 ## Data notes
 - Many numbers are strings with decimal commas → `num()`. Empty lists may be `null` → `?? []`. Text is HTML → `<Rich>`.
 - Dates are zone-less local time. Query params are `YYYY-MM-DD`.

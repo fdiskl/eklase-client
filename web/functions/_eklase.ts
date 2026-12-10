@@ -140,17 +140,25 @@ export function getCookie(req: Request, name: string): string | undefined {
   }
 }
 
-const cookie = (name: string, value: string, maxAge: number) =>
-  `${name}=${value}; Path=/api; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`;
+/**
+ * Inside Telegram the app sends `x-embed: 1`. Telegram Web shows Mini Apps in an iframe, where SameSite=Strict cookies
+ * are never sent, so there the session lives in a partitioned cookie (CHIPS): stored for "this app inside
+ * web.telegram.org" only, so other sites still can't send it. In Telegram's own apps the page is top level and the
+ * partition is simply our own site. Writes keep their Origin check either way.
+ */
+export const isEmbedded = (req: Request) => req.headers.get("x-embed") === "1";
+
+const cookie = (name: string, value: string, maxAge: number, embedded: boolean) =>
+  `${name}=${value}; Path=/api; HttpOnly; Secure; ${embedded ? "SameSite=None; Partitioned" : "SameSite=Strict"}; Max-Age=${maxAge}`;
 
 /** Set-Cookie values for a token response. The access cookie expires a minute early to force a timely refresh. */
-export function sessionCookies(t: Tokens): string[] {
-  const c = [cookie(TOKEN_COOKIE, t.access_token, Math.max(t.expires_in - 60, 0))];
-  if (t.refresh_token) c.push(cookie(REFRESH_COOKIE, t.refresh_token, REFRESH_MAX_AGE));
+export function sessionCookies(t: Tokens, embedded: boolean): string[] {
+  const c = [cookie(TOKEN_COOKIE, t.access_token, Math.max(t.expires_in - 60, 0), embedded)];
+  if (t.refresh_token) c.push(cookie(REFRESH_COOKIE, t.refresh_token, REFRESH_MAX_AGE, embedded));
   return c;
 }
 
-export const clearCookies = () => [cookie(TOKEN_COOKIE, "", 0), cookie(REFRESH_COOKIE, "", 0)];
+export const clearCookies = (embedded: boolean) => [cookie(TOKEN_COOKIE, "", 0, embedded), cookie(REFRESH_COOKIE, "", 0, embedded)];
 
 export function withCookies(res: Response, cookies: string[]): Response {
   for (const c of cookies) res.headers.append("Set-Cookie", c);

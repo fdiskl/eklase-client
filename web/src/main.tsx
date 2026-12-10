@@ -7,7 +7,11 @@ import App from "./app/App";
 import { preloadChunk } from "./app/preload";
 import { persistOptions } from "./lib/persist";
 import { queryClient } from "./lib/queries";
+import { initTelegram } from "./lib/telegram";
 import "./styles/app.css";
+
+// Inside Telegram, load its SDK first (it may also change the starting path); on the website this returns at once.
+await initTelegram();
 
 // Download this page's code while App checks the session (/user), instead of after it.
 void preloadChunk(location.pathname);
