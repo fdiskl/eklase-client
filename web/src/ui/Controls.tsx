@@ -54,3 +54,18 @@ export function Tag({ children }: { children: ReactNode }) {
 }
 
 export const Chevron = ({ dir = "right" }: { dir?: "left" | "right" }) => (dir === "left" ? <ChevronLeft aria-hidden size={18} /> : <ChevronRight aria-hidden size={18} />);
+
+/** On/off setting with a label (and a hint under it). */
+export function Switch({ checked, onChange, label, hint }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint?: string }) {
+  return (
+    <button type="button" role="switch" aria-checked={checked} onClick={() => onChange(!checked)} className="flex min-h-11 w-full items-center justify-between gap-4 rounded-md text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+      <span className="grid gap-0.5">
+        <span className="font-medium">{label}</span>
+        {hint && <span className="text-sm text-muted-foreground">{hint}</span>}
+      </span>
+      <span aria-hidden className={cn("relative h-6 w-11 shrink-0 rounded-full transition-colors", checked ? "bg-primary" : "bg-input")}>
+        <span className={cn("absolute top-0.5 left-0.5 size-5 rounded-full bg-background shadow transition-transform", checked && "translate-x-5")} />
+      </span>
+    </button>
+  );
+}

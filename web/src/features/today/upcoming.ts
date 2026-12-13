@@ -71,7 +71,7 @@ export function upcomingTests(days: DiaryDay[], schedule: TestScheduleDay[], due
 }
 
 /** Days from the last week (or ahead) with a teacher's note or a behaviour entry, newest first. */
-export const noteDays = (days: DiaryDay[], now: Date) =>
+export const noteDays = (days: DiaryDay[], now: Date, within = 6) =>
   days
-    .filter((d) => (d.diaryNotes?.length || d.behaviourEntries?.length) && parseDate(d.date) >= addDays(startOfDay(now), -6))
+    .filter((d) => (d.diaryNotes?.length || d.behaviourEntries?.length) && parseDate(d.date) >= addDays(startOfDay(now), -within))
     .sort((a, b) => b.date.localeCompare(a.date));

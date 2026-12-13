@@ -86,7 +86,7 @@ export async function initTelegram(): Promise<void> {
   // Scrolling a page down must not swipe the whole app closed (Bot API 7.7).
   if (w.isVersionAtLeast("7.7")) w.disableVerticalSwipes?.();
   syncColors();
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", syncColors);
+  window.addEventListener("ek-theme", syncColors);
   document.addEventListener("click", interceptLinks, true);
 }
 

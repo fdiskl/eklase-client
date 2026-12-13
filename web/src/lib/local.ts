@@ -3,33 +3,10 @@
 // - homework marked as done
 // - grades already opened (no longer "new")
 import { useQuery } from "@tanstack/react-query";
-import { useSyncExternalStore } from "react";
 import { ek } from "./api";
 
-export function store<T>(key: string, initial: T) {
-  let value: T = (() => {
-    try {
-      const raw = localStorage.getItem(key);
-      return raw ? (JSON.parse(raw) as T) : initial;
-    } catch {
-      return initial;
-    }
-  })();
-  const listeners = new Set<() => void>();
-  return {
-    get: () => value,
-    set(next: T) {
-      value = next;
-      localStorage.setItem(key, JSON.stringify(next));
-      listeners.forEach((l) => l());
-    },
-    use: () =>
-      useSyncExternalStore(
-        (l) => (listeners.add(l), () => listeners.delete(l)),
-        () => value,
-      ),
-  };
-}
+import { store } from "./store";
+export { store };
 
 // ---- Bell schedule ----
 

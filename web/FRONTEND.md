@@ -28,7 +28,19 @@ carry the colour and everything else stays quiet.
   Add components with `npx shadcn@latest add <name>`. Tailwind colours map to `src/styles/tokens.css` (see `app.css`):
   `bg-card`, `text-muted-foreground`, `bg-muted`, `bg-accent` (hover), `bg-primary`, `border`, `bg-urgent`, `text-grade-top|good|mid|low`.
   Never raw colours. Existing CSS Modules are fine; they are unlayered, so they beat utilities on the same element.
-  Dark mode follows the system (`dark:` works).
+  `dark:` follows the active theme (`data-dark` on `<html>`), not the system.
+- **Themes** (`src/lib/theme.ts`, list in `src/lib/themes.ts`): a theme is ~10 base colours (bg, surface, text, sub,
+  accent, hl, red/green/blue/yellow, optional 12 subject colours); `tokens()` derives every token in `tokens.css` and
+  `applyAppearance()` sets them inline on `<html>` before the first render (`initAppearance()` in main.tsx). Profile ›
+  Izskats (`#izskats`, `profile/Appearance.tsx`) picks a theme, "Automātiski" (light/dark pair by system), a custom
+  theme, text size and corner radius; stored on this device (`ek.appearance`). New themes must pass the contrast check
+  (text ≥ 7 on bg/surface, sub ≥ 4.5, accent and grade colours ≥ 3). Telegram's header follows via the `ek-theme` event.
+- **Today board** (`src/features/today/layout/`): Today is a list of blocks the user arranges (Pielāgot button:
+  drag, add, per-block variant/title/frame/width/visibility/options, columns, spacing, presets), stored on this device
+  (`ek.todayLayout`). Block types are `BlockDef`s (`layout/types.ts`) registered in `layout/registry.ts`
+  (`blocks/core.tsx` = the original modules, `blocks/extra.tsx` = the rest). A block reads page data with `useToday()`,
+  wraps itself in `<Module>` (which applies the user's title/frame/fold) and, when empty, returns null, or
+  `<EmptyBlock>` while `editing`.
 - **Modals, not side panels**: all detail views open in `<Modal>` (`src/ui/Modal.tsx`). Toasts: `toast()` from `sonner`. Open state lives in the URL where it
   should be shareable (`?g=` grade, `/profile#zvani`). Pages that show `LessonSheet` also mount `<GradeSheet />`.
 - **Wrappers** in `src/ui`: `Page` (`wide` = full window), `Card`, `Row/Ruled`, `Segmented`, `Button`, `Mark`, `Tag`, `Grade`, `Query`.

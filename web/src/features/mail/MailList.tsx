@@ -133,7 +133,7 @@ export function MailList({ folder, selectedId, onOpenDraft }: { folder: FolderDe
             </p>
           )}
           {shown.length > 0 && (
-            <ul ref={listRef} onKeyDown={onKeyDown} className="grid gap-px">
+            <ul ref={listRef} onKeyDown={onKeyDown} className="grid grid-cols-[minmax(0,1fr)] gap-px">
               {shown.map(({ m, who, face, to, subject, text }) => {
                 const unread = isUnread(m);
                 const files = m.attachments?.length ?? 0;
@@ -141,7 +141,7 @@ export function MailList({ folder, selectedId, onOpenDraft }: { folder: FolderDe
                   "data-id": m.id,
                   "aria-current": m.id === selectedId ? ("page" as const) : undefined,
                   className: cn(
-                    "relative flex w-full items-start gap-3 rounded-lg py-2.5 pr-3 pl-3 text-left -outline-offset-2 hover:bg-accent aria-[current]:bg-primary/8",
+                    "relative flex w-full min-w-0 items-start gap-3 rounded-lg py-2.5 pr-3 pl-3 text-left -outline-offset-2 hover:bg-accent aria-[current]:bg-primary/8",
                     // Highlighter stroke down the margin, like a mark in an exercise book.
                     unread && "before:absolute before:inset-y-2.5 before:left-0 before:w-1 before:rounded-full before:bg-urgent before:content-['']",
                   ),

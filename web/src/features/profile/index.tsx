@@ -12,6 +12,7 @@ import { Modal } from "../../ui/Modal";
 import { Page } from "../../ui/Page";
 import { Empty, Query } from "../../ui/States";
 import { BellsSetting } from "./Bells";
+import { AppearanceSetting } from "./Appearance";
 import { ColorsSetting } from "./Colors";
 import { Group, SettingRow } from "./Settings";
 import { ShortcutsSetting } from "./Shortcuts";
@@ -51,6 +52,7 @@ export default function Profile() {
             <div className="grid max-w-[1040px] items-start gap-x-10 gap-y-8 min-[1100px]:grid-cols-2">
               <div className="grid gap-8">
                 <Group title="Iestatījumi">
+                  <AppearanceSetting {...modal("izskats")} />
                   <YearSetting u={u} {...modal("gads")} />
                   <BellsSetting {...modal("zvani")} />
                   <ColorsSetting {...modal("krasas")} />

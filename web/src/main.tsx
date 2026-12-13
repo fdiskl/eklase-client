@@ -8,7 +8,11 @@ import { preloadChunk } from "./app/preload";
 import { persistOptions } from "./lib/persist";
 import { queryClient } from "./lib/queries";
 import { initTelegram } from "./lib/telegram";
+import { initAppearance } from "./lib/theme";
 import "./styles/app.css";
+
+// Theme before anything paints.
+initAppearance();
 
 // Inside Telegram, load its SDK first (it may also change the starting path); on the website this returns at once.
 await initTelegram();

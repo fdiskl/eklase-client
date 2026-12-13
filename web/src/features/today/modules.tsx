@@ -35,15 +35,15 @@ interface Plan {
 const NOTICE_DAYS = 6;
 
 /** Out of the ordinary in the last week: unexcused absences, notes and behaviour entries. */
-export function Notices({ days, now }: { days: DiaryDay[]; now: Date }) {
+export function Notices({ days, now, within = NOTICE_DAYS }: { days: DiaryDay[]; now: Date; /** How many days back. */ within?: number }) {
   useSubjectColors();
   const periods = usePeriods();
   const period = periods.data && defaultPeriod(periods.data);
   const stats = useStats(period);
   const [modal, setModal] = useState<"absences" | DiaryDay | null>(null);
 
-  const absences = stats.data ? flatten(stats.data).filter((a) => a.reason === "unjustified" && daysFrom(a.date, now) >= -NOTICE_DAYS) : [];
-  const notes = noteDays(days, now);
+  const absences = stats.data ? flatten(stats.data).filter((a) => a.reason === "unjustified" && daysFrom(a.date, now) >= -within) : [];
+  const notes = noteDays(days, now, within);
   if (!absences.length && !notes.length) return null;
   const noteDay = modal && modal !== "absences" ? modal : null;
 
@@ -124,25 +124,26 @@ function countdown(iso: string, now: Date) {
   return n <= 2 ? dueLabel(iso, now) : `pēc ${n % 10 === 1 && n % 100 !== 11 ? `${n} dienas` : `${n} dienām`}`;
 }
 
-export function Tests({ tests, onOpen, now }: { tests: UpcomingTest[]; onOpen: (o: OpenLesson) => void; now: Date }) {
+export function Tests({ tests, onOpen, now, variant = "list", max = MAX_TESTS }: { tests: UpcomingTest[]; onOpen: (o: OpenLesson) => void; now: Date; /** list: with the topic; compact: one line each. */ variant?: "list" | "compact"; max?: number }) {
   useSubjectColors();
   if (!tests.length) return null;
+  const compact = variant === "compact";
   return (
     <Module title="Pārbaudes darbi" collapsible count={<TestsCount tests={tests} now={now} />} action={{ to: "/tests", label: "Visi" }}>
       <ul className={LIST}>
-        {tests.slice(0, MAX_TESTS).map((t) => (
+        {tests.slice(0, max).map((t) => (
           <li key={`${t.date}${t.subject}${t.lessonNumber}`}>
-            <button type="button" className={cn(ROW, "items-start")} onClick={() => onOpen(t.open)}>
+            <button type="button" className={cn(ROW, compact ? "min-h-12 py-2" : "items-start")} onClick={() => onOpen(t.open)}>
               <span className="min-w-0 flex-1">
                 <span className="flex items-baseline gap-2 font-semibold">
                   <SubjectDot name={t.subject} />
                   <span>{t.subject}</span>
                 </span>
-                {t.topic && <span className="line-clamp-2 text-[0.9375rem] leading-snug text-muted-foreground">{t.topic}</span>}
+                {t.topic && !compact && <span className="line-clamp-2 text-[0.9375rem] leading-snug text-muted-foreground">{t.topic}</span>}
               </span>
               <span className="shrink-0 text-right text-sm text-muted-foreground">
                 <span className="block font-semibold text-foreground">{daysFrom(t.date, now) <= 2 ? <Mark>{countdown(t.date, now)}</Mark> : countdown(t.date, now)}</span>
-                {daysFrom(t.date, now) > 2 && (
+                {daysFrom(t.date, now) > 2 && !compact && (
                   <span className="block">
                     {weekdayAbbr(parseDate(t.date))}, {dayMonthShort(t.date)}
                   </span>
@@ -152,6 +153,7 @@ export function Tests({ tests, onOpen, now }: { tests: UpcomingTest[]; onOpen: (
           </li>
         ))}
       </ul>
+      {tests.length > max && <p className="pt-2 text-sm text-muted-foreground">Un vēl {tests.length - max}.</p>}
     </Module>
   );
 }
@@ -170,7 +172,7 @@ function TestsCount({ tests, now }: { tests: UpcomingTest[]; now: Date }) {
  * A school day as a table: number and times, subject and room, then the topic and homework written out in full.
  * Phones get the diary's day view instead (a table that wide doesn't fit). Every lesson is its own row.
  */
-export function Day({ day, schedule, due, onOpen, now, onPrev, onNext }: Plan & { day: DiaryDay; onPrev?: () => void; onNext?: () => void }) {
+export function Day({ day, schedule, due, onOpen, now, onPrev, onNext, variant = "table" }: Plan & { day: DiaryDay; onPrev?: () => void; onNext?: () => void; /** table: written out in full on wide screens (phones get the timeline); timeline: the diary's day view; compact: one line a lesson. */ variant?: "table" | "timeline" | "compact" }) {
   useSubjectColors();
   const bells = useBells();
   const wide = useMedia("(min-width: 900px)");
@@ -190,7 +192,9 @@ export function Day({ day, schedule, due, onOpen, now, onPrev, onNext }: Plan & 
       }
       action={{ to: "/diary", label: "Nedēļa" }}
     >
-      {!wide ? (
+      {variant === "compact" ? (
+        <CompactDay day={day} schedule={schedule} due={due} onOpen={onOpen} now={now} />
+      ) : !wide || variant === "timeline" ? (
         <div className="pt-3">
           <DayLessons day={day} schedule={schedule} due={due} onOpen={onOpen} now={now} />
         </div>
@@ -320,7 +324,7 @@ const MIN_GRADES = 3;
 const MAX_GRADES = 5;
 
 /** Grades from the last week, topped up with the latest older ones so there are always a few. */
-export function Grades({ now }: { now: Date }) {
+export function Grades({ now, variant = "list", max = MAX_GRADES }: { now: Date; /** list: with what it was for; compact: one line; chips: just the grades. */ variant?: "list" | "compact" | "chips"; max?: number }) {
   useSubjectColors();
   const q = useSummary();
   const [, openGrade] = useGradeParam();
@@ -338,32 +342,86 @@ export function Grades({ now }: { now: Date }) {
             .map((e) => (e.isNew && isSeen(e.id) ? { ...e, isNew: false } : e))
             .sort((a, b) => Number(b.isNew) - Number(a.isNew) || parseDate(b.timeCreated).getTime() - parseDate(a.timeCreated).getTime());
           const fresh = all.filter((e) => e.isNew || parseDate(e.timeCreated) >= since).length;
-          const recent = all.slice(0, Math.max(fresh, MIN_GRADES));
+          const recent = all.slice(0, Math.max(fresh, MIN_GRADES, max));
           if (!recent.length) return <p className="py-3 text-muted-foreground">Šajā periodā atzīmju vēl nav.</p>;
+          if (variant === "chips")
+            return (
+              <ul className="flex flex-wrap gap-2 pt-3">
+                {all.slice(0, max).map((e) => (
+                  <li key={e.id}>
+                    <button type="button" style={subjectStyle(e.disciplineName ?? "")} title={`${e.disciplineName}, ${dayMonthShort(e.timeCreated)}`} className={cn("flex min-h-11 items-center gap-2 rounded-xl py-1.5 pr-3 pl-1.5 ring-1 ring-border hover:bg-accent", e.isNew && "ring-2 ring-urgent")} onClick={() => openGrade(e.id)} {...preload(e.id)}>
+                      <Grade value={e.value} test={e.lesson.isTest} label={e.disciplineName} size="sm" />
+                      <span aria-hidden className="size-2 shrink-0 rounded-full bg-(--subj)" />
+                      <span className="max-w-32 truncate text-sm font-medium">{e.disciplineName}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            );
           return (
             <>
               <ul className={LIST}>
-                {recent.slice(0, MAX_GRADES).map((e) => (
+                {recent.slice(0, max).map((e) => (
                   <li key={e.id}>
-                    <button type="button" className={ROW} onClick={() => openGrade(e.id)} {...preload(e.id)}>
+                    <button type="button" className={cn(ROW, variant === "compact" && "min-h-12 py-1.5")} onClick={() => openGrade(e.id)} {...preload(e.id)}>
                       <Grade value={e.value} test={e.lesson.isTest} label={e.disciplineName} />
                       <span className="min-w-0 flex-1">
                         <span className="flex items-baseline gap-2 font-semibold">
                           <SubjectDot name={e.disciplineName ?? ""} />
                           <span className="truncate">{e.disciplineName}</span>
                         </span>
-                        <GradeFor e={e} />
+                        {variant !== "compact" && <GradeFor e={e} />}
                       </span>
                       <span className="shrink-0 text-sm text-muted-foreground">{e.isNew ? <Mark>jauna</Mark> : sameDay(parseDate(e.timeCreated), now) ? "šodien" : dayMonthShort(e.timeCreated)}</span>
                     </button>
                   </li>
                 ))}
               </ul>
-              {recent.length > MAX_GRADES && <p className="pt-2 text-sm text-muted-foreground">Un vēl {plural(recent.length - MAX_GRADES, "atzīme", "atzīmes")}.</p>}
+              {recent.length > max && <p className="pt-2 text-sm text-muted-foreground">Un vēl {plural(recent.length - max, "atzīme", "atzīmes")}.</p>}
             </>
           );
         }}
       </Query>
     </Module>
+  );
+}
+
+/** One line a lesson: number and start time, subject, room; the one on now outlined. */
+function CompactDay({ day, schedule, due, onOpen, now }: Plan & { day: DiaryDay }) {
+  const bells = useBells();
+  const isToday = sameDay(parseDate(day.date), now);
+  const lessons = orderedLessons(day);
+  if (!lessons.length) return <p className="py-3 text-muted-foreground">Stundu nav.</p>;
+  return (
+    <ol className={cn(LIST, "pt-1")}>
+      {withGaps(singles(lessons)).map((run, i) => {
+        if (typeof run === "number")
+          return (
+            <li key={`gap-${run}`} className="flex min-h-10 items-center gap-3 px-0 text-sm text-muted-foreground tabular-nums">
+              <span className="w-6 text-right font-bold">{run}.</span>
+              <span className="w-12">{bells[run]?.[0]}</span>
+              <span className="visually-hidden">brīva</span>
+            </li>
+          );
+        const o = openRun(run, day.date, schedule, due);
+        const l = o.lesson;
+        const times = runTimes(bells, run);
+        const state = isToday ? runState(bells, run, now) : null;
+        const room = l.roomNumber?.trim();
+        return (
+          <li key={i}>
+            <button type="button" style={subjectStyle(l.classJournalName)} className={cn("-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 text-left tabular-nums hover:bg-accent", state === "current" && "bg-[color-mix(in_srgb,var(--subj)_16%,var(--sheet))] outline-2 -outline-offset-2 outline-foreground", state === "past" && "text-muted-foreground")} onClick={() => onOpen(o)}>
+              <span className="w-6 shrink-0 text-right font-bold">{runNumbers(run)}</span>
+              <span className="w-12 shrink-0 text-sm text-muted-foreground">{times?.[0]}</span>
+              <span aria-hidden className="size-2.5 shrink-0 rounded-full bg-(--subj)" />
+              <span className={cn("min-w-0 flex-1 truncate", state !== "past" && "font-semibold")}>{l.classJournalName}</span>
+              {o.test && <TestMark />}
+              {state === "current" && <Mark>tagad</Mark>}
+              {room && <span className="shrink-0 text-sm text-muted-foreground">{room}</span>}
+            </button>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
