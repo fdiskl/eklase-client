@@ -91,6 +91,11 @@ async function send(path: string, params?: Params, init?: RequestInit): Promise<
     } catch {
       /* not JSON */
     }
+    // The stored profile is gone (e.g. a school was removed): forget it so the next request uses the default.
+    if (body.type === "ProfileNotAvailable" && getProfile()) {
+      setProfile(null);
+      location.reload();
+    }
     throw new ApiError(res.status, body.message ?? `HTTP ${res.status}`, body.type);
   }
   return res;

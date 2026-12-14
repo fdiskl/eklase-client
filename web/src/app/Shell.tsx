@@ -5,7 +5,8 @@ import { NavLink, Outlet, ScrollRestoration, useLocation, useNavigate, type Loca
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useFolderIds } from "../features/mail/queries";
-import { setProfile } from "../lib/api";
+import { ek, setProfile } from "../lib/api";
+import type { ProfilesByYear } from "../features/profile/types";
 import { plural } from "../lib/format";
 import { useUser } from "../lib/queries";
 import { icons } from "./icons";
@@ -115,8 +116,18 @@ export function Shell() {
               variant="ghost"
               className="border border-current hover:bg-urgent-foreground/10 hover:text-urgent-foreground dark:hover:bg-urgent-foreground/10 pointer-coarse:h-11"
               onClick={() => {
-                setProfile(null);
-                qc.resetQueries();
+                // Back to the current year; with several active schools, stay at the same school.
+                void (async () => {
+                  try {
+                    const all = await qc.fetchQuery({ queryKey: ["profile", "by-year"], queryFn: () => ek<ProfilesByYear>("/user/profiles/by-year"), staleTime: 10 * 60_000 });
+                    const cur = (all.studyYears ?? []).filter((y) => y.isCurrent).flatMap((y) => y.profiles ?? []);
+                    const same = cur.find((p) => (p.user.schoolName ?? "").trim() === u.school.name.trim());
+                    setProfile((same ?? cur[0])?.identity ?? null);
+                  } catch {
+                    setProfile(null);
+                  }
+                  qc.resetQueries();
+                })();
               }}
             >
               Atgriezties uz šo gadu

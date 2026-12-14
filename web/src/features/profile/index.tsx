@@ -98,34 +98,42 @@ function Identity({ u }: { u: User }) {
 
 const sameIdentity = (a: ProfileIdentity | null, b: ProfileIdentity) => !!a && a.profileId === b.profileId && a.classId === b.classId;
 
+/** One selectable profile: a study year at one school (a year can have several, e.g. two active schools). */
+type Row = { year: ProfilesByYear["studyYears"] extends (infer Y)[] | null ? Y : never; p: YearProfile };
+
 function YearSetting({ u, open, onOpen, onClose }: { u: User } & ModalState) {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["profile", "by-year"], queryFn: () => ek<ProfilesByYear>("/user/profiles/by-year"), staleTime: 10 * 60_000 });
   const selected = getProfile();
+  const rowsOf = (data: ProfilesByYear): Row[] => (data.studyYears ?? []).flatMap((y) => (y.profiles ?? []).map((p) => ({ year: y, p })));
 
-  const choose = (isCurrent: boolean, p: YearProfile) => {
+  // Always store an explicit identity: "the current profile" is ambiguous with several active schools.
+  const choose = (p: YearProfile) => {
     onClose();
-    setProfile(isCurrent ? null : p.identity);
+    setProfile(p.identity);
     qc.resetQueries();
   };
 
   return (
     <>
       <SettingRow icon={CalendarRange} label="Mācību gads" value={`${u.studyYear.name}, ${u.class.name}`} onClick={onOpen} />
-      <Modal open={open} onClose={onClose} title="Mācību gads" description="Izvēlies gadu, lai skatītu tā atzīmes, kavējumus un dienasgrāmatu." size="sm">
+      <Modal open={open} onClose={onClose} title="Mācību gads" description="Izvēlies mācību gadu un skolu, lai skatītu tās atzīmes, kavējumus un dienasgrāmatu." size="sm">
         <Query q={q} lines={4}>
           {(data) => {
-            const rows = (data.studyYears ?? []).flatMap((y) => (y.profiles ?? []).map((p) => ({ year: y, p })));
+            const rows = rowsOf(data);
             if (!rows.length) return <Empty title="E-klase neatgrieza nevienu mācību gadu." />;
-            const isSelected = (r: (typeof rows)[number]) =>
-              sameIdentity(selected, r.p.identity) || (!selected && r.year.isCurrent) || (!selected && !rows.some((x) => x.year.isCurrent) && r.p.identity.classId === u.class.id);
+            // Nothing stored: the server answered with its default, which /user describes (class + school).
+            const isSelected = (r: Row) =>
+              selected
+                ? sameIdentity(selected, r.p.identity)
+                : r.p.identity.classId === u.class.id && (r.p.user.schoolName ?? "").trim() === u.school.name.trim();
             return (
               <ul className="-mx-3 -my-3" aria-label="Mācību gadi">
                 {rows.map((r) => {
                   const on = isSelected(r);
                   return (
-                    <li key={`${r.year.name}-${r.p.identity.classId}`}>
-                      <button type="button" className={cn("flex min-h-14 w-full items-center gap-3 rounded-md px-3 py-2 text-left", on ? "bg-primary/8" : "hover:bg-accent")} aria-pressed={on} onClick={() => !on && choose(r.year.isCurrent, r.p)}>
+                    <li key={`${r.p.identity.profileId}-${r.p.identity.classId}`}>
+                      <button type="button" className={cn("flex min-h-14 w-full items-center gap-3 rounded-md px-3 py-2 text-left", on ? "bg-primary/8" : "hover:bg-accent")} aria-pressed={on} onClick={() => !on && choose(r.p)}>
                         <span className="min-w-0 flex-1">
                           <span className="flex items-center gap-2 font-semibold">
                             {r.year.name}
