@@ -17,8 +17,8 @@ interface Props {
   onOpen: (o: OpenLesson) => void;
   now: Date;
   className?: string;
-  /** Fixed-height cell: one line per part, no labels, and whatever doesn't fit is cut off. */
-  compact?: boolean;
+  /** Cut each part (test, topic, homework) to a few lines with an ellipsis, so the card stays short. */
+  clamp?: boolean;
 }
 
 /** Text of each homework task, saying when it's due if that isn't this lesson. */
@@ -45,11 +45,13 @@ export function fileCount(o: OpenLesson): number {
 /** The test's description, when this lesson is a test. */
 export const testText = (o: OpenLesson) => (o.test ? plainText(o.scheduled?.description.text ?? o.lesson.scheduledTests?.[0]?.description?.text) : "");
 
-function Part({ label, children }: { label: string; children: ReactNode }) {
+function Part({ label, children, lines }: { label: string; children: ReactNode; lines?: number }) {
   return (
-    <span className="block">
-      <span className="block text-[0.8125rem] font-semibold text-muted-foreground">{label}</span>
-      <span className="block text-[0.9375rem] leading-snug wrap-anywhere">{children}</span>
+    <span className="block min-w-0">
+      <span className="block truncate text-[0.8125rem] font-semibold text-muted-foreground">{label}</span>
+      <span className={cn("block text-[0.9375rem] leading-snug wrap-anywhere", lines && "overflow-hidden")} style={lines ? { display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: lines } : undefined}>
+        {children}
+      </span>
     </span>
   );
 }
@@ -60,18 +62,8 @@ export const eventSource = (e: ThirdPartyEvent) => e.applicationName || (typeof 
 /** "Klases darbs: … (13:35–13:55)" */
 export const eventText = (e: ThirdPartyEvent) => (e.timePeriod ? `${e.name} (${time(e.timePeriod.from)}–${time(e.timePeriod.to)})` : e.name);
 
-/** A compact card's part: a short label and its text on one line. */
-function Line({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <span className="truncate">
-      <span className="mr-1 text-[0.8125rem] font-semibold text-muted-foreground">{label}</span>
-      {children}
-    </span>
-  );
-}
-
 /** One lesson with everything about it written out: topic, homework and test in full. Opens the lesson modal. */
-export function LessonCard({ o, times, state, showTime, onOpen, now, className, compact }: Props) {
+export function LessonCard({ o, times, state, showTime, onOpen, now, className, clamp }: Props) {
   const l = o.lesson;
   const room = l.roomNumber?.trim();
   const topic = topicText(l);
@@ -79,39 +71,8 @@ export function LessonCard({ o, times, state, showTime, onOpen, now, className, 
   const test = testText(o);
   const events = eventsOf(l);
   const meta = [showTime && times && `${times[0]}–${times[1]}`, room && `kab. ${room}`, l.isOnlyForCurrentWeek && "izmaiņa"].filter(Boolean).join(", ");
-  if (compact)
-    return (
-      <button
-        type="button"
-        style={subjectStyle(l.classJournalName)}
-        className={cn("flex w-full flex-col gap-0.5 overflow-hidden rounded-xl text-left text-sm leading-snug", tintOf(state), className)}
-        onClick={() => onOpen(o)}
-      >
-        <span className="flex min-w-0 shrink-0 items-start gap-2">
-          <span className={cn("min-w-0 flex-1 truncate text-[0.9375rem] font-semibold", state === "past" && "text-muted-foreground")}>
-            {l.classJournalName}
-            {meta && <span className="ml-1.5 text-[0.8125rem] font-normal text-muted-foreground tabular-nums">{meta}</span>}
-          </span>
-          <Markers subject={l.classJournalName} homework={0} test={o.test} files={fileCount(o)} evaluations={l.evaluations ?? []} />
-        </span>
-        {state === "current" && times && (
-          <span className="shrink-0 truncate">
-            <Mark>Tagad, vēl {duration(toMin(times[1]) - minOf(now))}</Mark>
-          </span>
-        )}
-        {state === "past" && <span className="visually-hidden">Beigusies.</span>}
-        {test && <Line label="PD">{test}</Line>}
-        {topic && <span className="truncate text-muted-foreground">{topic}</span>}
-        {homework.length > 0 && <Line label="MD">{homework.join(" · ")}</Line>}
-        {events.map((e, i) => (
-          <Line key={i} label={eventSource(e)}>
-            {eventText(e)}
-          </Line>
-        ))}
-      </button>
-    );
   return (
-    <button type="button" style={subjectStyle(l.classJournalName)} className={cn("block w-full rounded-xl px-3.5 py-3 text-left", tintOf(state), className)} onClick={() => onOpen(o)}>
+    <button type="button" style={subjectStyle(l.classJournalName)} className={cn("block w-full min-w-0 overflow-hidden rounded-xl px-3.5 py-3 text-left", tintOf(state), className)} onClick={() => onOpen(o)}>
       <span className="grid gap-2">
         <span className="flex items-start gap-2">
           <span className="grid min-w-0 flex-1 gap-0.5">
@@ -126,19 +87,29 @@ export function LessonCard({ o, times, state, showTime, onOpen, now, className, 
           </span>
         )}
         {state === "past" && <span className="visually-hidden">Beigusies.</span>}
-        {test && <Part label="Pārbaudes darbs">{test}</Part>}
-        {topic && <Part label="Tēma">{topic}</Part>}
+        {test && (
+          <Part label="Pārbaudes darbs" lines={clamp ? 2 : undefined}>
+            {test}
+          </Part>
+        )}
+        {topic && (
+          <Part label="Tēma" lines={clamp ? 3 : undefined}>
+            {topic}
+          </Part>
+        )}
         {homework.length > 0 && (
-          <Part label="Mājasdarbs">
-            {homework.map((h, i) => (
-              <span key={i} className="block not-first:mt-1">
-                {h}
-              </span>
-            ))}
+          <Part label="Mājasdarbs" lines={clamp ? 3 : undefined}>
+            {clamp
+              ? homework.join(" · ")
+              : homework.map((h, i) => (
+                  <span key={i} className="block not-first:mt-1">
+                    {h}
+                  </span>
+                ))}
           </Part>
         )}
         {events.map((e, i) => (
-          <Part key={i} label={eventSource(e)}>
+          <Part key={i} label={eventSource(e)} lines={clamp ? 2 : undefined}>
             {eventText(e)}
           </Part>
         ))}

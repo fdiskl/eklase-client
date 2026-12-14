@@ -20,8 +20,8 @@ import { WeekPicker } from "./WeekPicker";
 import { useShortcuts } from "../../app/shortcuts";
 import { store } from "../../lib/local";
 
-/** Desktop week: everything written out (page scrolls) or squeezed into one screen. Remembered on this device. */
-const compactWeek = store<boolean>("ek.diaryCompact", false);
+/** Desktop week: text cut to a few lines (default), or every lesson written out in full. Remembered on this device. */
+const expandedWeek = store<boolean>("ek.diaryExpanded", false);
 
 /** `?week=YYYY-MM-DD` → that week's Monday (any date in the week is accepted). */
 function parseWeek(v: string | null): Date | null {
@@ -87,9 +87,9 @@ export default function Diary() {
   const pickWeek = (m: Date) => goTo(m, m > monday ? "next" : "prev");
   const prevWeek = () => goTo(addDays(monday, -7), "prev");
   const nextWeek = () => goTo(addDays(monday, 7), "next");
-  const compact = compactWeek.use();
-  const toggleCompact = () => compactWeek.set(!compactWeek.get());
-  useShortcuts({ "week.prev": prevWeek, "week.next": nextWeek, "week.today": goToday, "week.compact": () => desktop && toggleCompact() });
+  const expanded = expandedWeek.use();
+  const toggleExpanded = () => expandedWeek.set(!expandedWeek.get());
+  useShortcuts({ "week.prev": prevWeek, "week.next": nextWeek, "week.today": goToday, "week.compact": () => desktop && toggleExpanded() });
 
   return (
     <Page
@@ -109,12 +109,12 @@ export default function Diary() {
             <Button
               variant="icon"
               className="size-11"
-              aria-pressed={compact}
-              aria-label={compact ? "Rādīt visu informāciju" : "Ietilpināt nedēļu ekrānā"}
-              title={compact ? "Vairāk informācijas" : "Mazāk informācijas"}
-              onClick={toggleCompact}
+              aria-pressed={expanded}
+              aria-label={expanded ? "Saīsināt tekstu" : "Izvērst visu tekstu"}
+              title={expanded ? "Saīsināt tekstu" : "Izvērst visu tekstu"}
+              onClick={toggleExpanded}
             >
-              {compact ? <UnfoldVertical /> : <FoldVertical />}
+              {expanded ? <FoldVertical /> : <UnfoldVertical />}
             </Button>
           )}
           {!onToday && (
@@ -140,7 +140,7 @@ export default function Diary() {
         <ErrorState error={q.error} retry={() => q.refetch()} />
       ) : desktop ? (
         <div key={isoDate(monday)} className={cn(slide(dir))}>
-          <DesktopWeek days={q.data} schedule={schedule} due={due} onOpen={setOpen} onNotes={setNotes} now={now} compact={compact} />
+          <DesktopWeek days={q.data} schedule={schedule} due={due} onOpen={setOpen} onNotes={setNotes} now={now} expanded={expanded} />
         </div>
       ) : (
         <PhoneWeek
@@ -182,11 +182,11 @@ interface WeekProps {
   now: Date;
 }
 
-function DesktopWeek({ days, schedule, due, onOpen, onNotes, now, compact }: WeekProps & { onNotes: (d: DiaryDay) => void; compact: boolean }) {
+function DesktopWeek({ days, schedule, due, onOpen, onNotes, now, expanded }: WeekProps & { onNotes: (d: DiaryDay) => void; expanded: boolean }) {
   if (!days) return <Loading lines={10} />;
   const shown = visibleDays(days);
   return shown.some((d) => realLessons(d).length) ? (
-    <WeekGrid days={shown} schedule={schedule} due={due} onOpen={onOpen} onNotes={onNotes} now={now} compact={compact} />
+    <WeekGrid days={shown} schedule={schedule} due={due} onOpen={onOpen} onNotes={onNotes} now={now} expanded={expanded} />
   ) : (
     <Empty title={shown.some((d) => d.isEmptyDay || d.lessons?.length) ? "Šonedēļ ir brīvdienas." : "Šai nedēļai stundas nav ierakstītas."} hint="Pārej uz citu nedēļu ar bultiņām augšā.">
       {shown.map((d) => (
