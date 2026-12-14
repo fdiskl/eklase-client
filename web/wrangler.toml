@@ -1,3 +1,11 @@
 name = "eklase-web"
 pages_build_output_dir = "dist"
 compatibility_date = "2026-11-01"
+
+# User settings (theme, Today layout...). Create with `npx wrangler d1 create eklase-prefs`, paste its id below, then
+# `npx wrangler d1 migrations apply eklase-prefs --remote` and `npx wrangler pages secret put PREFS_SECRET`.
+[[d1_databases]]
+binding = "DB"
+database_name = "eklase-prefs"
+database_id = "5532a70a-e104-493e-af83-a8eac7b8ee3b"
+migrations_dir = "migrations"

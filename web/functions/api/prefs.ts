@@ -1,0 +1,39 @@
+// GET /api/prefs        -> { prefs: { [key]: { v: <json string>, t: <ms> } } }
+// PUT /api/prefs        <- { key, v, t }   (last write wins by `t`)
+// Only the keys below can be stored, each capped in size.
+import { getCookie } from "../_eklase";
+import { type PrefsEnv, UID_COOKIE, userId } from "../_prefs";
+
+const KEYS = new Set(["ek.appearance", "ek.todayLayout"]);
+const MAX_VALUE = 32 * 1024;
+
+const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
+
+export const onRequest: PagesFunction<PrefsEnv> = async ({ request, env }) => {
+  if (!env.DB || !env.PREFS_SECRET) return json({ error: "Prefs are not configured" }, 501);
+  const uid = await userId(env, getCookie(request, UID_COOKIE));
+  if (!uid) return json({ error: "Not logged in" }, 401);
+
+  if (request.method === "GET") {
+    const { results } = await env.DB.prepare("SELECT key, value, updated_at FROM prefs WHERE user_id = ?").bind(uid).all<{ key: string; value: string; updated_at: number }>();
+    return json({ prefs: Object.fromEntries(results.map((r) => [r.key, { v: r.value, t: r.updated_at }])) });
+  }
+
+  if (request.method !== "PUT") return json({ error: "Not allowed" }, 405);
+  if (request.headers.get("Origin") !== new URL(request.url).origin) return json({ error: "Wrong origin" }, 403);
+  const body = (await request.json().catch(() => null)) as { key?: unknown; v?: unknown; t?: unknown } | null;
+  if (!body || typeof body.key !== "string" || !KEYS.has(body.key) || typeof body.v !== "string" || body.v.length > MAX_VALUE) return json({ error: "Bad request" }, 400);
+  try {
+    JSON.parse(body.v);
+  } catch {
+    return json({ error: "Bad request" }, 400);
+  }
+  // Never trust a client clock to win forever: cap at a minute ahead of the server.
+  const now = Date.now();
+  const t = typeof body.t === "number" && Number.isFinite(body.t) ? Math.min(Math.floor(body.t), now + 60_000) : now;
+  await env.DB.prepare(
+    "INSERT INTO prefs (user_id, key, value, updated_at) VALUES (?1, ?2, ?3, ?4) " +
+      "ON CONFLICT (user_id, key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at WHERE excluded.updated_at >= prefs.updated_at",
+  ).bind(uid, body.key, body.v, t).run();
+  return json({ ok: true });
+};

@@ -4,6 +4,7 @@ import { createBrowserRouter, Navigate, RouterProvider } from "react-router-dom"
 import { AuthError } from "../lib/api";
 import { forgetCache } from "../lib/persist";
 import { useUser } from "../lib/queries";
+import { stopSync, syncPrefs } from "../lib/sync";
 import { ErrorState, Loading } from "../ui/States";
 import { Login } from "./Login";
 import { ROUTES, warmUp } from "./preload";
@@ -57,6 +58,11 @@ export default function App() {
   useEffect(() => {
     if (loggedIn) void warmUp(qc, window.location.pathname);
   }, [loggedIn, qc]);
+  // Settings follow the account: restore newer ones from the server, upload local changes.
+  useEffect(() => {
+    if (loggedIn) void syncPrefs();
+    else stopSync();
+  }, [loggedIn]);
   if (user.isPending) return <div style={{ maxWidth: 480, margin: "20vh auto", padding: 24 }}><Loading lines={3} /></div>;
   if (user.isError) {
     if (user.error instanceof AuthError) return <Login />;
