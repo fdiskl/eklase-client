@@ -19,6 +19,8 @@ const WRITES: { method: string; path: RegExp; type: RegExp }[] = [
 /** E-klase accepts files up to 30 MB; leave room for the multipart envelope. */
 const MAX_BODY = 31 * 1024 * 1024;
 
+const FILE_PATH = /^(evaluation-reports(\/|$)|attachments\/)/;
+
 const refuse = (status: number, message: string, type: string) => Response.json({ message, type }, { status });
 
 const SEND = /^mail\/messages\/\d+\/send$/;
@@ -71,7 +73,8 @@ export const onRequest: PagesFunction<LinkEnv> = async ({ request, params, env }
 
   const url = `${API}/${path}${isGet ? new URL(request.url).search : ""}`;
   // Forward the profile/study-year selection headers used by the official app.
-  const base: Record<string, string> = { Accept: "application/json, */*" };
+  // File endpoints (PDF reports, attachments) must not be asked for JSON first: E-klase then answers with an error.
+  const base: Record<string, string> = { Accept: FILE_PATH.test(path) ? "*/*" : "application/json, */*" };
   for (const h of ["x-profile-id", "x-class-id", ...(isGet ? [] : ["content-type"])]) {
     const v = request.headers.get(h);
     if (v) base[h] = v;
