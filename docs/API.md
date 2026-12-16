@@ -464,6 +464,13 @@ statistics.
                 "indexOfStudentEvaluation": 4, "averageClassEvaluation": "8,22"}}
 ```
 
+**Weights.** `evaluationWeight` is the grade's share of the subject's final grade. It is sent **only here**: lists
+(diary, summary, journal reports) carry just `isWeighted` (`journalItems[].isWeightedEvaluation` in journal
+reports). It is absent for unweighted grades. The "Weighted" average in `/evaluation-ratings` and
+`journal-reports` `charts.weightedChartData` is Σ weight·grade / Σ weight over the weighted grades only
+(checked: 9 at 10% and 6 at 15% give 7,2; 9, 9, 10 at 7%, 7%, 8% give 9,36). Unweighted grades and percentages
+do not count in it. Weights within one subject differ (e.g. 7%, 8%, 10%, 15%, 25%, 30%).
+
 `isNew` might be cleared server-side when this endpoint is called. That was not verified. The
 web app clears unseen counters explicitly with `POST /user-unseen-events/reset`.
 

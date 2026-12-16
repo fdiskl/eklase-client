@@ -5,7 +5,7 @@ import { lessonTimeLabel, useBells } from "../../lib/local";
 import { useSubjectColors } from "../../lib/subjects";
 import { SubjectDot } from "../../ui/Card";
 import { Chevron, Mark } from "../../ui/Controls";
-import { Grade } from "../../ui/Grade";
+import { Grade, WeightBadge } from "../../ui/Grade";
 import { Rich } from "../../ui/Rich";
 import { Modal } from "../../ui/Modal";
 import { useGradeParam, useGradePreload } from "../grades/GradeSheet";
@@ -194,6 +194,7 @@ function GradeRow({ e }: { e: Evaluation }) {
         </span>
         <span className="text-sm text-muted-foreground">Ierakstīta {stamp(e.timeCreated)}</span>
       </span>
+      {!e.isNonAttendance && e.isWeighted && <WeightBadge id={e.id} weighted />}
     </>
   );
   const cls = "flex w-full items-center gap-3 rounded-lg p-2 text-left";

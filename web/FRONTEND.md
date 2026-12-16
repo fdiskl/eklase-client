@@ -49,6 +49,10 @@ carry the colour and everything else stays quiet.
 - **Grades** (`<Grade>`): coloured by value (9–10 green, 7–8 blue, 5–6 amber, 1–4 red, grey for n/AP/ns). Tests are solid.
   Percentages and 1–10 are separate averages, never mixed; the one combined figure is labelled as our estimate (see `grades/stats.ts`).
   Grades URL params: `?s=` subject modal, `?t=` its tab, `?v=` view, `?p=` period.
+- **Weights** (`src/lib/weights.ts`): a weighted grade's weight comes only from `/evaluations/{id}`, fetched per
+  weighted grade and kept a day. `<Grade id weighted>` shows it as a badge (scales icon + "15%") beside the pill;
+  list rows keep the pill bare and put `<WeightBadge>` by the date. Weighted average and calculator: `stats.ts`
+  (`weightedItems`, `weightedMean`, `lowestNeeded(..., w)`).
 - **Highlight** (`--hl`, `<Mark>`) only for urgent things: today, a test within 2 days, unread.
 - **Bell times** (`src/lib/local.ts`): `useBells()` is always set: the user's own (Settings, this device), else E-klase's `/lesson-times`, else `DEFAULT_BELLS`. No "set your bells" prompts outside Settings.
 - **Keyboard shortcuts** (`src/app/shortcuts.ts`): actions live in `ACTIONS` with a default key; users rebind them in

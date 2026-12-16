@@ -239,7 +239,7 @@ function PastRow({ t, onClick }: { t: PastTest; onClick: () => void }) {
           </span>
           <span className="truncate text-sm text-muted-foreground">{topic || t.typeName}</span>
         </span>
-        {t.grade ? <Grade value={t.grade.value} test label="Vērtējums" /> : <span className="text-sm text-muted-foreground">nav vērtēts</span>}
+        {t.grade ? <Grade value={t.grade.value} test label="Vērtējums" id={t.grade.id} weighted={t.grade.isWeighted} /> : <span className="text-sm text-muted-foreground">nav vērtēts</span>}
       </button>
     </li>
   );

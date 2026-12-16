@@ -1,3 +1,4 @@
+import { fmtWeight, parseWeight } from "../../lib/weights";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useGradesSeen } from "../../lib/local";
@@ -5,7 +6,7 @@ import { intent } from "../../lib/intent";
 import { dayMonthShort, fmtNum, fullDate, num, time } from "../../lib/format";
 import { plainText } from "./text";
 import { Chevron, Tag } from "../../ui/Controls";
-import { Grade } from "../../ui/Grade";
+import { Grade, WeightBadge } from "../../ui/Grade";
 import { subjectStyle, useSubjectColors } from "../../lib/subjects";
 import { Rich } from "../../ui/Rich";
 import { Modal } from "../../ui/Modal";
@@ -56,7 +57,7 @@ export function GradeSheet() {
 function Detail({ d }: { d: EvaluationDetail }) {
   const { evaluation: e, lesson } = d;
   const isTest = lesson.type.lessonTypeId === "ltid_Test" || !!lesson.testId;
-  const weight = num(e.evaluationWeight);
+  const weight = parseWeight(e.evaluationWeight);
   const notes = [e.testNotes, e.achievementRecordText].map((t) => (t ? plainText(t) : "")).filter(Boolean);
   const edits = (d.editedEvaluations ?? []).filter((x) => x.value);
   const report = useTestReport(lesson.testId ?? null);
@@ -87,6 +88,12 @@ function Detail({ d }: { d: EvaluationDetail }) {
               <dd>{lesson.lessonNumberInDiary}. stunda</dd>
             </>
           ) : null}
+          {weight != null && (
+            <>
+              <dt>Svars</dt>
+              <dd>{fmtWeight(weight)} no gala vērtējuma</dd>
+            </>
+          )}
           {edits.length > 0 && (
             <>
               <dt>Labots</dt>
@@ -113,7 +120,12 @@ function Detail({ d }: { d: EvaluationDetail }) {
         <div className={s.heroText}>
           <p className={s.type}>{lesson.type.name}</p>
           <p className={s.meta}>{fullDate(lesson.lessonDate)}</p>
-          {weight != null && weight > 0 && <p className={s.meta}>Svars {fmtNum(weight, weight % 1 ? 1 : 0)}%</p>}
+          {weight != null && (
+            <p className={`${s.meta} mt-1 flex items-center gap-1.5`}>
+              <WeightBadge weight={weight} />
+              no gala vērtējuma
+            </p>
+          )}
         </div>
       </div>
 

@@ -7,7 +7,7 @@ import { useBells, useGradesSeen } from "../../lib/local";
 import { subjectStyle, useSubjectColors } from "../../lib/subjects";
 import { Subject, SubjectDot } from "../../ui/Card";
 import { Button, Chevron, Mark } from "../../ui/Controls";
-import { Grade } from "../../ui/Grade";
+import { Grade, WeightBadge } from "../../ui/Grade";
 import { Modal } from "../../ui/Modal";
 import { Query } from "../../ui/States";
 import { defaultPeriod, flatten, usePeriods, useStats } from "../attendance/data";
@@ -277,7 +277,7 @@ export function Day({ day, schedule, due, onOpen, now, onPrev, onNext, variant =
                       {state === "current" && <Mark>tagad</Mark>}
                       {state === "past" && <span className="visually-hidden">beigusies</span>}
                       {o.test && <TestMark />}
-                      {(l.evaluations ?? []).map((e) => (e.isNonAttendance ? <span key={e.id}>{e.value}</span> : <Grade key={e.id} value={e.value} test={e.lesson?.isTest} size="sm" label={l.classJournalName} />))}
+                      {(l.evaluations ?? []).map((e) => (e.isNonAttendance ? <span key={e.id}>{e.value}</span> : <Grade key={e.id} value={e.value} test={e.lesson?.isTest} size="sm" label={l.classJournalName} id={e.id} weighted={e.isWeighted} />))}
                     </span>
                   </td>
                   <td className="py-3 pr-4 text-[0.9375rem] leading-snug wrap-anywhere">
@@ -350,7 +350,7 @@ export function Grades({ now, variant = "list", max = MAX_GRADES }: { now: Date;
                 {all.slice(0, max).map((e) => (
                   <li key={e.id}>
                     <button type="button" style={subjectStyle(e.disciplineName ?? "")} title={`${e.disciplineName}, ${dayMonthShort(e.timeCreated)}`} className={cn("flex min-h-11 items-center gap-2 rounded-xl py-1.5 pr-3 pl-1.5 ring-1 ring-border hover:bg-accent", e.isNew && "ring-2 ring-urgent")} onClick={() => openGrade(e.id)} {...preload(e.id)}>
-                      <Grade value={e.value} test={e.lesson.isTest} label={e.disciplineName} size="sm" />
+                      <Grade value={e.value} test={e.lesson.isTest} label={e.disciplineName} size="sm" id={e.id} weighted={e.isWeighted} />
                       <span aria-hidden className="size-2 shrink-0 rounded-full bg-(--subj)" />
                       <span className="max-w-32 truncate text-sm font-medium">{e.disciplineName}</span>
                     </button>
@@ -372,6 +372,7 @@ export function Grades({ now, variant = "list", max = MAX_GRADES }: { now: Date;
                         </span>
                         {variant !== "compact" && <GradeFor e={e} />}
                       </span>
+                      {e.isWeighted && <WeightBadge id={e.id} weighted />}
                       <span className="shrink-0 text-sm text-muted-foreground">{e.isNew ? <Mark>jauna</Mark> : sameDay(parseDate(e.timeCreated), now) ? "šodien" : dayMonthShort(e.timeCreated)}</span>
                     </button>
                   </li>

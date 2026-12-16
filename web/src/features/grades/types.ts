@@ -128,6 +128,8 @@ export interface JournalReport {
     decimalChartData?: JournalChartData | null;
     percentChartData?: JournalChartData | null;
     achievableResultChartData?: JournalChartData | null;
+    /** Classmates' weighted averages; indexOfStudentEvaluation is -1 (and studentEvaluation missing) at times. */
+    weightedChartData?: JournalChartData | null;
   } | null;
   allEvaluationsCharts: { type: string; chartItems: { value: number; lessonDate: string }[] | null }[] | null;
   thirdPartyEvents: unknown[] | null;

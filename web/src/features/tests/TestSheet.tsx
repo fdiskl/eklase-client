@@ -1,9 +1,10 @@
+import { fmtWeight, parseWeight } from "../../lib/weights";
 import { cn } from "@/lib/utils";
 import { fmtNum, fullDate, num, time } from "../../lib/format";
 import { subjectStyle, useSubjectColors } from "../../lib/subjects";
 import { Subject } from "../../ui/Card";
 import { Mark } from "../../ui/Controls";
-import { Grade } from "../../ui/Grade";
+import { Grade, WeightBadge } from "../../ui/Grade";
 import { Modal } from "../../ui/Modal";
 import { Rich } from "../../ui/Rich";
 import { ErrorState, Loading } from "../../ui/States";
@@ -80,11 +81,11 @@ function UpcomingDetail({ t }: { t: UpcomingTest }) {
 function PastDetail({ t }: { t: PastTest }) {
   const ev = useEvaluation(t.grade?.id);
   const d = ev.data;
-  const weight = num(d?.evaluation.evaluationWeight);
+  const weight = parseWeight(d?.evaluation.evaluationWeight);
   const facts: Fact[] = [];
   if (t.lessonNumber) facts.push(["Stunda", `${t.lessonNumber}. stunda`]);
   if (d?.evaluation.authorName) facts.push(["Vērtēja", d.evaluation.authorName]);
-  if (weight) facts.push(["Svars vidējā atzīmē", `${fmtNum(weight, 0)}%`]);
+  if (weight) facts.push(["Svars gala vērtējumā", fmtWeight(weight)]);
   return (
     <>
       {t.grade ? (
@@ -93,6 +94,12 @@ function PastDetail({ t }: { t: PastTest }) {
           <div className="min-w-0">
             <p className="font-semibold">{t.grade.valueFullName ?? t.typeName}</p>
             {t.grade.valueFullName && <p className="text-muted-foreground">{t.typeName}</p>}
+            {weight != null && (
+              <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
+                <WeightBadge weight={weight} />
+                no gala vērtējuma
+              </p>
+            )}
           </div>
         </div>
       ) : (

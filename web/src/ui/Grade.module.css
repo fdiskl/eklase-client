@@ -31,3 +31,33 @@
 /* Tests: solid fill; the text is whichever of the card colour or dark ink reads better on it (theme.ts derives
    --g-*-ink per theme). */
 .test { background: var(--c); color: var(--chip-ink, var(--sheet)); }
+
+/* A weighted grade: a small badge beside the pill, a weights icon and the share of the final grade ("15%"). Quiet
+   (outlined, secondary text) so a row of grades stays readable and it can't be mistaken for a percentage grade. */
+.weighted {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 0.25rem;
+}
+.weight {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1875rem;
+  height: 1.25rem;
+  padding: 0 0.3125rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--pencil);
+  background: var(--sheet);
+  white-space: nowrap;
+}
+.weightIcon {
+  width: 0.75rem;
+  height: 0.75rem;
+  flex-shrink: 0;
+}

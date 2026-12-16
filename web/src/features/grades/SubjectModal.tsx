@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { dayMonthShort, plural, weekdayShort } from "../../lib/format";
-import { Tag } from "../../ui/Controls";
-import { Grade } from "../../ui/Grade";
+import { fmtWeight, useWeights } from "../../lib/weights";
+import { Grade, WeightBadge } from "../../ui/Grade";
 import { Modal } from "../../ui/Modal";
 import { Empty, ErrorState, Loading } from "../../ui/States";
 import { Calculator } from "./Calculator";
@@ -13,7 +13,7 @@ import { useGradeParam, useGradePreload } from "./GradeSheet";
 import { LineChart } from "./LineChart";
 import { useModalParam, useViewParam } from "./params";
 import { RankBars } from "./RankBars";
-import { averages, trend, type Scored } from "./stats";
+import { averages, trend, weightedItems, weightedMean, type Scored } from "./stats";
 import { plainText } from "./text";
 import type { Journal } from "./types";
 
@@ -55,12 +55,16 @@ function Body({ journal }: { journal: Journal }) {
   const [tab, setTab] = useViewParam("t");
   const [, openGrade] = useGradeParam();
   const [classScale, setClassScale] = useState<Scored | null>(null);
+  const weights = useWeights(gradesOf(report.data));
 
   if (report.isPending) return <Loading lines={8} />;
   if (report.isError) return <ErrorState error={report.error} retry={() => report.refetch()} />;
 
   const grades = gradesOf(report.data);
   const avg = averages(grades);
+  const wItems = weightedItems(grades, weights.map);
+  const weighted = wItems ? weightedMean(wItems) : null;
+  const weightSum = wItems?.reduce((a, x) => a + x.w, 0) ?? 0;
   const cmp = ratingsByDiscipline(ratings.data).get(journal.journalId.disciplineId);
   // Wait for ratings before falling back to the journal's chart, so class numbers don't jump.
   const compare = (s: Scored) => (ratings.isPending ? undefined : compareOn(s, cmp, report.data));
@@ -89,7 +93,11 @@ function Body({ journal }: { journal: Journal }) {
                       <Figure key={s} label={s === "numeric" ? `Vidējā no ${plural(avg.numericCount, "atzīmes", "atzīmēm")}` : `Vidējā no ${plural(avg.percentCount, "procentu vērtējuma", "procentu vērtējumiem")}`} value={avg[s]} scale={s} klass={compare(s)?.klass} />
                     ),
                 )}
-                {cmp?.weighted && <Figure label="Svērtā vidējā" value={cmp.weighted.student} scale="numeric" klass={cmp.weighted.klass} />}
+                {weighted != null ? (
+                  <Figure label="Svērtā vidējā" value={weighted} scale="numeric" klass={cmp?.weighted?.klass ?? report.data.charts?.weightedChartData?.averageClassEvaluation?.value} note={`Darbi ar svaru kopā ${fmtWeight(weightSum)} no gala vērtējuma`} />
+                ) : (
+                  cmp?.weighted && <Figure label="Svērtā vidējā" value={cmp.weighted.student} scale="numeric" klass={cmp.weighted.klass} />
+                )}
               </div>
               {avg.numeric == null && avg.percent == null && <p className="text-muted-foreground">Vērtējumi ir bez skaitļa, tāpēc vidējās nav.</p>}
             </div>
@@ -106,7 +114,7 @@ function Body({ journal }: { journal: Journal }) {
             })}
             <section>
               <h3 className="mb-1">Visi vērtējumi</h3>
-              <GradeList grades={[...grades].reverse()} onOpen={openGrade} />
+              <GradeList grades={[...grades].reverse()} onOpen={openGrade} weights={weights.map} />
             </section>
           </div>
         )}
@@ -126,13 +134,13 @@ function Body({ journal }: { journal: Journal }) {
       )}
 
       <TabsContent value="kalkulators">
-        <Calculator key={p.key} grades={grades} />
+        <Calculator key={p.key} grades={grades} weights={weights.map} weightsPending={weights.pending} />
       </TabsContent>
     </Tabs>
   );
 }
 
-export function GradeList({ grades, onOpen, subjectOf }: { grades: GradeEntry[]; onOpen: (id: number) => void; subjectOf?: (g: GradeEntry) => string }) {
+export function GradeList({ grades, onOpen, subjectOf, weights: known }: { grades: GradeEntry[]; onOpen: (id: number) => void; subjectOf?: (g: GradeEntry) => string; weights?: Map<number, number> }) {
   const preload = useGradePreload();
   return (
     <ul className="divide-y">
@@ -149,7 +157,7 @@ export function GradeList({ grades, onOpen, subjectOf }: { grades: GradeEntry[];
                 {subjectOf && topic && <span className="line-clamp-1 text-sm text-muted-foreground">{topic}</span>}
                 {!subjectOf && <span className="text-xs text-muted-foreground">{g.lessonType}</span>}
               </span>
-              {g.isWeighted && <Tag>ar svaru</Tag>}
+              {g.isWeighted && <WeightBadge id={g.id} weighted weight={known?.get(g.id)} />}
               <span className="shrink-0 text-sm text-muted-foreground tabular-nums">
                 {weekdayShort(g.date)}, {dayMonthShort(g.date)}
               </span>

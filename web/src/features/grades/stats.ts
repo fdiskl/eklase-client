@@ -4,7 +4,8 @@
 // - Each scale has its own plain mean; 1–10 grades and percentages are never mixed. Words (AP, ns, n) never count.
 // - A total is the mean of the subject averages on that scale. The class total is the mean of the subjects' class
 //   averages, so it is not exactly the mean of the classmates' totals.
-// - "Weighted" is a third, separate 1–10 average: Σ weight·grade / Σ weight over the grades that carry a weight.
+// - "Weighted" is a third, separate 1–10 average: Σ weight·grade / Σ weight over the grades marked weighted (weights
+//   come one by one from /evaluations/{id}, see lib/weights.ts). Unweighted grades do not count in it.
 // - Averages are shown rounded half up to two decimals (8,125 → 8,13).
 import type { GradeEntry, Scale } from "./data";
 
@@ -94,28 +95,60 @@ export function trend(subjects: GradeEntry[][], scale: Scored): TrendPoint[] {
 /** 1-based place; equal averages share the better place (as studentPlace in journal reports). */
 export const placeOf = (values: number[], mine: number) => values.filter((v) => v > mine).length + 1;
 
-// ---------------------------------------------------------------- "Ko man vajag?"
+// ---------------------------------------------------------------- weighted
 
-/** Does this sum over this many grades show as at least `target`? */
-const reaches = (sum: number, n: number, target: number) => n > 0 && round2(sum / n) >= round2(target);
+/** A grade that counts toward an average with some weight (1 for a plain mean, the percent share for a weighted one). */
+export interface Item {
+  n: number;
+  w: number;
+}
 
-export const isReached = (values: number[], target: number) => reaches(values.reduce((a, b) => a + b, 0), values.length, target);
+/** Σ w·n / Σ w, or null with nothing to average. */
+export function weightedMean(items: Item[]): number | null {
+  const W = items.reduce((a, x) => a + x.w, 0);
+  return W > 0 ? items.reduce((a, x) => a + x.n * x.w, 0) / W : null;
+}
+
+export const plainItems = (values: number[]): Item[] => values.map((n) => ({ n, w: 1 }));
 
 /**
- * The lowest grade (whole grade, or whole percent) which, given in each of the next `count` works, makes the average
- * show at least `target`. null = even the best grade isn't enough.
+ * The weighted 1–10 average, as E-klase counts it ("Svērtā"): only grades marked weighted, each by its weight from
+ * /evaluations/{id} (checked against /evaluation-ratings: 9 at 10% and 6 at 15% give 7,2). Unweighted grades and
+ * percentages don't count. Null while any weight is unknown or when there are no weighted grades.
  */
-export function lowestNeeded(values: number[], target: number, count: number, scale: Scored): number | null {
+export function weightedItems(grades: (Value & { id: number; isWeighted: boolean })[], weights: Map<number, number>): Item[] | null {
+  const ws = grades.filter((g) => g.isWeighted && g.scale === "numeric" && g.n != null);
+  if (!ws.length || ws.some((g) => !weights.has(g.id))) return null;
+  return ws.map((g) => ({ n: g.n!, w: weights.get(g.id)! }));
+}
+
+// ---------------------------------------------------------------- "Ko man vajag?"
+
+const sums = (items: Item[]) => items.reduce((a, x) => ({ s: a.s + x.n * x.w, w: a.w + x.w }), { s: 0, w: 0 });
+
+/** Does this weighted sum show as at least `target`? */
+const reaches = (s: number, w: number, target: number) => w > 0 && round2(s / w) >= round2(target);
+
+export const isReached = (items: Item[], target: number) => {
+  const t = sums(items);
+  return reaches(t.s, t.w, target);
+};
+
+/**
+ * The lowest grade (whole grade, or whole percent) which, given in each of the next `count` works of weight `w`
+ * (1 for a plain mean), makes the average show at least `target`. null = even the best grade isn't enough.
+ */
+export function lowestNeeded(items: Item[], target: number, count: number, scale: Scored, w = 1): number | null {
   const { min, max } = bounds(scale);
-  const sum = values.reduce((a, b) => a + b, 0);
-  for (let g = min; g <= max; g++) if (reaches(sum + g * count, values.length + count, target)) return g;
+  const t = sums(items);
+  for (let g = min; g <= max; g++) if (reaches(t.s + g * w * count, t.w + w * count, target)) return g;
   return null;
 }
 
-/** How many best grades in a row reach `target`: 0 = already there, null = more than `limit`. */
-export function bestNeeded(values: number[], target: number, scale: Scored, limit = 30): number | null {
+/** How many best grades in a row (each of weight `w`) reach `target`: 0 = already there, null = more than `limit`. */
+export function bestNeeded(items: Item[], target: number, scale: Scored, w = 1, limit = 30): number | null {
   const { max } = bounds(scale);
-  const sum = values.reduce((a, b) => a + b, 0);
-  for (let k = 0; k <= limit; k++) if (reaches(sum + max * k, values.length + k, target)) return k;
+  const t = sums(items);
+  for (let k = 0; k <= limit; k++) if (reaches(t.s + max * w * k, t.w + w * k, target)) return k;
   return null;
 }

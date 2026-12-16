@@ -37,7 +37,7 @@ export function Markers({ subject, homework, test, files = 0, evaluations }: Pro
             <span className="visually-hidden"> (kavējums)</span>
           </span>
         ) : (
-          <Grade key={e.id} value={e.value} test={e.lesson?.isTest} size="sm" label={subject} />
+          <Grade key={e.id} value={e.value} test={e.lesson?.isTest} size="sm" label={subject} id={e.id} weighted={e.isWeighted} />
         ),
       )}
     </span>

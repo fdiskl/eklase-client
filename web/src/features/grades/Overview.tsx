@@ -299,7 +299,7 @@ function SubjectRow({ row, fresh, cmp, ratingsPending, onOpen, onGrade }: { row:
                 aria-label={`${j.name}, ${g.lessonType}, ${dayMonthShort(g.date)}: ${g.value}`}
                 className="relative z-10 rounded-lg hover:ring-2 hover:ring-ring pointer-coarse:pointer-events-none"
               >
-                <Grade value={g.value} test={g.isTest} size="sm" />
+                <Grade value={g.value} test={g.isTest} size="sm" id={g.id} weighted={g.isWeighted} />
               </button>
             ))}
           </span>
