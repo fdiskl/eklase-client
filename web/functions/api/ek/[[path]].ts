@@ -127,6 +127,10 @@ export const onRequest: PagesFunction<LinkEnv> = async ({ request, params, env }
     const v = upstream.headers.get(h);
     if (v) headers.set(h, v);
   }
+  // Trace (never logs tokens): what we asked E-klase for and how it answered. Body only for errors.
+  const sent = Object.fromEntries(Object.entries(base).filter(([k]) => k !== "Authorization"));
+  console.log(`[ek] ${request.method} ${url} -> ${upstream.status} ${upstream.headers.get("Content-Type") ?? ""}`, JSON.stringify(sent));
+  if (!upstream.ok) console.log(`[ek] error body: ${(await upstream.clone().text().catch(() => "")).slice(0, 500)}`);
   const res = new Response(upstream.body, { status: upstream.status, headers });
   return withCookies(res, cookies);
 };
