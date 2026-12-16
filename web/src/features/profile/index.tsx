@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AtSign, Bell, CalendarRange, Check, ExternalLink, Link2, LogOut, Phone, Sparkles, UserRound } from "lucide-react";
+import { AtSign, Bell, CalendarRange, Check, ExternalLink, Home, Link2, LogOut, Phone, Pin, Sparkles, UserRound } from "lucide-react";
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
@@ -17,6 +17,9 @@ import { ColorsSetting } from "./Colors";
 import { Group, SettingRow } from "./Settings";
 import { ShortcutsSetting } from "./Shortcuts";
 import { useMedia } from "../../lib/useMedia";
+import { addToHome, isPinned, onHome, togglePin, usePinned } from "./pins";
+import { useLayout } from "../today/layout/store";
+import { toast } from "sonner";
 import type { Link, Links, NotificationSettings, ProfilesByYear, YearProfile } from "./types";
 
 /** "30.07.2027." */
@@ -49,6 +52,7 @@ export default function Profile() {
         {(u) => (
           <>
             <Identity u={u} />
+            <PinnedLinks />
             <div className="grid max-w-[1040px] items-start gap-x-10 gap-y-8 min-[1100px]:grid-cols-2">
               <div className="grid gap-8">
                 <Group title="Iestatījumi">
@@ -290,15 +294,48 @@ function LinkList({ title, items }: { title: string; items: Link[] }) {
 }
 
 function LinkRow({ x }: { x: Link }) {
+  const pinned = isPinned(usePinned(), x);
+  const home = onHome(useLayout(), x);
+  const act = "grid size-11 shrink-0 place-items-center rounded-full hover:bg-accent focus-visible:-outline-offset-2";
   return (
-    <li>
-      <a href={x.url} target="_blank" rel="noopener noreferrer" className="flex min-h-13 items-center gap-3 px-4 py-2 hover:bg-accent focus-visible:-outline-offset-2">
+    <li className="flex items-center pr-1">
+      <a href={x.url} target="_blank" rel="noopener noreferrer" className="flex min-h-13 min-w-0 flex-1 items-center gap-3 px-4 py-2 hover:bg-accent focus-visible:-outline-offset-2">
         <span className="min-w-0 flex-1 font-medium wrap-anywhere">{x.name.trim()}</span>
         <span className="hidden max-w-[34%] truncate text-sm text-muted-foreground sm:inline">{host(x.url)}</span>
         <ExternalLink aria-hidden size={16} className="shrink-0 text-muted-foreground" />
         <span className="sr-only">(atveras jaunā cilnē)</span>
       </a>
+      <button type="button" className={cn(act, pinned ? "text-primary" : "text-muted-foreground")} aria-pressed={pinned} aria-label={pinned ? "Atspraust no profila" : "Piespraust profilam"} onClick={() => togglePin(x)}>
+        <Pin aria-hidden size={18} className={pinned ? "fill-current" : ""} />
+      </button>
+      <button
+        type="button"
+        className={cn(act, home ? "text-primary" : "text-muted-foreground")}
+        aria-label={home ? "Jau galvenajā lapā" : "Pievienot galvenajai lapai"}
+        disabled={home}
+        onClick={() => {
+          addToHome(x);
+          toast.success("Pievienota galvenajai lapai");
+        }}
+      >
+        <Home aria-hidden size={18} />
+      </button>
     </li>
+  );
+}
+
+/** Pinned links, right under the name so they're the first thing on the Profile tab. */
+function PinnedLinks() {
+  const pins = usePinned();
+  if (!pins.length) return null;
+  return (
+    <div className="mb-8 max-w-[1040px]">
+      <Group title="Piespraustās saites">
+        {pins.map((x) => (
+          <LinkRow key={x.url} x={{ ...x, isSingleSignOn: false }} />
+        ))}
+      </Group>
+    </div>
   );
 }
 
