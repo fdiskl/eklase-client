@@ -158,8 +158,8 @@ export function ekUpload<T>(path: string, form: FormData, onProgress: (p: number
 }
 
 /** GET a binary file (attachments, PDF reports) with its file name from Content-Disposition. */
-export async function fetchFile(path: string, params?: Params, fallbackName = "fails", signal?: AbortSignal): Promise<{ blob: Blob; name: string }> {
-  const res = await request(path, params, signal ? { signal } : undefined);
+export async function fetchFile(path: string, params?: Params, fallbackName = "fails", signal?: AbortSignal, headers?: Record<string, string>): Promise<{ blob: Blob; name: string }> {
+  const res = await request(path, params, signal || headers ? { signal, headers } : undefined);
   const blob = await res.blob();
   const cd = res.headers.get("Content-Disposition") ?? "";
   const m = /filename\*=UTF-8''([^;]+)|filename="?([^";]+)"?/i.exec(cd);
@@ -178,10 +178,10 @@ export function saveBlob(blob: Blob, name: string) {
  * Telegram's webviews ignore blob downloads; Telegram saves a file itself, from a URL it fetches without our cookies.
  * The proxy gives a short-lived link to just this file (`x-link`). Null if this deployment can't make links.
  */
-async function telegramSave(path: string, params: Params | undefined, name: string): Promise<boolean> {
+async function telegramSave(path: string, params: Params | undefined, name: string, headers?: Record<string, string>): Promise<boolean> {
   let link: { url: string; name?: string };
   try {
-    link = (await (await request(path, params, { headers: { "x-link": "1" } })).json()) as typeof link;
+    link = (await (await request(path, params, { headers: { ...headers, "x-link": "1" } })).json()) as typeof link;
   } catch (e) {
     if (e instanceof ApiError && e.type === "LinksDisabled") return false;
     throw e;
@@ -197,9 +197,9 @@ export async function saveFile(path: string, params: Params | undefined, blob: B
 }
 
 /** GET a binary file and hand it to the browser. */
-export async function download(path: string, params?: Params, fallbackName = "fails") {
-  if (canDownloadFiles() && (await telegramSave(path, params, fallbackName))) return;
-  const { blob, name } = await fetchFile(path, params, fallbackName);
+export async function download(path: string, params?: Params, fallbackName = "fails", headers?: Record<string, string>) {
+  if (canDownloadFiles() && (await telegramSave(path, params, fallbackName, headers))) return;
+  const { blob, name } = await fetchFile(path, params, fallbackName, undefined, headers);
   saveBlob(blob, name);
 }
 

@@ -1,10 +1,12 @@
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Download, Ellipsis } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { download } from "../../lib/api";
+import { download, ek, getProfile } from "../../lib/api";
+import type { ProfilesByYear } from "../profile/types";
 import { addDays, dayMonthShort, isoDate, plural } from "../../lib/format";
 import { useGradesSeen } from "../../lib/local";
 import { useSubjectColors } from "../../lib/subjects";
@@ -359,8 +361,15 @@ function Menu({ p, sort, setSort }: { p: PeriodOption; sort: SortKey; setSort: (
   // E-klase's own report button asks for the whole school year, 1 Sep to 31 Aug, whatever period is selected here.
   const startYear = Number(p.from.slice(0, 4)) - (Number(p.from.slice(5, 7)) < 9 ? 1 : 0);
   const range = { from: `${startYear}-09-01`, to: `${startYear + 1}-08-31` };
+  const qc = useQueryClient();
+  // E-klase's own site always names the profile for this report; without it the endpoint answers 500. With the
+  // current year selected the app keeps no profile (the default applies), so ask which one that is.
+  const identity = async (): Promise<Record<string, string>> => {
+    const sel = getProfile() ?? (await qc.fetchQuery({ queryKey: ["profile", "by-year"], queryFn: () => ek<ProfilesByYear>("/user/profiles/by-year"), staleTime: 10 * 60_000 })).defaultProfile;
+    return sel ? { "x-profile-id": String(sel.profileId), "x-class-id": String(sel.classId) } : {};
+  };
   const pdf = () =>
-    toast.promise(download("/evaluation-reports", range, `atzimes-${range.from}-${range.to}.pdf`), {
+    toast.promise(identity().then((h) => download("/evaluation-reports", range, `atzimes-${range.from}-${range.to}.pdf`, h)), {
       loading: "Gatavo atzīmju izrakstu…",
       success: "Atzīmju izraksts lejupielādēts.",
       error: (e) => `Neizdevās lejupielādēt: ${errorMessage(e)}`,

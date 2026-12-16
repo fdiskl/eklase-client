@@ -26,6 +26,7 @@ export interface ProfilesByYear {
     profiles: YearProfile[] | null;
     inactiveProfiles?: YearProfile[] | null;
   }[] | null;
+  defaultProfile?: { profileId: string; classId: number } | null;
 }
 
 export interface Link {
