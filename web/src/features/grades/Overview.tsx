@@ -356,8 +356,11 @@ function Recent({ rows, settled, onOpen }: { rows: RowData[]; settled: boolean; 
 // ---------------------------------------------------------------- menu
 
 function Menu({ p, sort, setSort }: { p: PeriodOption; sort: SortKey; setSort: (k: SortKey) => void }) {
+  // E-klase's own report button asks for the whole school year, 1 Sep to 31 Aug, whatever period is selected here.
+  const startYear = Number(p.from.slice(0, 4)) - (Number(p.from.slice(5, 7)) < 9 ? 1 : 0);
+  const range = { from: `${startYear}-09-01`, to: `${startYear + 1}-08-31` };
   const pdf = () =>
-    toast.promise(download("/evaluation-reports", { from: p.from, to: p.to }, `atzimes-${p.from}-${p.to}.pdf`), {
+    toast.promise(download("/evaluation-reports", range, `atzimes-${range.from}-${range.to}.pdf`), {
       loading: "Gatavo atzīmju izrakstu…",
       success: "Atzīmju izraksts lejupielādēts.",
       error: (e) => `Neizdevās lejupielādēt: ${errorMessage(e)}`,
