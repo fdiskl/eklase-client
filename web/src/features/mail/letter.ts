@@ -67,21 +67,11 @@ export function dedupe(list: DraftRecipient[]): DraftRecipient[] {
   return list.filter((r) => !seen.has(String(r.id)) && seen.add(String(r.id)));
 }
 
-// ---- Plain text <-> HTML ----
-
-const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-
-/** Blank lines separate paragraphs, single line breaks become <br>. */
-export const textToHtml = (text: string) =>
-  text
-    .replace(/\r\n?/g, "\n")
-    .split("\n\n")
-    .map((p) => `<p>${escape(p).replace(/\n/g, "<br>")}</p>`)
-    .join("");
+// ---- HTML -> plain text ----
 
 const BLOCKS = new Set(["P", "DIV", "LI", "UL", "OL", "H1", "H2", "H3", "H4", "H5", "H6", "BLOCKQUOTE", "TABLE", "TR"]);
 
-/** Text of a draft for editing. Reverses `textToHtml` exactly; other markup is flattened. */
+/** Plain text of a body, for the length limit and the "is it empty" check before the editor reports its own. */
 export function htmlToText(html: string): string {
   const blockText = (el: Node): string => {
     const parts: string[] = [];
@@ -108,10 +98,6 @@ export function htmlToText(html: string): string {
   return blockText(new DOMParser().parseFromString(html, "text/html").body);
 }
 
-/** True if editing as plain text would lose something. */
-export const hasFormatting = (html: string) =>
-  !!new DOMParser().parseFromString(html, "text/html").body.querySelector(":not(p):not(br)");
-
 // ---- Requests ----
 
 export interface Letter {
@@ -126,7 +112,8 @@ export interface Letter {
 /**
  * Save as a draft; returns the draft's id. A reply or forward is created with an empty body first, like the official
  * app does: E-klase may put the quoted history into the body it stores on creation, and the PUT replaces it with
- * the user's own text. The history itself is tied to the message by previousMessageId and never sent from here.
+ * the user's own text; a new letter is PUT once more as well, so a send always follows a PUT of the same letter, as in
+ * the official app. The history itself is tied to the message by previousMessageId and never sent from here.
  */
 export async function saveDraft(id: number | null, letter: Letter, onCreated: (id: number) => void): Promise<number> {
   if (id === null) {
@@ -134,7 +121,6 @@ export async function saveDraft(id: number | null, letter: Letter, onCreated: (i
     const created = await ekWrite<{ id: number }>("POST", "/mail/messages", fresh ? letter : { ...letter, body: EMPTY });
     if (!created?.id) throw new ApiError(502, "Draft was created without an id");
     onCreated(created.id);
-    if (fresh) return created.id;
     id = created.id;
   }
   await ekWrite("PUT", `/mail/messages/${id}`, letter);

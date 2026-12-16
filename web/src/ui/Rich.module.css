@@ -9,3 +9,5 @@
 .rich img { height: auto; border-radius: var(--r-sm); }
 .rich table { border-collapse: collapse; max-width: 100%; display: block; overflow-x: auto; }
 .rich td, .rich th { border: 1px solid var(--rule); padding: 4px 8px; }
+/* Composer (TipTap) placeholder. */
+.rich :global(p.is-editor-empty:first-child)::before { content: attr(data-placeholder); float: left; height: 0; pointer-events: none; opacity: 0.5; }

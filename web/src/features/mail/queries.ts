@@ -120,9 +120,10 @@ export function useRecipients(m: MailMessage | undefined) {
   });
 }
 
-/** Everyone the user may write to, by group. Loaded when the recipient picker opens. */
-export function useRecipientGroups(studyYearId: number | undefined, enabled: boolean) {
-  const on = enabled && studyYearId !== undefined;
+/** Everyone the user may write to, by group. Loaded as soon as the composer opens, so the list is ready when the
+ * recipient picker is. Kept for the session (staleTime: Infinity). */
+export function useRecipientGroups(studyYearId: number | undefined) {
+  const on = studyYearId !== undefined;
   const groups = useQuery({
     queryKey: ["mail", "groups", studyYearId],
     enabled: on,

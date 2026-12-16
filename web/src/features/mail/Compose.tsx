@@ -5,16 +5,17 @@ import { useBlocker, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Progress } from "@/components/ui/progress";
-import { Textarea } from "@/components/ui/textarea";
-import { ApiError, AuthError, isUncertain } from "../../lib/api";
+import { ApiError, AuthError, ek, isUncertain } from "../../lib/api";
 import { fileSize } from "../../lib/format";
 import { useUser } from "../../lib/queries";
 import { cn } from "@/lib/utils";
 import { Button } from "../../ui/Controls";
 import { Modal } from "../../ui/Modal";
-import { hasFormatting, htmlToText, MAX_BODY, saveDraft, sendDraft, storeBackup, textToHtml, type ComposeSeed, type Letter } from "./letter";
+import { Editor, type EditorHandle } from "./Editor";
+import { htmlToText, MAX_BODY, saveDraft, sendDraft, storeBackup, type ComposeSeed, type Letter } from "./letter";
 import { QuotedMessage } from "./Message";
 import { useMessage } from "./queries";
+import type { MailMessage } from "./types";
 import { RecipientPicker } from "./RecipientPicker";
 import { useUploads } from "./useUploads";
 
@@ -56,10 +57,10 @@ export function Compose({ seed, onClose }: { seed: ComposeSeed; onClose: () => v
   const navigate = useNavigate();
   const user = useUser().data?.userPublicId ?? "";
 
-  const [original] = useState(() => ({ html: seed.html, text: htmlToText(seed.html), formatted: hasFormatting(seed.html) }));
   const [recipients, setRecipients] = useState(seed.recipients);
   const [subject, setSubject] = useState(seed.subject);
-  const [text, setText] = useState(original.text);
+  const [html, setHtml] = useState(seed.html);
+  const [text, setText] = useState(() => htmlToText(seed.html));
   const uploads = useUploads(seed.attachments);
   const [checked, setChecked] = useState(false); // "Nosūtīt" was pressed: show what's missing
   const [busy, setBusy] = useState<"save" | "send" | null>(null);
@@ -70,12 +71,11 @@ export function Compose({ seed, onClose }: { seed: ComposeSeed; onClose: () => v
   const draftId = useRef(seed.draftId);
   const fileInput = useRef<HTMLInputElement>(null);
   const subjectInput = useRef<HTMLInputElement>(null);
-  const bodyInput = useRef<HTMLTextAreaElement>(null);
+  const bodyInput = useRef<EditorHandle>(null);
 
   const letter: Letter = {
     subject,
-    // Untouched drafts keep their original markup.
-    body: text === original.text ? original.html : textToHtml(text),
+    body: html,
     previousMessageId: seed.previousMessageId,
     messageType: seed.messageType,
     recipients,
@@ -136,6 +136,27 @@ export function Compose({ seed, onClose }: { seed: ComposeSeed; onClose: () => v
     for (const k of ["ids", "list", "message"]) void qc.invalidateQueries({ queryKey: ["mail", k] });
   };
 
+  /** Show the sent letter at once: out of Melnraksti, on top of Nosūtītās. Then reload both from E-klase, again a
+   * moment later in case it was still moving the message. */
+  const afterSend = (id: number) => {
+    qc.setQueryData<number[]>(["mail", "ids", "standardType_fmft_drafts"], (l) => l?.filter((x) => x !== id));
+    qc.setQueryData<number[]>(["mail", "ids", "standardType_fmft_sent"], (l) => (l && !l.includes(id) ? [id, ...l] : l));
+    qc.removeQueries({ queryKey: ["mail", "message", id] });
+    refreshFolders();
+    setTimeout(refreshFolders, 2500);
+  };
+
+  /** After an unclear answer to the send request: a draft that went out no longer carries `draft`. */
+  const wasSent = async (id: number) => {
+    await new Promise((r) => setTimeout(r, 1500));
+    try {
+      const m = await ek<MailMessage | null>(`/mail/messages/${id}`);
+      return !!m && !m.draft && !!(m.recipientsData || m.authorName);
+    } catch {
+      return false;
+    }
+  };
+
   const store = async () => {
     const id = await saveDraft(draftId.current, letter, (created) => (draftId.current = created));
     setSaved(snapshot);
@@ -176,13 +197,19 @@ export function Compose({ seed, onClose }: { seed: ComposeSeed; onClose: () => v
     setProblem(null);
     let sending = false;
     try {
-      // E-klase sends a stored draft, so store the latest text first. If sending fails, it stays in Melnraksti.
-      const id = draftId.current === null || dirty ? await store() : draftId.current;
+      // E-klase sends a stored draft, so store the latest version first (always, like the official app: create, PUT,
+      // then send). If sending fails, it stays in Melnraksti.
+      const id = await store();
       sending = true;
-      await sendDraft(id, letter);
+      try {
+        await sendDraft(id, letter);
+      } catch (e) {
+        // E-klase has been seen answering 500 to a send it carried out: look before calling it a failure.
+        if (!(isUncertain(e) && (await wasSent(id)))) throw e;
+      }
       done.current = true;
       toast.success("Vēstule nosūtīta");
-      refreshFolders();
+      afterSend(id);
       lock.current = false;
       close();
     } catch (e) {
@@ -271,16 +298,17 @@ export function Compose({ seed, onClose }: { seed: ComposeSeed; onClose: () => v
               className="min-h-9 min-w-0 flex-1 bg-transparent font-medium outline-none pointer-coarse:min-h-11"
             />
           </Field>
-          <Textarea
+          <Editor
             ref={bodyInput}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
+            html={html}
+            onChange={(h, t) => {
+              setHtml(h);
+              setText(t);
+            }}
+            onFiles={uploads.add}
             disabled={!!busy}
-            aria-label="Vēstules teksts"
-            aria-invalid={checked && !!missing.body}
-            aria-describedby="mail-body-note"
-            placeholder="Raksti vēstuli šeit"
-            className="min-h-56 resize-none rounded-none border-0 bg-transparent px-0 py-4 text-base leading-relaxed shadow-none focus-visible:ring-0 sm:min-h-72 md:text-base dark:bg-transparent"
+            invalid={checked && !!missing.body}
+            describedBy="mail-body-note"
           />
           <div id="mail-body-note" className="text-sm">
             {((checked && missing.body) || tooLong) && <p className="text-destructive">{missing.body}</p>}
@@ -289,7 +317,6 @@ export function Compose({ seed, onClose }: { seed: ComposeSeed; onClose: () => v
                 {text.length} no {MAX_BODY} rakstzīmēm
               </p>
             )}
-            {original.formatted && <p className="text-muted-foreground">Melnrakstā ir noformējums (piemēram, saraksts vai saite). Ja mainīsi tekstu, tas kļūs par vienkāršu tekstu.</p>}
           </div>
         </div>
 

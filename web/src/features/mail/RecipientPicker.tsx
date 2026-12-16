@@ -29,7 +29,7 @@ export function RecipientPicker({ value, onChange, invalid, disabled }: Props) {
   const [search, setSearch] = useState("");
   const [groupId, setGroupId] = useState<number | null>(null);
   const year = useUser().data?.studyYearId;
-  const { groups, members } = useRecipientGroups(year, open);
+  const { groups, members } = useRecipientGroups(year);
 
   const list = (groups.data ?? []).map((g, i) => ({ ...g, q: members[i] }));
   const group = list.find((g) => g.id === groupId);
