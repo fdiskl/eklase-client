@@ -1,8 +1,10 @@
-// Saves the synced stores (theme, Today layout) to the account via /api/prefs and restores them on another device.
-// localStorage stays the source the UI reads, so everything works offline and before the server answers. Per key the
-// newest write wins; the time of the last local change is kept in `ek.syncTimes`. Failures are silent: the next
-// change or login retries.
-import { adopt, onLocalWrite, syncedKeys } from "./store";
+// Saves the synced stores (theme, Today layout, widget contents) to the account via /api/prefs and restores them on
+// another device. localStorage stays the source the UI reads, so everything works offline and before the server
+// answers. Per key the newest write wins, except stores with `merge` (store.ts), which combine both sides; the time of
+// the last local change is kept in `ek.syncTimes`. Pulls happen at login, when the app comes back to the foreground and
+// every minute while it's visible; pending uploads are flushed when it's hidden. Failures are silent: the next change,
+// pull or login retries.
+import { adopt, mergeRemote, onLocalWrite, syncedKeys } from "./store";
 import { applyAppearance } from "./theme";
 import { embedHeaders } from "./telegram";
 
@@ -17,13 +19,15 @@ const times = (): Record<string, number> => {
 const setTime = (key: string, t: number) => localStorage.setItem(TIMES, JSON.stringify({ ...times(), [key]: t }));
 
 let enabled = false; // only while logged in
-const timers = new Map<string, ReturnType<typeof setTimeout>>();
+/** Uploads waiting for the user to pause typing, by key. */
+const pending = new Map<string, { timer: ReturnType<typeof setTimeout>; raw: string; t: number }>();
 
-async function push(key: string, v: string, t: number) {
+async function push(key: string, v: string, t: number, keepalive = false) {
   await fetch("/api/prefs", {
     method: "PUT",
     headers: { "Content-Type": "application/json", ...embedHeaders() },
     body: JSON.stringify({ key, v, t }),
+    keepalive,
   }).catch(() => {});
 }
 
@@ -31,13 +35,30 @@ onLocalWrite((key, raw) => {
   const t = Date.now();
   setTime(key, t);
   if (!enabled) return;
-  clearTimeout(timers.get(key));
-  timers.set(key, setTimeout(() => void push(key, raw, t), 800));
+  clearTimeout(pending.get(key)?.timer);
+  pending.set(key, {
+    raw,
+    t,
+    timer: setTimeout(() => {
+      pending.delete(key);
+      void push(key, raw, t);
+    }, 800),
+  });
 });
 
-/** Call once after login: adopt newer server values, upload local ones the server lacks or has older. */
-export async function syncPrefs() {
-  enabled = true;
+/** Send what's waiting now (the page is being hidden or closed). */
+function flush() {
+  pending.forEach(({ timer, raw, t }, key) => {
+    clearTimeout(timer);
+    void push(key, raw, t, true);
+  });
+  pending.clear();
+}
+
+let pulling: Promise<void> | null = null;
+let lastPull = 0;
+
+async function pull() {
   let remote: Record<string, { v: string; t: number }>;
   try {
     const res = await fetch("/api/prefs", { headers: embedHeaders() });
@@ -46,15 +67,24 @@ export async function syncPrefs() {
   } catch {
     return;
   }
+  if (!enabled) return;
   const local = times();
   let changed = false;
   for (const key of syncedKeys()) {
     const r = remote[key], lt = local[key] ?? 0;
-    if (r && r.t > lt) {
+    const merged = r ? mergeRemote(key, r.v) : null;
+    if (merged !== null) {
+      // Both sides are in the merged value: upload it if the server lacks some of it.
+      if (merged !== r!.v) {
+        const t = Date.now();
+        setTime(key, t);
+        void push(key, merged, t);
+      } else setTime(key, Math.max(lt, r!.t));
+    } else if (r && r.t > lt) {
       adopt(key, r.v);
       setTime(key, r.t);
       changed = true;
-    } else if (lt > (r?.t ?? 0)) {
+    } else if (lt > (r?.t ?? 0) && !pending.has(key)) {
       const raw = localStorage.getItem(key);
       if (raw) void push(key, raw, lt);
     }
@@ -62,8 +92,50 @@ export async function syncPrefs() {
   if (changed) applyAppearance();
 }
 
+/** Fetch the account's values and merge them in; concurrent calls share one request. */
+function syncNow(minGap = 0) {
+  if (!enabled || pulling || Date.now() - lastPull < minGap) return pulling ?? Promise.resolve();
+  lastPull = Date.now();
+  pulling = pull().finally(() => (pulling = null));
+  return pulling;
+}
+
+const POLL = 60_000;
+let poll: ReturnType<typeof setInterval> | undefined;
+const onVisibility = () => {
+  if (document.visibilityState === "hidden") flush();
+  else void syncNow(10_000);
+};
+const onOnline = () => void syncNow();
+const onPageHide = () => flush();
+/** Another tab changed a synced store: show its value here too (that tab uploads it). */
+const onStorage = (e: StorageEvent) => {
+  if (e.key && e.newValue !== null && syncedKeys().includes(e.key)) {
+    adopt(e.key, e.newValue);
+    if (e.key === "ek.appearance") applyAppearance();
+  }
+};
+
+/** Call once after login: adopt newer server values, upload local ones the server lacks or has older, keep watching. */
+export async function syncPrefs() {
+  if (!enabled) {
+    enabled = true;
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("storage", onStorage);
+    poll = setInterval(() => document.visibilityState === "visible" && void syncNow(POLL / 2), POLL);
+  }
+  await syncNow();
+}
+
 export const stopSync = () => {
   enabled = false;
-  timers.forEach(clearTimeout);
-  timers.clear();
+  pending.forEach(({ timer }) => clearTimeout(timer));
+  pending.clear();
+  clearInterval(poll);
+  document.removeEventListener("visibilitychange", onVisibility);
+  window.removeEventListener("online", onOnline);
+  window.removeEventListener("pagehide", onPageHide);
+  window.removeEventListener("storage", onStorage);
 };

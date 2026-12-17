@@ -103,7 +103,7 @@ export function BlockSettings({ block, columns, onChange, onClose, onRemove, onD
             </Field>
           )}
 
-          {(def.options ?? []).map((o) => (
+          {(def.options ?? []).filter((o) => !(o.kind === "text" && o.hidden)).map((o) => (
             <OptionField key={o.key} o={o} value={optionOf(def, block, o.key)} onChange={(v) => onChange({ options: { ...block.options, [o.key]: v } })} />
           ))}
 

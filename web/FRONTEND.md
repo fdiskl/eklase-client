@@ -50,6 +50,13 @@ carry the colour and everything else stays quiet.
   (`blocks/core.tsx` = the original modules, `blocks/extra.tsx` = the rest). A block reads page data with `useToday()`,
   wraps itself in `<Module>` (which applies the user's title/frame/fold) and, when empty, returns null, or
   `<EmptyBlock>` while `editing`.
+- **Widgets** (`blocks/widgets.tsx`): Piezīme (note) and Darāmie darbi (to-do list) are written on the board itself.
+  Their contents are not in the layout but in `features/today/widgets.ts` (`ek.widgets`, by block id), a synced store
+  with `merge`: notes keep the newest text, to-do items merge one by one (newest change wins, deletions are tombstones
+  for 60 days). Notes from before keep their old `options.text` as a fallback until edited.
+- **Sync** (`src/lib/sync.ts`, `functions/api/prefs.ts`, D1): stores made with `store(key, v, { sync: true })` follow
+  the account; add the key to `KEYS` in `prefs.ts` with a size cap. Pulls at login, on returning to the app and every
+  minute while visible; pending uploads flush when the page is hidden. Give `merge` to stores two devices may edit at once.
 - **Modals, not side panels**: all detail views open in `<Modal>` (`src/ui/Modal.tsx`). Toasts: `toast()` from `sonner`. Open state lives in the URL where it
   should be shareable (`?g=` grade, `/profile#zvani`). Pages that show `LessonSheet` also mount `<GradeSheet />`.
 - **Wrappers** in `src/ui`: `Page` (`wide` = full window), `Card`, `Row/Ruled`, `Segmented`, `Button`, `Mark`, `Tag`, `Grade`, `Query`.

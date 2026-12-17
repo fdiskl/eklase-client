@@ -205,7 +205,7 @@ function Board() {
     <div className="border-y bg-muted/60">
       <Section
         title="Sākumlapa, kā tev ērtāk"
-        text="Šodienas lapa sastāv no blokiem: stundas, mājasdarbi, atzīmes, pārbaudes darbi, pasts, kavējumi, pulkstenis, piezīmes un citi. Velc tos citā secībā, maini izskatu, platumu un kolonnu skaitu, vai sāc no gatava izkārtojuma."
+        text="Šodienas lapa sastāv no blokiem: stundas, mājasdarbi, atzīmes, pārbaudes darbi, pasts, kavējumi, pulkstenis, piezīmes, darāmo darbu saraksti un citi. Tavas piezīmes un saraksti ir redzami visās tavās ierīcēs. Velc tos citā secībā, maini izskatu, platumu un kolonnu skaitu, vai sāc no gatava izkārtojuma."
         aside={
           // Every preset is laid out in the same cell, the others hidden, so the frame keeps the tallest one's height
           // and the page doesn't jump when switching.
