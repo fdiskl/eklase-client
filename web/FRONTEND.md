@@ -18,6 +18,10 @@ API reference: `../docs/API.md`. Sample responses (personal data, git-ignored) l
 - `src/ui/` — shared components: `Grade`, `Page`/`Section`, `Ruled`/`Row`, `Rich`/`Attachments`,
   `Loading`/`Empty`/`ErrorState`/`Query`, `Modal`, `Segmented`/`Button`/`Mark`/`Tag`/`Chevron`.
 - `src/app/` — shell, nav, login, routes. `src/features/<name>/index.tsx` default-exports each page.
+- `src/app/Landing.tsx` — signed out on a desktop browser (≥900px, not Telegram), Login shows this landing page (lazy
+  chunk, preloaded from main.tsx so the bare form never flashes first) with the form in its hero; phones and Telegram get the form alone. Its theme picker calls `setAppearance` (the
+  choice is kept and syncs after login); its board copies the Today `PRESETS` (keep in step); number keys light up the
+  matching `NAV` row. Update it when a section gains something worth telling.
 - Routes are `/`, `/diary/*`, `/grades/*`, `/tests/*`, `/attendance/*`, `/mail/*`, `/profile/*`, so a feature may use
   nested `<Routes>` or search params for sub-views (keep URLs shareable: selected week, message id, subject).
 
