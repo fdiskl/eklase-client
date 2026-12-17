@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import App from "./app/App";
+import { preloadLanding } from "./app/Login";
 import { preloadChunk } from "./app/preload";
 import { persistOptions } from "./lib/persist";
 import { queryClient } from "./lib/queries";
@@ -27,6 +28,8 @@ await initTelegram();
 
 // Download this page's code while App checks the session (/user), instead of after it.
 void preloadChunk(location.pathname);
+// On desktop, also the landing page shown when signed out (small; saves a flash of the bare form).
+preloadLanding();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

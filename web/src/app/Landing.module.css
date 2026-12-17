@@ -1,0 +1,18 @@
+/* The landing page (desktop, signed out). Colours are theme tokens, so it follows the theme picked on it. */
+
+.hero {
+  font-size: clamp(3rem, 5.2vw, 4.5rem);
+  line-height: 0.98;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  max-width: 11ch;
+  text-wrap: balance;
+}
+
+.h2 {
+  font-size: var(--t-2xl);
+  line-height: 1.05;
+  font-weight: 760;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}

@@ -1,16 +1,49 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { CircleAlert, Eye, EyeOff } from "lucide-react";
-import { useId, useState, type FormEvent } from "react";
+import { lazy, Suspense, useId, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 import { login } from "../lib/api";
+import { inTelegram } from "../lib/telegram";
+import { useMedia } from "../lib/useMedia";
 import { BrandMark } from "./Shell";
 
+// Only desktop browsers download the landing page. main.tsx starts the download at startup (preloadLanding), while
+// /user is checked, so a signed-out reload doesn't show the bare form first and then swap in the landing page.
+let landing: ReturnType<typeof importLanding> | null = null;
+const importLanding = () => import("./Landing");
+const loadLanding = () => (landing ??= importLanding());
+const Landing = lazy(loadLanding);
+const wantsLanding = () => matchMedia("(min-width: 900px)").matches && !inTelegram();
+export const preloadLanding = () => void (wantsLanding() && loadLanding());
+
 /** Squared exercise-book paper behind the form. */
-const PAPER = { backgroundImage: "linear-gradient(var(--rule) 1px, transparent 1px), linear-gradient(90deg, var(--rule) 1px, transparent 1px)", backgroundSize: "var(--grid-size) var(--grid-size)" };
+export const PAPER = { backgroundImage: "linear-gradient(var(--rule) 1px, transparent 1px), linear-gradient(90deg, var(--rule) 1px, transparent 1px)", backgroundSize: "var(--grid-size) var(--grid-size)" };
+
+/** The username field's id, so the landing page can jump to it. */
+export const LOGIN_FIELD = "login-user";
 
 export function Login() {
+  // Desktop browsers get the landing page with the form in it; phones and Telegram open straight to the form.
+  const wide = useMedia("(min-width: 900px)") && !inTelegram();
+  const alone = (
+    <div className="flex min-h-dvh flex-col items-center justify-center px-4 py-8" style={PAPER}>
+      <LoginCard />
+    </div>
+  );
+  if (!wide) return alone;
+  return (
+    // Still downloading (a slow network): the bare page, never the form that would then be swapped out.
+    <Suspense fallback={<div className="min-h-dvh bg-background" />}>
+      <Landing form={<LoginCard inLanding />} />
+    </Suspense>
+  );
+}
+
+/** The sign-in form. On the landing page the page itself carries the name, so the card only asks to sign in. */
+function LoginCard({ inLanding }: { inLanding?: boolean }) {
   const qc = useQueryClient();
   const id = useId();
   const [username, setUsername] = useState("");
@@ -40,50 +73,57 @@ export function Login() {
   const invalid = { "aria-invalid": !!error, "aria-describedby": error ? `${id}-error` : undefined };
 
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center px-4 py-8" style={PAPER}>
-      <main className="w-full max-w-[408px] rounded-2xl border bg-card p-6 shadow-(--shadow-pop) min-[480px]:p-8">
-        <BrandMark className="size-11 rounded-xl text-2xl" />
-        <h1 className="mt-5">Dienasgrāmata</h1>
-        <p className="mt-2 text-muted-foreground">Stundas, atzīmes, mājasdarbi un pasts <span className="whitespace-nowrap">no E-klases.</span></p>
+    <main className={cn("w-full max-w-[408px] rounded-2xl border bg-card p-6 shadow-(--shadow-pop) min-[480px]:p-8", inLanding && "max-w-none")}>
+      {inLanding ? (
+        <>
+          <h2 className="text-[length:var(--t-lg)]">Pieslēdzies</h2>
+          <p className="mt-1.5 text-muted-foreground">Ar to pašu lietotājvārdu un paroli kā <span className="whitespace-nowrap">e-klase.lv</span>.</p>
+        </>
+      ) : (
+        <>
+          <BrandMark className="size-11 rounded-xl text-2xl" />
+          <h1 className="mt-5">Dienasgrāmata</h1>
+          <p className="mt-2 text-muted-foreground">Stundas, atzīmes, mājasdarbi un pasts <span className="whitespace-nowrap">no E-klases.</span></p>
+        </>
+      )}
 
-        <form onSubmit={submit} className="mt-7 grid gap-5" noValidate>
-          <div className="grid gap-2">
-            <Label htmlFor={`${id}-user`}>Lietotājvārds</Label>
-            <Input id={`${id}-user`} className="h-11 md:text-base" autoComplete="username" autoCapitalize="none" spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} {...invalid} />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor={`${id}-pass`}>Parole</Label>
-            <div className="relative">
-              <Input id={`${id}-pass`} className="h-11 pr-12 md:text-base" type={shown ? "text" : "password"} autoComplete="current-password" autoCapitalize="none" spellCheck={false} value={password} onChange={(e) => setPassword(e.target.value)} {...invalid} />
-              <Button variant="ghost" size="icon" type="button" className="absolute inset-y-0 right-0 h-11 w-11 text-muted-foreground" aria-label="Rādīt paroli" aria-pressed={shown} onClick={() => setShown(!shown)}>
-                {shown ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
-              </Button>
-            </div>
-          </div>
-          {error && (
-            <p id={`${id}-error`} className="flex items-start gap-2 text-sm text-destructive" role="alert">
-              <CircleAlert aria-hidden size={16} className="mt-0.5 shrink-0" />
-              {error}
-            </p>
-          )}
-          <Button type="submit" size="lg" disabled={busy} className="h-11 text-base">
-            {busy ? "Pieslēdzas…" : "Pieslēgties"}
-          </Button>
-        </form>
-
-        <Button variant="link" className="mt-4 h-11 px-0 text-muted-foreground" aria-expanded={help} aria-controls={`${id}-help`} onClick={() => setHelp(!help)}>
-          Neizdodas pieslēgties?
-        </Button>
-        <div id={`${id}-help`} hidden={!help}>
-          <div className="grid gap-3 rounded-lg bg-muted p-4 text-sm">
-            <p>Lietotājvārds ir tas pats, ko izmanto e-klase.lv. Skolēniem un vecākiem tas parasti ir skolēna personas kods (xxxxxx-xxxxx).</p>
-            <p>
-              Jaunu paroli var saņemt, nosūtot SMS <b>EK xxxxxx-xxxxx</b> uz <b>1800</b> no telefona, kas reģistrēts E-klasē.
-            </p>
+      <form onSubmit={submit} className={cn("grid gap-5", inLanding ? "mt-6" : "mt-7")} noValidate>
+        <div className="grid gap-2">
+          <Label htmlFor={LOGIN_FIELD}>Lietotājvārds</Label>
+          <Input id={LOGIN_FIELD} className="h-11 md:text-base" autoComplete="username" autoCapitalize="none" spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} {...invalid} />
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor={`${id}-pass`}>Parole</Label>
+          <div className="relative">
+            <Input id={`${id}-pass`} className="h-11 pr-12 md:text-base" type={shown ? "text" : "password"} autoComplete="current-password" autoCapitalize="none" spellCheck={false} value={password} onChange={(e) => setPassword(e.target.value)} {...invalid} />
+            <Button variant="ghost" size="icon" type="button" className="absolute inset-y-0 right-0 h-11 w-11 text-muted-foreground" aria-label="Rādīt paroli" aria-pressed={shown} onClick={() => setShown(!shown)}>
+              {shown ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+            </Button>
           </div>
         </div>
-        <p className="mt-4 border-t pt-4 text-xs text-muted-foreground">Neoficiāls E-klases klients. Parole tiek nosūtīta tikai uz auth.e-klase.lv.</p>
-      </main>
-    </div>
+        {error && (
+          <p id={`${id}-error`} className="flex items-start gap-2 text-sm text-destructive" role="alert">
+            <CircleAlert aria-hidden size={16} className="mt-0.5 shrink-0" />
+            {error}
+          </p>
+        )}
+        <Button type="submit" size="lg" disabled={busy} className="h-11 text-base">
+          {busy ? "Pieslēdzas…" : "Pieslēgties"}
+        </Button>
+      </form>
+
+      <Button variant="link" className="mt-4 h-11 px-0 text-muted-foreground" aria-expanded={help} aria-controls={`${id}-help`} onClick={() => setHelp(!help)}>
+        Neizdodas pieslēgties?
+      </Button>
+      <div id={`${id}-help`} hidden={!help}>
+        <div className="grid gap-3 rounded-lg bg-muted p-4 text-sm">
+          <p>Lietotājvārds ir tas pats, ko izmanto e-klase.lv. Skolēniem un vecākiem tas parasti ir skolēna personas kods (xxxxxx-xxxxx).</p>
+          <p>
+            Jaunu paroli var saņemt, nosūtot SMS <b>EK xxxxxx-xxxxx</b> uz <b>1800</b> no telefona, kas reģistrēts E-klasē.
+          </p>
+        </div>
+      </div>
+      <p className="mt-4 border-t pt-4 text-xs text-muted-foreground">Neoficiāls E-klases klients. Parole tiek nosūtīta tikai uz auth.e-klase.lv.</p>
+    </main>
   );
 }
