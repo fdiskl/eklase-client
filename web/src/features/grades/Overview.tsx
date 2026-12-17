@@ -36,6 +36,7 @@ import { fmtAvg } from "./format";
 import { GradeSheet, useGradeParam, useGradePreload } from "./GradeSheet";
 import { LineChart } from "./LineChart";
 import { useViewParam } from "./params";
+import { SharedHelpButton } from "./SharedHelp";
 import { averages, mean, sortValue, trend, type Averages, type Scored, type TrendPoint } from "./stats";
 import { GradeList, SubjectModal, useSubjectParam } from "./SubjectModal";
 import type { Journal, JournalReport, RatingsEntry } from "./types";
@@ -103,12 +104,20 @@ export default function Overview() {
   const hasNumeric = rows.some((r) => r.avg.numeric != null) || !!ratingTotals(ratings.data, "numeric");
   const scale: Scored = hasPercent && hasNumeric ? (pickedScale ?? "numeric") : hasPercent ? "percent" : "numeric";
   const empty = settled && loaded.length === rows.length && !withGrades.length;
+  const fromDiary = rows.some((r) => r.report?.fromDiary);
   const shownView = view === "klase" && (hasClass || ratings.isPending) ? "klase" : view === "jaunakas" ? "jaunakas" : "prieksmeti";
 
   return (
     <Page
       title="Atzīmes"
-      actions={period.selected && !!list.length ? <Menu p={period.selected} sort={sort} setSort={setSort} /> : undefined}
+      actions={
+        period.selected && !!list.length ? (
+          <>
+            {fromDiary && <SharedHelpButton />}
+            <Menu p={period.selected} sort={sort} setSort={setSort} />
+          </>
+        ) : undefined
+      }
     >
       {period.options.length > 1 && period.selected && (
         <div className="mb-7 flex flex-wrap items-center gap-3">
@@ -164,6 +173,7 @@ export default function Overview() {
                 ))}
               </ul>
               {hasClass && <p className="mt-4 text-xs text-muted-foreground">Zem vidējās redzama starpība ar klases vidējo.</p>}
+              {fromDiary && <FromDiaryNote shared={Math.max(0, ...rows.map((r) => r.report?.sharedAt ?? 0)) || null} />}
               {without.length > 0 && (
                 <p className="mt-4 text-sm text-muted-foreground">
                   Bez atzīmēm:{" "}
@@ -184,6 +194,21 @@ export default function Overview() {
       <SubjectModal />
       <GradeSheet />
     </Page>
+  );
+}
+
+/** Shown when the grades were put together from the diary (no Ģimenes komplekts): where the numbers come from. */
+export function FromDiaryNote({ shared }: { shared: number | null }) {
+  return (
+    <p className="mt-6 flex max-w-[66ch] items-start gap-1 text-sm text-muted-foreground">
+      <span className="pt-1.5">
+        Atzīmes un vidējās saliktas no dienasgrāmatas.{" "}
+        {shared
+          ? `Klases vidējās ir no klasesbiedriem ar Ģimenes komplektu (${dayMonthShort(new Date(shared))}), tāpēc var nedaudz atšķirties.`
+          : "Salīdzinājumam ar klasi vēl nav datu: tos dod klasesbiedri ar Ģimenes komplektu, kad atver šo lietotni."}
+      </span>
+      <SharedHelpButton className="size-8 shrink-0 text-muted-foreground pointer-coarse:size-11" />
+    </p>
   );
 }
 

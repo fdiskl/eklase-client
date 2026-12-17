@@ -12,6 +12,7 @@ import { Rich } from "../../ui/Rich";
 import { Modal } from "../../ui/Modal";
 import { ErrorState, Loading } from "../../ui/States";
 import { prefetchGrade, useEvaluation, useTestReport } from "./data";
+import { gradeClass } from "./shared";
 import { ClassChart } from "./ClassChart";
 import { fmtAvg } from "./format";
 import { TestQuestions, TestResults } from "./TestReportView";
@@ -61,8 +62,9 @@ function Detail({ d }: { d: EvaluationDetail }) {
   const notes = [e.testNotes, e.achievementRecordText].map((t) => (t ? plainText(t) : "")).filter(Boolean);
   const edits = (d.editedEvaluations ?? []).filter((x) => x.value);
   const report = useTestReport(lesson.testId ?? null);
-  const r = report.data;
-  const stats = d.statistics?.chartItems?.length ? d.statistics : null;
+  const klass = gradeClass(d, report.data);
+  const r = klass.report;
+  const stats = klass.stats;
   const scale = (r?.evaluationScaleItems ?? []).filter((x) => x.evaluationValue);
 
   const about = (

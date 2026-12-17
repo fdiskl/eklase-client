@@ -44,6 +44,8 @@ export interface StudyPeriod {
 export interface EvaluationsSummary {
   evaluations: Evaluation[] | null;
   nonAttendances: unknown[] | null;
+  /** Ours: built from the diary because the account has no subscription (see grades/data.ts). */
+  fromDiary?: boolean;
 }
 
 /** GET /evaluations/{id} */
@@ -134,6 +136,10 @@ export interface JournalReport {
   allEvaluationsCharts: { type: string; chartItems: { value: number; lessonDate: string }[] | null }[] | null;
   thirdPartyEvents: unknown[] | null;
   nonAttendancesByType: { justified: unknown[]; nonJustified: unknown[]; total: number; attendableLessonsCount: number } | null;
+  /** Ours: built from the diary because the account has no subscription (see grades/data.ts). */
+  fromDiary?: boolean;
+  /** Ours: when the class charts in it were shared by a classmate's account (ms), see grades/shared.ts. */
+  sharedAt?: number;
 }
 
 /** GET /evaluation-ratings (premium) */

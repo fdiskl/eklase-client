@@ -170,7 +170,7 @@ function Account({ u, notifications }: { u: User; notifications: ModalState }) {
       <SettingRow icon={UserRound} label="Lietotājvārds" value={u.username} />
       {u.emailAddress && <SettingRow icon={AtSign} label="E-pasts" value={u.emailAddress} />}
       {u.phoneNumber && <SettingRow icon={Phone} label="Tālrunis" value={u.phoneNumber} />}
-      <SettingRow icon={Sparkles} label="E-klase Pluss" value={p?.isActive ? `Aktīvs${p.endDate ? ` līdz ${numDate(p.endDate)}` : ""}` : "Nav aktīvs"} />
+      <SettingRow icon={Sparkles} label="Ģimenes komplekts" value={p?.isActive ? `Aktīvs${p.endDate ? ` līdz ${numDate(p.endDate)}` : ""}` : "Nav aktīvs"} />
       <NotificationSetting id={u.userPublicId} {...notifications} />
     </Group>
   );

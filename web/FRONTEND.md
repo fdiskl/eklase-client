@@ -97,7 +97,20 @@ Telegram's SDK before rendering; the plain website never downloads it. Check wit
 ## Data notes
 - Many numbers are strings with decimal commas → `num()`. Empty lists may be `null` → `?? []`. Text is HTML → `<Rich>`.
 - Dates are zone-less local time. Query params are `YYYY-MM-DD`.
-- `ek()` throws `ApiError` (status/type) or `AuthError`; `<Query q={...}>` handles loading/error for you.
+- `ek()` throws `ApiError` (status/type/code) or `AuthError`; `<Query q={...}>` handles loading/error for you.
+- Free accounts (no "Ģimenes komplekts") get 403 `code: PremiumSubscriptionRequired` on journal reports, the grade
+  summary and ratings (`isPremiumError`). Never show that as an error: `ekOr(path, params, fallback)` asks once per page
+  load and then answers from the fallback. Journal reports and the summary are rebuilt from the diary (`fromDiary: true`),
+  and an empty test schedule is filled from diary lessons marked as tests. Per-grade class results (`/evaluations/{id}`)
+  and test reports are free, so they need nothing. Test with a free account too.
+- Shared class statistics (`functions/_classStats.ts`, D1 `class_stats`, `src/features/grades/shared.ts`): the proxy keeps
+  the class part of premium accounts' `/journal-reports` and `/evaluation-ratings` answers (class averages and the
+  anonymous sorted list of classmates' averages; never the uploader's own values or which entry was theirs).
+  `/api/class-stats` returns them for the caller's own class and journals (both asked from E-klase with the caller's
+  token). Free accounts get them merged into the diary-built reports and ratings, their own average placed in the list
+  (`placeMine`), so the "Klasē" views work unchanged; the grades page has a help button (`SharedHelp.tsx`) saying so.
+- A grade or test whose class results hold only the student (`gradeClass` in `shared.ts`, usually only they are marked
+  yet) shows just their own result, for every account: no "1. vieta no 1", no class average equal to theirs.
 - Read-only, except mail: the proxy (`functions/api/ek`) forwards only draft create/update/send, attachment upload and
   `PATCH /mail/messages/read` (an unread message is marked read when opened, `useMarkRead`);
   every other write is refused. Use `ekWrite`/`ekUpload`, never retry a send, and send only on an explicit click (`isUncertain()` = may have gone through).

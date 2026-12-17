@@ -2,7 +2,7 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import { CircleAlert, Loader2, NotebookText } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ApiError } from "../lib/api";
+import { ApiError, isPremiumError } from "../lib/api";
 import { Button } from "./Controls";
 
 /** Placeholder rows while loading. */
@@ -32,7 +32,7 @@ export function Empty({ title, hint, children }: { title: string; hint?: ReactNo
 
 export function errorMessage(err: unknown): string {
   if (err instanceof ApiError) {
-    if (err.type === "PremiumSubscriptionRequired") return "Šī sadaļa pieejama tikai ar E-klases Pluss abonementu.";
+    if (isPremiumError(err)) return "E-klase to rāda tikai ar Ģimenes komplektu, un šim kontam tā nav.";
     if (err.status === 403) return "Šī sadaļa tavam profilam nav pieejama.";
     if (err.status >= 500) return "E-klases serveris neatbild. Mēģini vēlreiz pēc brīža.";
     return err.message;

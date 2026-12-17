@@ -131,10 +131,22 @@ range or returns the whole (current-year) list.
 
 ### Premium features
 
-`/user.premiumSubscription.isActive` gates some features in the UI. These include the
-ratings/averages charts (`/evaluation-ratings`), notifications and test reports. The test account
-had an active subscription. For a free account these endpoints may return 403 with code
-`PremiumSubscriptionRequired`. That case was not tested.
+`/user.premiumSubscription.isActive` says whether the family has E-klase's paid "Ģimenes komplekts".
+Tested on 2026-12-17 with a free student account (`isActive: false`). These endpoints answer **403**
+with `{"type":"SecurityError","code":"PremiumSubscriptionRequired","message":"Šī funkcija ir pieejama tikai ar Ģimenes komplektu."}`
+(note: the reason is in `code`, not `type`):
+
+* `/evaluations/summary`, `/journal-reports`, `/evaluation-ratings`
+* `/classes/same-level`, `/lesson-types/current-student`, `/teacher-messages`
+
+`/test-schedules` answers 200 with `[]`, and diary lessons carry no `scheduledTests`.
+
+Everything else in the summary table behaves as for a paid account, including `/diary` over a whole
+term in one request (every grade, with its lesson, is in it), `/evaluations/{id}` with the class
+`statistics` (every classmate's result for that piece of work), `/test-reports/{testId}` with the
+class's results per test and per question, `/journals`, `/evaluation-reports` (PDF), attendance and
+mail. Per-grade statistics with a single value mean only this student has been marked so far. The web app builds the
+grades pages from the diary for free accounts (`web/src/features/grades/data.ts`).
 
 ---
 

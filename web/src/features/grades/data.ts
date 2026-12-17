@@ -1,16 +1,19 @@
 // Queries and pure helpers for the Grades feature.
 import { queryOptions, useQueries, useQuery, type QueryClient } from "@tanstack/react-query";
-import { ApiError, ek } from "../../lib/api";
-import { isoDate, num } from "../../lib/format";
-import { evaluationQuery, periodsQuery, useUser, userQuery } from "../../lib/queries";
+import { ApiError, ek, ekOr, isPremiumError } from "../../lib/api";
+import { addDays, isoDate, num } from "../../lib/format";
+import { evaluationQuery, periodsQuery, queryClient, useUser, userQuery } from "../../lib/queries";
+import type { DiaryDay, Lesson } from "../diary/types";
 import type { User } from "../../lib/types";
 import { useViewParam } from "./params";
-import { placeOf, scaleOf, type Scored } from "./stats";
+import { chartFrom, classStatsQuery, journalKey, ratingsFrom, type JournalStats, type Mine } from "./shared";
+import { averages, mean, placeOf, scaleOf, type Scored } from "./stats";
 import type {
   Evaluation,
   EvaluationDetail,
   EvaluationsSummary,
   Journal,
+  JournalItem,
   JournalReport,
   RatingsEntry,
   StudyPeriod,
@@ -79,8 +82,130 @@ export const useJournals = () => useQuery(journalsQuery);
 const reportQuery = (j: Journal | undefined, p: PeriodOption | undefined) =>
   queryOptions({
     queryKey: ["journal-report", j?.journalId, p?.from, p?.to],
-    queryFn: () => ek<JournalReport>("/journal-reports", { from: p!.from, to: p!.to, ...j!.journalId }),
+    queryFn: () =>
+      ekOr<JournalReport>("/journal-reports", { from: p!.from, to: p!.to, ...j!.journalId }, async () => {
+        const [days, shared] = await Promise.all([queryClient.fetchQuery(diaryRangeQuery(p!.from, p!.to)), sharedStats(p!)]);
+        return withShared(reportFromDiary(days, j!), shared?.journals[journalKey(j!.journalId)]);
+      }),
   });
+
+/** Classmates' shared statistics for the period, or null when there are none (or the app can't store them). */
+const sharedStats = (p: PeriodOption) => queryClient.fetchQuery(classStatsQuery(p.from, p.to)).catch(() => null);
+
+/** Add the class charts classmates shared to a report built from the diary, with this student placed in them. */
+function withShared(report: JournalReport, shared: { data: JournalStats; updatedAt: number } | undefined): JournalReport {
+  if (!shared) return report;
+  const avg = averages(gradesOf(report));
+  const d = shared.data;
+  return {
+    ...report,
+    charts: {
+      decimalChartData: chartFrom(d.numeric, avg.numeric, "numeric"),
+      percentChartData: chartFrom(d.percent, avg.percent, "percent"),
+      weightedChartData: chartFrom(d.weighted, null, "numeric"),
+    },
+    sharedAt: shared.updatedAt,
+  };
+}
+
+/** /evaluation-ratings for an account without the subscription: the shared lists, with this student's diary averages. */
+async function ratingsFromShared(p: PeriodOption): Promise<RatingsEntry[] | null> {
+  const [shared, days, journals] = await Promise.all([sharedStats(p), queryClient.fetchQuery(diaryRangeQuery(p.from, p.to)), queryClient.fetchQuery(journalsQuery)]);
+  if (!shared?.ratings) return null;
+  const mine: Mine = { numeric: { total: null, byDiscipline: new Map() }, percent: { total: null, byDiscipline: new Map() } };
+  for (const j of journals ?? []) {
+    const avg = averages(gradesOf(reportFromDiary(days, j)));
+    for (const s of ["numeric", "percent"] as const) {
+      const v = avg[s];
+      if (v != null && !mine[s].byDiscipline.has(j.journalId.disciplineId)) mine[s].byDiscipline.set(j.journalId.disciplineId, { name: j.name, value: v });
+    }
+  }
+  // E-klase's total: the mean of the subject averages on that scale.
+  for (const s of ["numeric", "percent"] as const) mine[s].total = mean([...mine[s].byDiscipline.values()].map((x) => x.value));
+  const out = ratingsFrom(shared.ratings.data, mine);
+  return out.length ? out : null;
+}
+
+// ---------------------------------------------------------------- without the subscription
+
+// Journal reports, the grade summary and the ratings need E-klase's paid "Ģimenes komplekts". The diary doesn't, and
+// it carries every grade with its lesson, so for free accounts the grades pages are built from it instead. What it
+// can't give is the class comparison (each grade's own class chart still comes from /evaluations/{id}).
+
+/** The diary from `from` to `to`, but not past today: later days have no grades yet. One request, shared by every subject. */
+const diaryRangeQuery = (from: string, to: string) => {
+  const today = isoDate(new Date());
+  const end = to < today ? to : today;
+  return queryOptions({
+    queryKey: ["diary-range", from, end],
+    queryFn: async () => (end < from ? [] : ((await ek<DiaryDay[] | null>("/diary", { from, to: end })) ?? [])),
+    staleTime: 5 * 60_000,
+  });
+};
+
+const LESSON = { name: "Mācību stunda", lessonTypeId: "ltid_Lesson" };
+
+/** Diary grades may lack a lesson type; the grades pages expect one. */
+const gradesIn = (l: Lesson): Evaluation[] =>
+  (l.evaluations ?? []).map((e) => ({ ...e, lesson: { ...e.lesson, type: e.lesson.type ?? LESSON, subject: e.lesson.subject ?? null } }));
+
+/** A journal report as far as the diary can tell: the lessons of that subject with their grades, no class charts. */
+export function reportFromDiary(days: DiaryDay[], j: Journal): JournalReport {
+  const items: JournalItem[] = [];
+  for (const d of days) {
+    for (const l of d.lessons ?? []) {
+      if (l.classJournalName !== j.name) continue;
+      const subject = l.lessonSubjects?.[0];
+      const lesson = (e?: Evaluation | null): JournalItem => {
+        const type = e?.lesson.type;
+        const isTest = !!(e?.lesson.isTest || subject?.isTest);
+        return {
+          date: d.date,
+          lessonNumber: l.lessonNumber ?? 0,
+          entryType: "realLesson",
+          lessonTypeGlobalIdentity: type?.lessonTypeId ?? "ltid_Lesson",
+          isTest,
+          isDraft: !!subject?.isDraft,
+          isWeightedEvaluation: !!e?.isWeighted,
+          record: {
+            lesson: {
+              subjectWithAttachments: subject?.value ?? null,
+              homeTasks: l.homeTasks,
+              lessonType: type?.name ?? LESSON.name,
+              lessonTypeCode: type?.lessonTypeId ?? LESSON.lessonTypeId,
+              evaluation: e ?? null,
+            },
+          },
+        };
+      };
+      const evals = gradesIn(l);
+      if (evals.length) items.push(...evals.map(lesson));
+      else items.push(lesson());
+    }
+  }
+  return {
+    teacherName: (j.journalTeachers ?? []).map((t) => `${t.lastName} ${t.firstName}`).join(", "),
+    journalItems: items,
+    charts: null,
+    allEvaluationsCharts: null,
+    thirdPartyEvents: null,
+    nonAttendancesByType: null,
+    fromDiary: true,
+  };
+}
+
+/** How far back the free-account summary looks for the latest grades. */
+const SUMMARY_DAYS = 35;
+
+/** /evaluations/summary from the diary: the grades of the last few weeks, newest first, with their subject. */
+async function summaryFromDiary(): Promise<EvaluationsSummary> {
+  const now = new Date();
+  const days = await queryClient.fetchQuery(diaryRangeQuery(isoDate(addDays(now, -SUMMARY_DAYS)), isoDate(now)));
+  const evaluations = days
+    .flatMap((d) => (d.lessons ?? []).flatMap((l) => gradesIn(l).map((e) => ({ ...e, disciplineName: l.classJournalName }))))
+    .sort((a, b) => b.timeCreated.localeCompare(a.timeCreated) || b.id - a.id);
+  return { evaluations, nonAttendances: [], fromDiary: true };
+}
 
 export const useJournalReport = (j: Journal | undefined, p: PeriodOption | undefined) =>
   useQuery({ ...reportQuery(j, p), enabled: !!j && !!p });
@@ -89,24 +214,24 @@ export const useJournalReports = (journals: Journal[], p: PeriodOption | undefin
   useQueries({ queries: journals.map((j) => ({ ...reportQuery(j, p), enabled: !!p })) });
 
 /** GET /evaluations/summary: the latest grades (Today, profile colours). */
-export const summaryQuery = queryOptions({ queryKey: ["evaluations-summary"], queryFn: () => ek<EvaluationsSummary>("/evaluations/summary") });
+export const summaryQuery = queryOptions({
+  queryKey: ["evaluations-summary"],
+  queryFn: () => ekOr<EvaluationsSummary>("/evaluations/summary", undefined, summaryFromDiary),
+});
 
 export const useSummary = () => useQuery(summaryQuery);
 
-/** Premium. Resolves to null when the account has no subscription (403), so callers can simply hide it. */
+/** Premium. Without the subscription: rebuilt from classmates' shared lists, else null so callers can simply hide it. */
 const ratingsQuery = (p: PeriodOption | undefined) =>
   queryOptions({
     queryKey: ["evaluation-ratings", p?.from, p?.to],
     enabled: !!p,
     queryFn: async () => {
       try {
-        return (await ek<RatingsEntry[] | null>("/evaluation-ratings", {
-          "datePeriodModel.from": p!.from,
-          "datePeriodModel.to": p!.to,
-          includeSameLevelClasses: false,
-        })) ?? [];
+        const params = { "datePeriodModel.from": p!.from, "datePeriodModel.to": p!.to, includeSameLevelClasses: false };
+        return (await ekOr<RatingsEntry[] | null>("/evaluation-ratings", params, () => ratingsFromShared(p!))) ?? [];
       } catch (e) {
-        if (e instanceof ApiError && (e.status === 403 || e.type === "PremiumSubscriptionRequired")) return null;
+        if (e instanceof ApiError && e.status === 403) return null;
         throw e;
       }
     },

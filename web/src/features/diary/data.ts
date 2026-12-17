@@ -3,6 +3,7 @@ import { queryOptions, useQuery, useQueryClient, type QueryClient } from "@tanst
 import { useEffect } from "react";
 import { ek } from "../../lib/api";
 import { addDays, isoDate, parseDate, sameDay, startOfWeek, stripHtml } from "../../lib/format";
+import { queryClient } from "../../lib/queries";
 import type { DiaryDay, Lesson, ScheduledTest, TestScheduleDay, ThirdPartyEvent } from "./types";
 
 // ---- Queries ----
@@ -33,10 +34,40 @@ export function usePrefetchAround(monday: Date, ready: boolean) {
 
 const orEmpty = (d: TestScheduleDay[] | null) => d ?? [];
 
+/** How many weeks ahead the diary is searched for tests when the test schedule is empty. */
+const DIARY_TEST_WEEKS = 4;
+
+/**
+ * Upcoming tests from the diary: lessons whose planned topic the teacher marked as a test. For accounts whose
+ * /test-schedules comes back empty (it's empty without the Ģimenes komplekts, and at schools that don't keep it).
+ * Uses the diary's own week entries, so the weeks Today and the diary show cost nothing extra.
+ */
+async function testsFromDiary(qc: QueryClient): Promise<TestScheduleDay[]> {
+  const monday = startOfWeek(new Date());
+  const weeks = await Promise.all(
+    Array.from({ length: DIARY_TEST_WEEKS }, (_, i) => qc.fetchQuery(weekQuery(addDays(monday, 7 * i))).catch(() => [] as DiaryDay[])),
+  );
+  const today = isoDate(new Date());
+  return weeks.flat().flatMap((d) => {
+    if (d.date.slice(0, 10) < today) return [];
+    const tests: ScheduledTest[] = (d.lessons ?? []).flatMap((l) => {
+      const planned = l.scheduledTests?.[0]?.description;
+      const topic = (l.lessonSubjects ?? []).find((x) => x.isTest);
+      if (isNoLesson(l.classJournalName) || (!planned && !topic)) return [];
+      return [{ discipline: { name: l.classJournalName }, description: planned ?? topic!.value, lessonNumberInDiary: l.lessonNumber, lastModification: topic?.lastModification }];
+    });
+    return tests.length ? [{ date: d.date, scheduledTests: tests }] : [];
+  });
+}
+
 /** Upcoming tests (same cache entry as the tests page). Optional data: callers treat an error as "no schedule". */
 export const testScheduleQuery = queryOptions({
   queryKey: ["tests", "schedule"],
-  queryFn: () => ek<TestScheduleDay[] | null>("/test-schedules"),
+  queryFn: async () => {
+    const schedule = await ek<TestScheduleDay[] | null>("/test-schedules");
+    if (schedule?.some((d) => d.scheduledTests?.length)) return schedule;
+    return testsFromDiary(queryClient);
+  },
   staleTime: 10 * 60_000,
 });
 

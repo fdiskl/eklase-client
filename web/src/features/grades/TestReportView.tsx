@@ -15,6 +15,8 @@ export interface ReportShape {
   testQuestionReportItems:
     | { orderNumber: number; questionText: string; maxPoints: string; pointsOfStudent: string; classAveragePoints: string; chartItems: { value: string; isCurrentUser: boolean }[] | null }[]
     | null;
+  /** Ours: no class side to show (see grades/shared.ts), so only the student's own figures. */
+  noClass?: boolean;
 }
 
 function Stat({ label, value, of }: { label: string; value: string; of?: string }) {
@@ -62,9 +64,9 @@ export function TestResults({ r }: { r: ReportShape }) {
   const top = grade && !next && (r.evaluationScaleItems ?? []).length > 0;
   return (
     <>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className={cn("grid gap-3", !r.noClass && "sm:grid-cols-2")}>
         {card("Tu", r.studentEvaluation, t?.pointsOfStudent, r.studentPointPercentage, true)}
-        {card("Klasē vidēji", r.averageClassEvaluation, t?.averageClassPoints, r.averageClassPointPercentage, false)}
+        {!r.noClass && card("Klasē vidēji", r.averageClassEvaluation, t?.averageClassPoints, r.averageClassPointPercentage, false)}
       </div>
       {next && (
         <p className="mt-3 text-sm text-muted-foreground">
@@ -106,13 +108,13 @@ export function TestQuestions({ r }: { r: ReportShape }) {
                   </span>
                   <span className="relative mt-1.5 ml-auto block h-1 w-16 rounded-full bg-muted" aria-hidden>
                     <span className="absolute inset-y-0 left-0 rounded-full bg-foreground/70" style={{ width: `${share(q.pointsOfStudent)}%` }} />
-                    <span className="absolute -inset-y-1 -ml-px w-0.5 bg-muted-foreground ring-1 ring-card" style={{ left: `${share(q.classAveragePoints)}%` }} />
+                    {!r.noClass && <span className="absolute -inset-y-1 -ml-px w-0.5 bg-muted-foreground ring-1 ring-card" style={{ left: `${share(q.classAveragePoints)}%` }} />}
                   </span>
-                  <span className="mt-1 block text-xs text-muted-foreground">klasē {q.classAveragePoints}</span>
+                  {!r.noClass && <span className="mt-1 block text-xs text-muted-foreground">klasē {q.classAveragePoints}</span>}
                 </span>
               </summary>
               <div className="pb-4 pl-9">
-                {items.length ? (
+                {items.length > 1 && !r.noClass ? (
                   <ClassChart
                     compact
                     grades={[]}

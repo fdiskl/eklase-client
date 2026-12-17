@@ -6,10 +6,47 @@ import { canDownloadFiles, embedHeaders, telegramDownload } from "./telegram";
 
 export class AuthError extends Error {}
 
-/** Error from the E-klase API. `status` is the HTTP status, `type` the API's error type if present. */
+/** Error from the E-klase API. `status` is the HTTP status, `type` the API's error type and `code` its finer reason, if present. */
 export class ApiError extends Error {
-  constructor(public status: number, message: string, public type?: string) {
+  constructor(public status: number, message: string, public type?: string, public code?: string) {
     super(message);
+  }
+}
+
+/**
+ * The feature needs E-klase's paid "Ģimenes komplekts" (403 `{type: "SecurityError", code: "PremiumSubscriptionRequired"}`).
+ * Callers fall back to what free accounts can read (mostly the diary) instead of showing an error.
+ */
+export const isPremiumError = (e: unknown) => e instanceof ApiError && (e.code === "PremiumSubscriptionRequired" || e.type === "PremiumSubscriptionRequired");
+
+// Per endpoint, what this page load learnt about it: true = premium only, false = it answers. While the first request
+// is out, the rest wait for it, so a free account gets one 403 per endpoint, not one per subject.
+const premiumOnly = new Map<string, boolean | Promise<boolean>>();
+
+/**
+ * GET `path` unless this account already turned out to lack the subscription for it; then (or on that error) answer
+ * with `fallback()`. Other errors still throw.
+ */
+export async function ekOr<T>(path: string, params: Params | undefined, fallback: () => Promise<T>): Promise<T> {
+  // Claim the probe before any await, or every caller would get past this check at once.
+  const seen = premiumOnly.get(path);
+  let settle: ((locked: boolean) => void) | undefined;
+  if (seen === undefined) premiumOnly.set(path, new Promise<boolean>((r) => (settle = r)));
+  const known = await seen;
+  if (known) return fallback();
+  try {
+    const data = await ek<T>(path, params);
+    if (settle) premiumOnly.set(path, false);
+    settle?.(false);
+    return data;
+  } catch (e) {
+    const locked = isPremiumError(e);
+    // Another error tells nothing about the subscription: let the next request find out.
+    if (locked) premiumOnly.set(path, true);
+    else if (settle) premiumOnly.delete(path);
+    settle?.(locked);
+    if (!locked) throw e;
+    return fallback();
   }
 }
 
@@ -85,7 +122,7 @@ async function send(path: string, params?: Params, init?: RequestInit): Promise<
   const res = await fetch(apiUrl(path, params), { ...init, headers: { ...profileHeaders(), ...init?.headers } });
   if (res.status === 401) throw new AuthError("Session expired");
   if (!res.ok) {
-    let body: { message?: string; type?: string } = {};
+    let body: { message?: string; type?: string; code?: string } = {};
     try {
       body = await res.json();
     } catch {
@@ -96,9 +133,19 @@ async function send(path: string, params?: Params, init?: RequestInit): Promise<
       setProfile(null);
       location.reload();
     }
-    throw new ApiError(res.status, body.message ?? `HTTP ${res.status}`, body.type);
+    throw new ApiError(res.status, body.message ?? `HTTP ${res.status}`, body.type, body.code);
   }
   return res;
+}
+
+/** GET one of the app's own endpoints (`/api<path>`, not the E-klase proxy) with the selected profile. Null on any failure. */
+export async function appGet<T>(path: string, params: Record<string, string> = {}): Promise<T | null> {
+  try {
+    const res = await fetch(`/api${path}?${new URLSearchParams(params)}`, { headers: profileHeaders() });
+    return res.ok ? ((await res.json()) as T) : null;
+  } catch {
+    return null;
+  }
 }
 
 /** GET JSON. Empty bodies and literal `null` come back as null. */
@@ -148,8 +195,8 @@ export function ekUpload<T>(path: string, form: FormData, onProgress: (p: number
       } catch {
         /* not JSON */
       }
-      const err = body as { message?: string; type?: string } | null;
-      if (xhr.status < 200 || xhr.status >= 300) return reject(new ApiError(xhr.status, err?.message ?? `HTTP ${xhr.status}`, err?.type));
+      const err = body as { message?: string; type?: string; code?: string } | null;
+      if (xhr.status < 200 || xhr.status >= 300) return reject(new ApiError(xhr.status, err?.message ?? `HTTP ${xhr.status}`, err?.type, err?.code));
       resolve(body as T);
     };
     signal?.addEventListener("abort", () => xhr.abort());
