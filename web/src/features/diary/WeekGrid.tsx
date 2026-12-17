@@ -1,5 +1,5 @@
 import { ChevronsDownUp, ChevronsUpDown, StickyNote } from "lucide-react";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { cn } from "@/lib/utils";
 import { fullDate, parseDate, plural, sameDay } from "../../lib/format";
 import { useBells } from "../../lib/local";
@@ -20,7 +20,10 @@ interface Props {
   /** Show a day's notes and behaviour entries. */
   onNotes: (d: DiaryDay) => void;
   now: Date;
-  /** Show every lesson in full. Otherwise each part is cut to a few lines, and a row can be opened on its own. */
+  /**
+   * Show every lesson in full. Otherwise the week fits the window (rows share its height, text is cut to fit), and a
+   * row can be opened on its own (then the grid grows past the window to show it).
+   */
   expanded?: boolean;
 }
 
@@ -47,25 +50,39 @@ function lanesOf(runs: Lesson[][]) {
 /**
  * Desktop timetable: days as columns, lesson numbers as rows with their bell times. Every lesson is its own block
  * (two periods of the same subject are two blocks) with its topic, homework and test written out in full, so a row is
- * as tall as its longest lesson and the page scrolls. Unless `expanded`, text is cut to a few lines and a row can be
- * opened with its own button.
+ * as tall as its longest lesson and the page scrolls. Unless `expanded`, the week fits the window: rows share its
+ * height and text is cut to fit; a row can be opened with its own button.
  */
 export function WeekGrid({ days, schedule, due, onOpen, onNotes, now, expanded }: Props) {
   useSubjectColors();
   const bells = useBells();
+  const ref = useRef<HTMLDivElement>(null);
   const [openRows, setOpenRows] = useState<Set<number>>(new Set());
   const toggleRow = (r: number) => setOpenRows((s) => (s.has(r) ? new Set([...s].filter((x) => x !== r)) : new Set(s).add(r)));
   const slots = slotsOf(days);
-  if (!slots.length) return null;
   const firstUnnumbered = slots.indexOf(null);
+  // Fit the window: everything from the grid's top to the bottom of the window, unless a row has been opened.
+  const fit = !expanded && openRows.size === 0;
+  const fitTop = useFitTop(ref, fit);
+  if (!slots.length) return null;
   const showsToday = days.some((d) => sameDay(parseDate(d.date), now));
 
   return (
     <div
+      ref={ref}
       className="grid gap-x-1.5"
       style={{
         gridTemplateColumns: `4rem repeat(${days.length}, minmax(0, 1fr))`,
-        gridTemplateRows: `auto repeat(${slots.length}, minmax(4.5rem, auto)`,
+        gridTemplateRows: fit
+          ? `auto repeat(${slots.length}, minmax(0, 1fr))`
+          : `auto repeat(${slots.length}, minmax(4.5rem, auto))`,
+        ...(fit && {
+          // Down to the window's bottom edge (the page's bottom padding is pulled back in), but never so short that a
+          // lesson can't show its name.
+          height: `calc(100dvh - ${fitTop}px - 1.5rem)`,
+          minHeight: `calc(2.75rem + ${slots.length} * 3.5rem)`,
+          marginBottom: "-2.5rem",
+        }),
       }}
     >
       <div className="row-span-full row-start-1 grid grid-rows-subgrid">
@@ -174,4 +191,20 @@ export function WeekGrid({ days, schedule, due, onOpen, onNotes, now, expanded }
       })}
     </div>
   );
+}
+
+/** The element's distance from the top of the page, kept up to date while `on` (window resizes, header wrapping). */
+function useFitTop(ref: RefObject<HTMLElement | null>, on: boolean) {
+  const [top, setTop] = useState(0);
+  useLayoutEffect(() => {
+    if (!on) return;
+    const measure = () => {
+      const el = ref.current;
+      if (el) setTop(Math.round(el.getBoundingClientRect().top + window.scrollY));
+    };
+    measure();
+    addEventListener("resize", measure);
+    return () => removeEventListener("resize", measure);
+  }, [ref, on]);
+  return top;
 }

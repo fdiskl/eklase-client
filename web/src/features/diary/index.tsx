@@ -110,8 +110,8 @@ export default function Diary() {
               variant="icon"
               className="size-11"
               aria-pressed={expanded}
-              aria-label={expanded ? "Saīsināt tekstu" : "Izvērst visu tekstu"}
-              title={expanded ? "Saīsināt tekstu" : "Izvērst visu tekstu"}
+              aria-label={expanded ? "Rādīt mazāk: visa nedēļa ekrānā" : "Rādīt visu tekstu"}
+              title={expanded ? "Rādīt mazāk: visa nedēļa ekrānā" : "Rādīt visu tekstu"}
               onClick={toggleExpanded}
             >
               {expanded ? <FoldVertical /> : <UnfoldVertical />}
