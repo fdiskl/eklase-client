@@ -1,4 +1,4 @@
-import { ChartNoAxesColumn, Check, FileText, Keyboard, Mail, Palette, Send, Zap } from "lucide-react";
+import { ChartNoAxesColumn, Check, FileText, Keyboard, LockOpen, Mail, Palette, Send, Zap } from "lucide-react";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { cn } from "@/lib/utils";
@@ -33,10 +33,15 @@ export default function Landing({ form }: { form: ReactNode }) {
             <p className="mt-6 max-w-[36rem] text-lg text-muted-foreground">
               Neoficiāls E-klases klients skolēniem un vecākiem. Stundas, mājasdarbi, atzīmes un pasts vienuviet, ar tēmām, pielāgojamu sākumlapu un īsinājumtaustiņiem.
             </p>
-            <ul className="mt-12 grid max-w-[40rem] grid-cols-3 gap-6">
+            <ul className="mt-12 grid max-w-[40rem] grid-cols-2 gap-x-10 gap-y-6">
               <Point icon={<Zap />} title="Atveras uzreiz" text="Dati ir gatavi, pirms tu tos atver." />
               <Point icon={<Palette />} title={`${THEMES.length} tēmas`} text="Gaišas, tumšas vai paša veidota." />
               <Point icon={<Keyboard />} title="Īsinājumtaustiņi" text="Visa lietotne bez peles." />
+              <Point
+                icon={<LockOpen />}
+                title="Vidējās bez Ģimenes komplekta"
+                text="Saliekam tās no dienasgrāmatas. Ar klasi salīdzinām, ja kāds klasesbiedrs ar komplektu arī lieto lietotni."
+              />
             </ul>
           </div>
           {form}
