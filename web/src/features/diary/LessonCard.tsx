@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { parseDate, sameDay, time } from "../../lib/format";
 import { subjectStyle } from "../../lib/subjects";
@@ -19,6 +19,11 @@ interface Props {
   className?: string;
   /** Cut each part (test, topic, homework) to a few lines with an ellipsis, so the card stays short. */
   clamp?: boolean;
+  /**
+   * The card has a fixed height (the diary's fit-to-window week): show what fits in whole lines, cut the last part
+   * that fits partly at a line with an ellipsis, and leave out the parts after it.
+   */
+  fit?: boolean;
 }
 
 /** Text of each homework task, saying when it's due if that isn't this lesson. */
@@ -47,9 +52,9 @@ export const testText = (o: OpenLesson) => (o.test ? plainText(o.scheduled?.desc
 
 function Part({ label, children, lines }: { label: string; children: ReactNode; lines?: number }) {
   return (
-    <span className="block min-w-0">
+    <span data-part className="block min-w-0">
       <span className="block truncate text-[0.8125rem] font-semibold text-muted-foreground">{label}</span>
-      <span className={cn("block text-[0.9375rem] leading-snug wrap-anywhere", lines && "overflow-hidden")} style={lines ? { display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: lines } : undefined}>
+      <span data-text className={cn("block text-[0.9375rem] leading-snug wrap-anywhere", lines && "overflow-hidden")} style={lines ? { display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: lines } : undefined}>
         {children}
       </span>
     </span>
@@ -63,7 +68,57 @@ export const eventSource = (e: ThirdPartyEvent) => e.applicationName || (typeof 
 export const eventText = (e: ThirdPartyEvent) => (e.timePeriod ? `${e.name} (${time(e.timePeriod.from)}–${time(e.timePeriod.to)})` : e.name);
 
 /** One lesson with everything about it written out: topic, homework and test in full. Opens the lesson modal. */
-export function LessonCard({ o, times, state, showTime, onOpen, now, className, clamp }: Props) {
+/**
+ * Fit a fixed-height card's contents into it in whole lines (see `fit`). Works on the DOM: React leaves these styles
+ * alone, and the card's contents are remounted when `fit` turns off. In order, the subject name (`data-fit="text"`),
+ * the room line (`data-fit="line"`, all or nothing) and each part (`data-part` with its `data-text`): everything up
+ * to the first that doesn't fit stays, that one is cut at a whole line (or left out), the rest are left out.
+ */
+function fitParts(card: HTMLElement) {
+  const units = [...card.querySelectorAll<HTMLElement>("[data-fit], [data-part]")];
+  const textOf = (u: HTMLElement) => (u.dataset.fit === "text" ? u : u.dataset.fit === "line" ? null : u.querySelector<HTMLElement>("[data-text]"));
+  const unclamp = (t: HTMLElement) => Object.assign(t.style, { display: "", overflow: "", webkitLineClamp: "", webkitBoxOrient: "" });
+  for (const u of units) {
+    u.style.visibility = "";
+    if (u.dataset.fit !== "text") u.style.display = "";
+    const t = textOf(u);
+    if (t) unclamp(t);
+  }
+  const bottom = card.getBoundingClientRect().bottom - parseFloat(getComputedStyle(card).paddingBottom);
+  let full = false;
+  for (const u of units) {
+    // The name keeps its place (and its line-clamp from CSS); the others are taken out of the flow.
+    const hide = () => (u.dataset.fit === "text" ? (u.style.visibility = "hidden") : (u.style.display = "none"));
+    if (full) {
+      hide();
+      continue;
+    }
+    if (u.getBoundingClientRect().bottom <= bottom + 0.5) continue;
+    full = true;
+    const t = textOf(u);
+    if (!t) {
+      hide();
+      continue;
+    }
+    const cs = getComputedStyle(t);
+    const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.375;
+    const lines = Math.min(Math.floor((bottom - t.getBoundingClientRect().top) / lh + 0.05), u.dataset.fit === "text" ? 2 : Infinity);
+    if (lines < 1) hide();
+    else Object.assign(t.style, { display: "-webkit-box", overflow: "hidden", webkitLineClamp: String(lines), webkitBoxOrient: "vertical" });
+  }
+}
+
+export function LessonCard({ o, times, state, showTime, onOpen, now, className, clamp, fit }: Props) {
+  const ref = useRef<HTMLButtonElement>(null);
+  // Refit after every render (the text may have changed) and whenever the card's size changes.
+  useLayoutEffect(() => {
+    const card = ref.current;
+    if (!card || !fit) return;
+    fitParts(card);
+    const ro = new ResizeObserver(() => fitParts(card));
+    ro.observe(card);
+    return () => ro.disconnect();
+  });
   const l = o.lesson;
   const room = l.roomNumber?.trim();
   const topic = topicText(l);
@@ -72,12 +127,13 @@ export function LessonCard({ o, times, state, showTime, onOpen, now, className, 
   const events = eventsOf(l);
   const meta = [showTime && times && `${times[0]}–${times[1]}`, room && `kab. ${room}`, l.isOnlyForCurrentWeek && "izmaiņa"].filter(Boolean).join(", ");
   return (
-    <button type="button" style={subjectStyle(l.classJournalName)} className={cn("block w-full min-w-0 overflow-hidden rounded-xl px-3.5 py-3 text-left", tintOf(state), className)} onClick={() => onOpen(o)}>
-      <span className="grid gap-2">
+    <button ref={ref} type="button" style={subjectStyle(l.classJournalName)} className={cn("block w-full min-w-0 overflow-hidden rounded-xl px-3.5 py-3 text-left", tintOf(state), className)} onClick={() => onOpen(o)}>
+      {/* Keyed by `fit`: leaving fit mode starts from fresh elements, without the styles fitParts set. */}
+      <span key={fit ? "fit" : "flow"} className="grid gap-2">
         <span className="flex items-start gap-2">
           <span className="grid min-w-0 flex-1 gap-0.5">
-            <span className={cn("text-[1.0625rem] leading-snug font-semibold wrap-anywhere", state === "past" && "text-muted-foreground")}>{l.classJournalName}</span>
-            {meta && <span className="text-sm text-muted-foreground tabular-nums">{meta}</span>}
+            <span data-fit={fit ? "text" : undefined} className={cn("text-[1.0625rem] leading-snug font-semibold text-balance wrap-anywhere", fit && "line-clamp-2", state === "past" && "text-muted-foreground")}>{l.classJournalName}</span>
+            {meta && <span data-fit={fit ? "line" : undefined} className={cn("text-sm text-muted-foreground tabular-nums", fit && "truncate")}>{meta}</span>}
           </span>
           <Markers subject={l.classJournalName} homework={0} test={o.test} files={fileCount(o)} evaluations={l.evaluations ?? []} />
         </span>
@@ -99,7 +155,7 @@ export function LessonCard({ o, times, state, showTime, onOpen, now, className, 
         )}
         {homework.length > 0 && (
           <Part label="Mājasdarbs" lines={clamp ? 3 : undefined}>
-            {clamp
+            {clamp || fit
               ? homework.join(" · ")
               : homework.map((h, i) => (
                   <span key={i} className="block not-first:mt-1">
