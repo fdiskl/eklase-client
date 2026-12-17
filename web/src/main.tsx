@@ -11,6 +11,14 @@ import { initTelegram } from "./lib/telegram";
 import { initAppearance } from "./lib/theme";
 import "./styles/app.css";
 
+// Demo mode (`npm run dev:mock`): answer /api/* locally. The condition is a build-time constant, so a normal build
+// drops the branch and the mock folder is never bundled.
+if (import.meta.env.VITE_MOCK) {
+  const { installMock } = await import("./mock");
+  installMock();
+  persistOptions.buster = "mock"; // never mix demo data into a real cached session, or the other way round
+}
+
 // Theme before anything paints.
 initAppearance();
 

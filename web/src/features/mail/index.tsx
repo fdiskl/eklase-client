@@ -24,20 +24,12 @@ function FolderTabs({ folder }: { folder: FolderDef }) {
   const navigate = useNavigate();
   const folders = useFolders();
   const unread = useFolderIds("standardType_fmft_unread");
-  const ref = useRef<HTMLDivElement>(null);
   // Only show folders the account actually has (all of them while /mail/folders loads).
   const available = folders.data ? FOLDERS.filter((f) => folders.data.some((x) => x.type === f.type) || f === folder) : FOLDERS;
   const unreadCount = unread.data?.length ?? 0;
 
-  // Keep the selected folder in view on narrow screens, where the control scrolls sideways.
-  useEffect(() => {
-    const el = ref.current?.querySelector<HTMLElement>('[aria-selected="true"]');
-    const bar = el?.parentElement;
-    if (el && bar) bar.scrollLeft = Math.max(0, el.offsetLeft - (bar.clientWidth - el.offsetWidth) / 2);
-  }, [folder.slug]);
-
   return (
-    <div ref={ref} className="mb-5 max-w-full min-w-0">
+    <div className="mb-5 max-w-full min-w-0">
       <Segmented
         label="Mapes"
         value={folder.slug}
