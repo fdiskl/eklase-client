@@ -284,7 +284,7 @@ function PhoneWeek({ monday, days, schedule, due, dayIdx, dir, now, setDay, goWe
         id="day-panel"
         role="tabpanel"
         aria-labelledby={`day-tab-${selPos}`}
-        className="min-h-[50vh] touch-pan-y"
+        className="min-h-[50dvh] touch-pan-y"
         onPointerDown={onDown}
         onPointerUp={onUp}
         onPointerCancel={() => (start.current = null)}

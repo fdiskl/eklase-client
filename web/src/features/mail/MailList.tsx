@@ -149,7 +149,7 @@ export function MailList({ folder, selectedId, onOpenDraft }: { folder: FolderDe
                 const row = (
                   <>
                     <Avatar name={face} className="mt-0.5" />
-                    <span className="grid min-w-0 flex-1">
+                    <span className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)]">
                       <span className="flex items-baseline gap-3">
                         <span className={cn("min-w-0 flex-1 truncate", unread ? "font-semibold" : "font-medium")}>
                           {unread && <span className="sr-only">Nelasīta. </span>}

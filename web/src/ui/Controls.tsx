@@ -1,4 +1,4 @@
-import type { ComponentProps, KeyboardEvent, ReactNode } from "react";
+import { useEffect, useRef, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button as UiButton } from "@/components/ui/button";
@@ -17,8 +17,14 @@ export function Segmented<T extends string>({ value, onChange, options, label }:
     onChange(options[j].value);
     e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')[j]?.focus();
   };
+  // Narrow screens scroll the control sideways: keep the selected option in view.
+  const bar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = bar.current?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (el && bar.current) bar.current.scrollLeft = Math.max(0, el.offsetLeft - (bar.current.clientWidth - el.offsetWidth) / 2);
+  }, [value]);
   return (
-    <div role="tablist" aria-label={label} onKeyDown={onKeyDown} className="inline-flex max-w-full gap-0.5 overflow-x-auto rounded-lg bg-muted p-[3px] [scrollbar-width:none]">
+    <div ref={bar} role="tablist" aria-label={label} onKeyDown={onKeyDown} className="relative inline-flex max-w-full gap-0.5 overflow-x-auto overscroll-x-contain rounded-lg bg-muted p-[3px] [scrollbar-width:none]">
       {options.map((o) => (
         <button
           key={o.value}
