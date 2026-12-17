@@ -20,12 +20,16 @@ interface Props {
   /** Show a day's notes and behaviour entries. */
   onNotes: (d: DiaryDay) => void;
   now: Date;
-  /**
-   * Show every lesson in full. Otherwise the week fits the window (rows share its height, text is cut to fit), and a
-   * row can be opened on its own (then the grid grows past the window to show it).
-   */
-  expanded?: boolean;
+  mode: WeekMode;
 }
+
+/**
+ * - `short`: each part of a lesson cut to a few lines, rows as tall as that, the page scrolls.
+ * - `fit`: the week fits the window: rows share its height and text is cut to fit.
+ * - `full`: every lesson written out in full.
+ * In `short` a row can be opened on its own with the button under its bell times.
+ */
+export type WeekMode = "short" | "fit" | "full";
 
 /** Lesson numbers from the 1st (or an earlier 0th) to the last in the week (free periods stay as blank rows), then rows for lessons without a number. */
 function slotsOf(days: DiaryDay[]) {
@@ -50,10 +54,10 @@ function lanesOf(runs: Lesson[][]) {
 /**
  * Desktop timetable: days as columns, lesson numbers as rows with their bell times. Every lesson is its own block
  * (two periods of the same subject are two blocks) with its topic, homework and test written out in full, so a row is
- * as tall as its longest lesson and the page scrolls. Unless `expanded`, the week fits the window: rows share its
- * height and text is cut to fit; a row can be opened with its own button.
+ * as tall as its longest lesson and the page scrolls; `mode` can cut it down (see WeekMode).
  */
-export function WeekGrid({ days, schedule, due, onOpen, onNotes, now, expanded }: Props) {
+export function WeekGrid({ days, schedule, due, onOpen, onNotes, now, mode }: Props) {
+  const expanded = mode === "full";
   useSubjectColors();
   const bells = useBells();
   const ref = useRef<HTMLDivElement>(null);
@@ -61,8 +65,8 @@ export function WeekGrid({ days, schedule, due, onOpen, onNotes, now, expanded }
   const toggleRow = (r: number) => setOpenRows((s) => (s.has(r) ? new Set([...s].filter((x) => x !== r)) : new Set(s).add(r)));
   const slots = slotsOf(days);
   const firstUnnumbered = slots.indexOf(null);
-  // Fit the window: everything from the grid's top to the bottom of the window, unless a row has been opened.
-  const fit = !expanded && openRows.size === 0;
+  // Fit the window: everything from the grid's top to the bottom of the window.
+  const fit = mode === "fit";
   const fitTop = useFitTop(ref, fit);
   if (!slots.length) return null;
   const showsToday = days.some((d) => sameDay(parseDate(d.date), now));
@@ -102,7 +106,7 @@ export function WeekGrid({ days, schedule, due, onOpen, onNotes, now, expanded }
                   </span>
                 )}
               </span>
-              {!expanded && (
+              {mode === "short" && (
                 <button
                   type="button"
                   className="mt-1 mb-1 grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
@@ -175,8 +179,9 @@ export function WeekGrid({ days, schedule, due, onOpen, onNotes, now, expanded }
                       state={today ? runState(bells, run, now) : null}
                       onOpen={onOpen}
                       now={now}
-                      clamp={!expanded && !Array.from({ length: run.length }, (_, k) => slot + k).some((r) => openRows.has(r))}
-                      className="h-full px-3 py-2.5"
+                      fit={fit}
+                      clamp={mode === "short" && !Array.from({ length: run.length }, (_, k) => slot + k).some((r) => openRows.has(r))}
+                      className="flex h-full flex-col px-3 py-2.5"
                     />
                   </div>
                 );

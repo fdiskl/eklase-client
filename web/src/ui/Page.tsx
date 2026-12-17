@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 export function Page({ title, subtitle, actions, wide, children }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; /** Use the full window width (timetable, mail). */ wide?: boolean; children: ReactNode }) {
   return (
     <div className={cn("mx-auto w-full px-4 pt-6 pb-12 min-[900px]:px-8 min-[900px]:pt-8 min-[900px]:pb-16", !wide && "max-w-(--content-w)")}>
-      <header className="mb-6 flex items-end justify-between gap-4">
+      <header className="mb-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
         <div className="min-w-0">
           <h1>{title}</h1>
           {subtitle && <p className="mt-1 text-muted-foreground">{subtitle}</p>}

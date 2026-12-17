@@ -1,9 +1,9 @@
 import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { ChevronDown, FoldVertical, UnfoldVertical } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { addDays, dayMonth, dayMonthShort, fullDate, isoDate, parseDate, sameDay, startOfWeek } from "../../lib/format";
-import { Button, Chevron } from "../../ui/Controls";
+import { Button, Chevron, Segmented } from "../../ui/Controls";
 import { Modal } from "../../ui/Modal";
 import { Page } from "../../ui/Page";
 import { Empty, ErrorState, Loading } from "../../ui/States";
@@ -15,13 +15,20 @@ import { LessonSheet } from "./LessonSheet";
 import { homeworkByDue, useNow, type DueTask } from "./plan";
 import type { DiaryDay, OpenLesson } from "./types";
 import { useMedia } from "@/lib/useMedia";
-import { WeekGrid } from "./WeekGrid";
+import { WeekGrid, type WeekMode } from "./WeekGrid";
 import { WeekPicker } from "./WeekPicker";
-import { useShortcuts } from "../../app/shortcuts";
+import { bindings, keyLabels, useShortcutOverrides, useShortcuts } from "../../app/shortcuts";
 import { store } from "../../lib/local";
 
-/** Desktop week: text cut to a few lines (default), or every lesson written out in full. Remembered on this device. */
-const expandedWeek = store<boolean>("ek.diaryExpanded", false);
+/** How the desktop week is laid out (see WeekGrid's `mode`). Remembered on this device; "fit" unless the old
+ * expand toggle was left on. */
+const weekMode = store<WeekMode>("ek.diaryMode", localStorage.getItem("ek.diaryExpanded") === "true" ? "full" : "fit");
+
+const MODES: { value: WeekMode; label: string; title: string; action: string }[] = [
+  { value: "fit", label: "Ekrānā", title: "Visa nedēļa vienā ekrānā bez ritināšanas", action: "week.fit" },
+  { value: "short", label: "Īsi", title: "Teksts saīsināts līdz dažām rindām, lapa ritinās", action: "week.short" },
+  { value: "full", label: "Viss", title: "Katras stundas teksts pilnībā", action: "week.full" },
+];
 
 /** `?week=YYYY-MM-DD` → that week's Monday (any date in the week is accepted). */
 function parseWeek(v: string | null): Date | null {
@@ -87,9 +94,17 @@ export default function Diary() {
   const pickWeek = (m: Date) => goTo(m, m > monday ? "next" : "prev");
   const prevWeek = () => goTo(addDays(monday, -7), "prev");
   const nextWeek = () => goTo(addDays(monday, 7), "next");
-  const expanded = expandedWeek.use();
-  const toggleExpanded = () => expandedWeek.set(!expandedWeek.get());
-  useShortcuts({ "week.prev": prevWeek, "week.next": nextWeek, "week.today": goToday, "week.compact": () => desktop && toggleExpanded() });
+  const mode = weekMode.use();
+  const keys = bindings(useShortcutOverrides());
+  const setMode = (m: WeekMode) => desktop && weekMode.set(m);
+  useShortcuts({
+    "week.prev": prevWeek,
+    "week.next": nextWeek,
+    "week.today": goToday,
+    "week.short": () => setMode("short"),
+    "week.fit": () => setMode("fit"),
+    "week.full": () => setMode("full"),
+  });
 
   return (
     <Page
@@ -106,16 +121,18 @@ export default function Diary() {
       actions={
         <nav className="flex items-center gap-1" aria-label="Nedēļas">
           {desktop && (
-            <Button
-              variant="icon"
-              className="size-11"
-              aria-pressed={expanded}
-              aria-label={expanded ? "Rādīt mazāk: visa nedēļa ekrānā" : "Rādīt visu tekstu"}
-              title={expanded ? "Rādīt mazāk: visa nedēļa ekrānā" : "Rādīt visu tekstu"}
-              onClick={toggleExpanded}
-            >
-              {expanded ? <FoldVertical /> : <UnfoldVertical />}
-            </Button>
+            <span className="mr-2 self-center">
+              <Segmented
+                label="Nedēļas skats"
+                value={mode}
+                onChange={setMode}
+                options={MODES.map((m) => ({
+                  value: m.value,
+                  label: m.label,
+                  title: keys[m.action] ? `${m.title} (${keyLabels(keys[m.action]!).join("+")})` : m.title,
+                }))}
+              />
+            </span>
           )}
           {!onToday && (
             <Button className="h-11 px-4" onClick={goToday}>
@@ -140,7 +157,7 @@ export default function Diary() {
         <ErrorState error={q.error} retry={() => q.refetch()} />
       ) : desktop ? (
         <div key={isoDate(monday)} className={cn(slide(dir))}>
-          <DesktopWeek days={q.data} schedule={schedule} due={due} onOpen={setOpen} onNotes={setNotes} now={now} expanded={expanded} />
+          <DesktopWeek days={q.data} schedule={schedule} due={due} onOpen={setOpen} onNotes={setNotes} now={now} mode={mode} />
         </div>
       ) : (
         <PhoneWeek
@@ -182,11 +199,11 @@ interface WeekProps {
   now: Date;
 }
 
-function DesktopWeek({ days, schedule, due, onOpen, onNotes, now, expanded }: WeekProps & { onNotes: (d: DiaryDay) => void; expanded: boolean }) {
+function DesktopWeek({ days, schedule, due, onOpen, onNotes, now, mode }: WeekProps & { onNotes: (d: DiaryDay) => void; mode: WeekMode }) {
   if (!days) return <Loading lines={10} />;
   const shown = visibleDays(days);
   return shown.some((d) => realLessons(d).length) ? (
-    <WeekGrid days={shown} schedule={schedule} due={due} onOpen={onOpen} onNotes={onNotes} now={now} expanded={expanded} />
+    <WeekGrid days={shown} schedule={schedule} due={due} onOpen={onOpen} onNotes={onNotes} now={now} mode={mode} />
   ) : (
     <Empty title={shown.some((d) => d.isEmptyDay || d.lessons?.length) ? "Šonedēļ ir brīvdienas." : "Šai nedēļai stundas nav ierakstītas."} hint="Pārej uz citu nedēļu ar bultiņām augšā.">
       {shown.map((d) => (

@@ -5,7 +5,7 @@ import { Button as UiButton } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 /** Segmented control for switching views/filters within a page. */
-export function Segmented<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: { value: T; label: ReactNode }[]; label: string }) {
+export function Segmented<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: { value: T; label: ReactNode; /** Tooltip: what the option does. */ title?: string }[]; label: string }) {
   // Tabs pattern: one tab stop, arrow keys (and Home/End) move between options and select them.
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const i = options.findIndex((o) => o.value === value);
@@ -32,6 +32,7 @@ export function Segmented<T extends string>({ value, onChange, options, label }:
           role="tab"
           aria-selected={o.value === value}
           tabIndex={o.value === value || !options.some((x) => x.value === value) ? 0 : -1}
+          title={o.title}
           onClick={() => onChange(o.value)}
           className="h-8 rounded-md px-3 text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-foreground aria-selected:bg-card aria-selected:text-foreground aria-selected:shadow-sm dark:aria-selected:bg-input pointer-coarse:h-10 pointer-coarse:px-4"
         >
