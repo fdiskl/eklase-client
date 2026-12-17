@@ -20,6 +20,12 @@ if (import.meta.env.VITE_MOCK) {
   persistOptions.buster = "mock"; // never mix demo data into a real cached session, or the other way round
 }
 
+// Keep the app's own files on the device (sw/sw.js), so the next start doesn't wait for the network. Registered after
+// load so it never competes with this start's requests. Production builds only (dev and mock serve sources).
+if (import.meta.env.PROD && !import.meta.env.VITE_MOCK && "serviceWorker" in navigator) {
+  addEventListener("load", () => void navigator.serviceWorker.register("/sw.js").catch(() => {}));
+}
+
 // Theme before anything paints.
 initAppearance();
 

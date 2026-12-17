@@ -11,6 +11,11 @@ API reference: `../docs/API.md`. Sample responses (personal data, git-ignored) l
   `time`, `isoDate`, `startOfWeek`, `addDays`), `stripHtml`, `plural`.
 - `src/lib/types.ts` — shared types (`User`, `Attachment`, `RichText`). Feature types go in the feature folder.
 - `src/lib/queries.ts` — `queryClient`, `useUser()`.
+- Caching: data lives in IndexedDB (`src/lib/persist.ts`; restored at once, refetched in the background). The app's own
+  files are cached by a service worker (`sw/sw.js`, stamped with the build's file list into `dist/sw.js` by the
+  `serviceWorker` plugin in `vite.config.ts`; production builds only): pages get the stored index.html at once while a
+  fresh one is fetched for next time, `/assets/*` are cache first, `/api/*` is never touched. So a deploy reaches a user
+  on their second load after it.
 - `src/ui/FileViewer.tsx` — `openAttachment(a)` / `openFile({path, params, name})` show a file in a modal (PDF via pdf.js,
   .docx via docx-preview, images, text, audio/video; anything else offers a download). Renderers load lazily from `FilePreview.tsx`.
   Attachments open here (chips also get a direct-download button with a mouse). PDF/docx/images zoom and pan via
