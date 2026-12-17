@@ -15,6 +15,8 @@ interface Props {
   weighted?: boolean;
   /** The weight in percent, when the caller already has it. */
   weight?: number | null;
+  /** Mark a weighted grade with just the weights icon, no percentage (and no fetch): for dense rows of grades. */
+  compact?: boolean;
 }
 
 /** Colour band for a grade on the 1–10 scale; percentages map to /10. Non-numeric → "none". */
@@ -33,8 +35,18 @@ export function gradeBand(value: string): "top" | "good" | "mid" | "low" | "none
 export const gradeColor = (value: string) => `var(--g-${gradeBand(value)})`;
 
 /** A grade pill, colour-coded by value (green 9–10, blue 7–8, amber 5–6, red 1–4, grey for n/AP/ns). */
-export function Grade({ value, test, size = "md", label, id, weighted, weight }: Props) {
-  const fetched = useWeight(weight === undefined ? id : null, weighted);
+export function Grade({ value, test, size = "md", label, id, weighted, weight, compact }: Props) {
+  const fetched = useWeight(weight === undefined && !compact ? id : null, weighted);
+  if (compact && weighted) {
+    return (
+      <span className={s.weighted}>
+        <Pill value={value} test={test} size={size} label={label} weighted />
+        <span className={s.weight} title="Svērts vērtējums">
+          <Scale className={s.weightIcon} strokeWidth={2.25} aria-hidden />
+        </span>
+      </span>
+    );
+  }
   const w = weight ?? fetched;
   const pill = <Pill value={value} test={test} size={size} label={label} weight={w} />;
   if (w == null) return pill;
@@ -64,16 +76,16 @@ function Badge({ w }: { w: number }) {
   );
 }
 
-function Pill({ value, test, size = "md", label, weight }: Omit<Props, "id" | "weighted">) {
+function Pill({ value, test, size = "md", label, weight, weighted }: Omit<Props, "id" | "compact">) {
   const v = value.trim();
   const pct = v.endsWith("%");
   const shown = pct ? `${Math.round(num(v) ?? 0)}%` : v;
-  const extra = weight != null ? `, svars ${fmtWeight(weight)}` : "";
+  const extra = weight != null ? `, svars ${fmtWeight(weight)}` : weighted ? ", svērts" : "";
   return (
     <span
       className={[s.grade, s[size], s[gradeBand(v)], test && s.test, (pct || shown.length > 2) && s.wide].filter(Boolean).join(" ")}
       aria-label={label || extra ? `${label ? `${label}: ` : ""}${v}${test ? ", pārbaudes darbs" : ""}${extra}` : undefined}
-      title={weight != null ? undefined : label}
+      title={extra ? undefined : label}
     >
       {shown}
     </span>
