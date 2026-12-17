@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { login } from "../lib/api";
 import { inTelegram } from "../lib/telegram";
 import { useMedia } from "../lib/useMedia";
-import { BrandMark } from "./Shell";
+import { APP_NAME, BrandMark } from "./Shell";
 
 // Only desktop browsers download the landing page. main.tsx starts the download at startup (preloadLanding), while
 // /user is checked, so a signed-out reload doesn't show the bare form first and then swap in the landing page.
@@ -82,7 +82,7 @@ function LoginCard({ inLanding }: { inLanding?: boolean }) {
       ) : (
         <>
           <BrandMark className="size-11 rounded-xl text-2xl" />
-          <h1 className="mt-5">Dienasgrāmata</h1>
+          <h1 className="mt-5">{APP_NAME}</h1>
           <p className="mt-2 text-muted-foreground">Stundas, atzīmes, mājasdarbi un pasts <span className="whitespace-nowrap">no E-klases.</span></p>
         </>
       )}
