@@ -68,7 +68,7 @@ export function Shell() {
       <nav className="fixed inset-y-0 left-0 z-20 hidden w-(--nav-w) flex-col overflow-y-auto border-r bg-card px-3 py-6 min-[900px]:flex" aria-label="Galvenā navigācija">
         <div className="flex items-center gap-2.5 px-3 text-lg font-bold">
           <BrandMark />
-          <span>E-klase</span>
+          <span>{APP_NAME}</span>
         </div>
         <ul className="mt-7 grid gap-0.5">
           {NAV.map((n) => (
@@ -162,10 +162,13 @@ export function Shell() {
   );
 }
 
+/** The app's own name. Not "E-klase": this is an unofficial client for it. Also in index.html's <title>. */
+export const APP_NAME = "Noteklase";
+
 export function BrandMark({ className }: { className?: string }) {
   return (
     <span className={cn("grid size-8 place-items-center rounded-[9px] bg-primary text-lg leading-none font-extrabold text-primary-foreground", className)} aria-hidden>
-      e
+      n
     </span>
   );
 }

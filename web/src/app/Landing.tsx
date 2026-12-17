@@ -7,7 +7,7 @@ import { THEMES } from "../lib/themes";
 import { Segmented } from "../ui/Controls";
 import { LOGIN_FIELD } from "./Login";
 import { NAV } from "./nav";
-import { BrandMark } from "./Shell";
+import { APP_NAME, BrandMark } from "./Shell";
 import s from "./Landing.module.css";
 
 /**
@@ -20,7 +20,7 @@ export default function Landing({ form }: { form: ReactNode }) {
     <div className="min-h-dvh bg-background">
       <header className="mx-auto flex h-16 max-w-[1160px] items-center gap-3 px-10">
         <BrandMark />
-        <span className="font-semibold">Dienasgrāmata</span>
+        <span className="font-semibold">{APP_NAME}</span>
         <button type="button" onClick={toForm} className="ml-auto h-10 rounded-md px-4 font-semibold text-primary hover:bg-accent">
           Pieslēgties
         </button>
