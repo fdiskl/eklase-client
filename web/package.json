@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "tsc -b && vite build",
+    "dev:mock": "VITE_MOCK=1 vite --port 5199",
     "dev": "npm run build && wrangler pages dev dist",
     "deploy": "npm run build && wrangler pages deploy dist --branch eklase"
   },
