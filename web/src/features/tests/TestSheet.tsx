@@ -9,6 +9,7 @@ import { Modal } from "../../ui/Modal";
 import { Rich } from "../../ui/Rich";
 import { ErrorState, Loading } from "../../ui/States";
 import { daysFromToday, SOON_DAYS, untilLabel, useEvaluation, useTestReport } from "./data";
+import { gradeClass } from "../grades/shared";
 import { ClassChart } from "../grades/ClassChart";
 import { scaleOf } from "../grades/stats";
 import { TestQuestions, TestResults } from "../grades/TestReportView";
@@ -121,14 +122,15 @@ function PastDetail({ t }: { t: PastTest }) {
 }
 
 /**
- * Your result next to the class's (when the test has a report, E-klase Pluss), everyone's result as a chart,
+ * Your result next to the class's (when the test has a report and more than you are marked), everyone's result as a chart,
  * then each question, which opens to show everyone's points on it.
  */
 function Results({ d }: { d: EvaluationDetail }) {
   const report = useTestReport(d.lesson.testId);
-  const stats = d.statistics?.chartItems?.length ? d.statistics : null;
   // Not every test has a report; a failed one just leaves it out.
-  const r: TestReport | undefined = report.isError ? undefined : report.data;
+  const klass = gradeClass(d, report.isError ? undefined : (report.data ?? undefined));
+  const stats = klass.stats;
+  const r: TestReport | undefined = klass.report ?? undefined;
   const avg = num(stats?.averageClassEvaluation);
   return (
     <>

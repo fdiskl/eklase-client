@@ -1,5 +1,5 @@
 import { useQuery, type QueryClient } from "@tanstack/react-query";
-import { ek } from "../../lib/api";
+import { ApiError, ek } from "../../lib/api";
 import { evaluationQuery, periodsQuery } from "../../lib/queries";
 import { testScheduleQuery } from "../diary/data";
 import { addDays, dayMonthShort, isoDate, parseDate, plural, startOfDay, startOfWeek } from "../../lib/format";
@@ -25,8 +25,18 @@ export function usePastTests(range: { from: Date; to: Date } | null) {
 
 export const useEvaluation = (id: number | undefined) => useQuery(evaluationQuery<EvaluationDetail>(id || null));
 
+/** The test's report, or null where E-klase doesn't give it (no Ģimenes komplekts, or no report): the sheet leaves it out. */
 export const useTestReport = (testId: number | null | undefined) =>
-  useQuery({ queryKey: ["tests", "report", testId], queryFn: () => ek<TestReport>(`/test-reports/${testId}`), enabled: !!testId, retry: false });
+  useQuery({
+    queryKey: ["tests", "report", testId],
+    queryFn: () =>
+      ek<TestReport>(`/test-reports/${testId}`).catch((e) => {
+        if (e instanceof ApiError && (e.status === 403 || e.status === 404)) return null;
+        throw e;
+      }),
+    enabled: !!testId,
+    retry: false,
+  });
 
 // ---- Transforms ----
 

@@ -2,7 +2,11 @@
 // GET is open; writes are limited to the few calls mail needs (WRITES). Transparently refreshes the access token
 // when it is missing/expired or rejected upstream.
 import { API, clearCookies, getCookie, isEmbedded, refresh, REFRESH_COOKIE, sessionCookies, TOKEN_COOKIE, withCookies } from "../../_eklase";
+import { capture, type StatsEnv } from "../../_classStats";
 import { dispositionName, LINK_TTL, type LinkEnv, seal, tokenTtl } from "../../_links";
+
+/** Answers whose class part is kept for classmates without the subscription (see _classStats.ts). */
+const SHARED = /^(journal-reports|evaluation-ratings)$/;
 
 const JSON_TYPE = /^application\/json\b/i;
 const FORM_TYPE = /^multipart\/form-data\b/i;
@@ -61,7 +65,7 @@ function checkWrite(request: Request, path: string): Response | null {
   return null;
 }
 
-export const onRequest: PagesFunction<LinkEnv> = async ({ request, params, env }) => {
+export const onRequest: PagesFunction<LinkEnv & StatsEnv> = async ({ request, params, env, waitUntil }) => {
   const path = ([] as string[]).concat(params.path ?? []).map(encodeURIComponent).join("/");
   const isGet = request.method === "GET";
   const refused = isGet ? null : checkWrite(request, path);
@@ -131,6 +135,14 @@ export const onRequest: PagesFunction<LinkEnv> = async ({ request, params, env }
   const sent = Object.fromEntries(Object.entries(base).filter(([k]) => k !== "Authorization"));
   console.log(`[ek] ${request.method} ${url} -> ${upstream.status} ${upstream.headers.get("Content-Type") ?? ""}`, JSON.stringify(sent));
   if (!upstream.ok) console.log(`[ek] error body: ${(await upstream.clone().text().catch(() => "")).slice(0, 500)}`);
+  if (isGet && upstream.ok && env.DB && SHARED.test(path)) {
+    const profile: Record<string, string> = {};
+    for (const h of ["x-profile-id", "x-class-id"]) if (base[h]) profile[h] = base[h];
+    const copy = upstream.clone();
+    const query = new URL(request.url).searchParams;
+    // After the answer has gone out; a failure here only means nothing is shared this time.
+    waitUntil(copy.json().then((body) => capture(env, path, query, body, used, profile)).catch((e) => console.log(`[class-stats] ${e}`)));
+  }
   const res = new Response(upstream.body, { status: upstream.status, headers });
   return withCookies(res, cookies);
 };
