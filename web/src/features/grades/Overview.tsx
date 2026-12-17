@@ -323,10 +323,10 @@ function SubjectRow({ row, fresh, cmp, ratingsPending, onOpen, onGrade }: { row:
                 type="button"
                 onClick={() => onGrade(g.id)}
                 {...preload(g.id)}
-                aria-label={`${j.name}, ${g.lessonType}, ${dayMonthShort(g.date)}: ${g.value}`}
+                aria-label={`${j.name}, ${g.lessonType}, ${dayMonthShort(g.date)}: ${g.value}${g.isWeighted ? ", svērts" : ""}`}
                 className="relative z-10 rounded-lg hover:ring-2 hover:ring-ring pointer-coarse:pointer-events-none"
               >
-                <Grade value={g.value} test={g.isTest} size="sm" id={g.id} weighted={g.isWeighted} />
+                <Grade value={g.value} test={g.isTest} size="sm" weighted={g.isWeighted} compact />
               </button>
             ))}
           </span>
