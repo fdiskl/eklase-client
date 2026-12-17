@@ -1,11 +1,15 @@
 // GET /api/prefs        -> { prefs: { [key]: { v: <json string>, t: <ms> } } }
-// PUT /api/prefs        <- { key, v, t }   (last write wins by `t`)
+// PUT /api/prefs        <- { key, v, t }   (last write wins by `t`; mergeable stores merge on the client first)
 // Only the keys below can be stored, each capped in size.
 import { getCookie } from "../_eklase";
 import { type PrefsEnv, UID_COOKIE, userId } from "../_prefs";
 
-const KEYS = new Set(["ek.appearance", "ek.todayLayout"]);
-const MAX_VALUE = 32 * 1024;
+// Key -> largest value (chars). Widgets hold the user's notes and to-do lists.
+const KEYS = new Map([
+  ["ek.appearance", 32 * 1024],
+  ["ek.todayLayout", 32 * 1024],
+  ["ek.widgets", 256 * 1024],
+]);
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 
@@ -22,7 +26,7 @@ export const onRequest: PagesFunction<PrefsEnv> = async ({ request, env }) => {
   if (request.method !== "PUT") return json({ error: "Not allowed" }, 405);
   if (request.headers.get("Origin") !== new URL(request.url).origin) return json({ error: "Wrong origin" }, 403);
   const body = (await request.json().catch(() => null)) as { key?: unknown; v?: unknown; t?: unknown } | null;
-  if (!body || typeof body.key !== "string" || !KEYS.has(body.key) || typeof body.v !== "string" || body.v.length > MAX_VALUE) return json({ error: "Bad request" }, 400);
+  if (!body || typeof body.key !== "string" || !KEYS.has(body.key) || typeof body.v !== "string" || body.v.length > KEYS.get(body.key)!) return json({ error: "Bad request" }, 400);
   try {
     JSON.parse(body.v);
   } catch {

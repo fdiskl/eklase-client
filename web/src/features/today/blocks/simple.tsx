@@ -1,4 +1,4 @@
-import { ExternalLink, Link2, StickyNote } from "lucide-react";
+import { ExternalLink, Link2 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
 import { ek } from "../../../lib/api";
@@ -6,39 +6,6 @@ import type { Link, Links } from "../../profile/types";
 import type { BlockDef, BlockProps } from "../layout/types";
 import { LIST, Module, ROW } from "../Module";
 import { Nothing } from "./shared";
-
-// ---------------------------------------------------------------- note
-
-function Note({ block, opt, editing }: BlockProps) {
-  const paragraphs = opt<string>("text").split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
-  if (!paragraphs.length) return <Nothing editing={editing} title="Piezīme" text="Uzraksti piezīmi bloka iestatījumos." />;
-  return (
-    <Module title="Piezīme">
-      <div className={cn("grid gap-2 py-3 leading-relaxed", block.variant === "sticky" && "mt-3 rounded-lg bg-urgent/20 px-4 py-3 ring-1 ring-urgent/40")}>
-        {paragraphs.map((p, i) => (
-          <p key={i} className="whitespace-pre-line">
-            {p}
-          </p>
-        ))}
-      </div>
-    </Module>
-  );
-}
-
-export const NOTE_BLOCK: BlockDef = {
-  type: "note",
-  name: "Piezīme",
-  description: "Tava paša īsa piezīme uz tāfeles.",
-  icon: StickyNote,
-  span: 1,
-  multiple: true,
-  variants: [
-    { id: "plain", name: "Vienkārša", description: "Teksts bez fona" },
-    { id: "sticky", name: "Uzlīme", description: "Teksts izcelts ar marķiera krāsu" },
-  ],
-  options: [{ key: "text", label: "Teksts", kind: "text", multiline: true, default: "", placeholder: "Ko neaizmirst?", hint: "Tukša rindiņa sāk jaunu rindkopu." }],
-  Component: Note,
-};
 
 // ---------------------------------------------------------------- links
 

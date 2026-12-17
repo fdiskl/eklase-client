@@ -35,7 +35,7 @@ export interface Layout {
 export type OptionDef =
   | { key: string; label: string; kind: "select"; choices: { value: string | number; label: string }[]; default: string | number; hint?: string }
   | { key: string; label: string; kind: "toggle"; default: boolean; hint?: string }
-  | { key: string; label: string; kind: "text"; default: string; multiline?: boolean; placeholder?: string; hint?: string }
+  | { key: string; label: string; kind: "text"; default: string; multiline?: boolean; placeholder?: string; hint?: string; /** Kept and read, but not shown in the settings. */ hidden?: boolean }
   | { key: string; label: string; kind: "number"; default: number; min: number; max: number; step?: number; hint?: string };
 
 export interface Variant {
