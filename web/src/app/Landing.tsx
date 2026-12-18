@@ -34,14 +34,14 @@ export default function Landing({ form }: { form: ReactNode }) {
               Neoficiāls E-klases klients skolēniem un vecākiem. Stundas, mājasdarbi, atzīmes un pasts vienuviet, ar tēmām, pielāgojamu sākumlapu un īsinājumtaustiņiem.
             </p>
             <ul className="mt-12 grid max-w-[40rem] grid-cols-2 gap-x-10 gap-y-6">
+              <Point
+                icon={<LockOpen />}
+                title="Atzīmju statistika bez Ģimenes komplekta"
+                text="Vidējās saliekam no dienasgrāmatas. Ar klasi salīdzinām, ja kāds klasesbiedrs ar komplektu arī lieto lietotni."
+              />
               <Point icon={<Zap />} title="Atveras uzreiz" text="Dati ir gatavi, pirms tu tos atver." />
               <Point icon={<Palette />} title={`${THEMES.length} tēmas`} text="Gaišas, tumšas vai paša veidota." />
               <Point icon={<Keyboard />} title="Īsinājumtaustiņi" text="Visa lietotne bez peles." />
-              <Point
-                icon={<LockOpen />}
-                title="Vidējās bez Ģimenes komplekta"
-                text="Saliekam tās no dienasgrāmatas. Ar klasi salīdzinām, ja kāds klasesbiedrs ar komplektu arī lieto lietotni."
-              />
             </ul>
           </div>
           {form}
