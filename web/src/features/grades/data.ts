@@ -371,7 +371,7 @@ export function ratingsByDiscipline(ratings: RatingsEntry[] | null | undefined) 
 }
 
 /** Your and the class's total on one scale (E-klase's own figures). */
-export function ratingTotals(ratings: RatingsEntry[] | null | undefined, scale: Scored = "numeric"): Comparison | null {
+export function ratingTotals(ratings: RatingsEntry[] | null | undefined, scale: keyof SubjectComparison = "numeric"): Comparison | null {
   const charts = ratings?.find((r) => RATING_KEY[r.type] === scale)?.charts;
   const n = charts?.averageEvaluationsByDisciplineChart;
   if (!n?.averageStudentEvaluationTotal || !n.averageClassEvaluationTotal) return null;

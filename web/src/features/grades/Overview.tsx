@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Download, Ellipsis } from "lucide-react";
+import { Download, Ellipsis, Scale } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -9,6 +9,7 @@ import { download, ek, getProfile } from "../../lib/api";
 import type { ProfilesByYear } from "../profile/types";
 import { addDays, dayMonthShort, isoDate, plural } from "../../lib/format";
 import { useGradesSeen } from "../../lib/local";
+import { useWeights } from "../../lib/weights";
 import { useSubjectColors } from "../../lib/subjects";
 import { SubjectDot } from "../../ui/Card";
 import { Mark, Segmented } from "../../ui/Controls";
@@ -37,16 +38,17 @@ import { GradeSheet, useGradeParam, useGradePreload } from "./GradeSheet";
 import { LineChart } from "./LineChart";
 import { useViewParam } from "./params";
 import { SharedHelpButton } from "./SharedHelp";
-import { averages, mean, sortValue, trend, type Averages, type Scored, type TrendPoint } from "./stats";
+import { averages, mean, sortValue, trend, weightedItems, weightedMean, type Averages, type Scored, type TrendPoint } from "./stats";
 import { GradeList, SubjectModal, useSubjectParam } from "./SubjectModal";
 import type { Journal, JournalReport, RatingsEntry } from "./types";
 
-type SortKey = "abc" | "avg" | "new";
+/** avg = highest average first, low = lowest first. */
+type SortKey = "abc" | "avg" | "low" | "new";
 const SORT_KEY = "ek.grades.sort";
 function loadSort(): SortKey {
   try {
     const v = localStorage.getItem(SORT_KEY);
-    return v === "avg" || v === "new" ? v : "abc";
+    return v === "avg" || v === "low" || v === "new" ? v : "abc";
   } catch {
     return "abc";
   }
@@ -60,6 +62,8 @@ export interface RowData {
   report?: JournalReport;
   grades: GradeEntry[];
   avg: Averages;
+  /** The weighted 1–10 average ("Svērtā"), when the subject has weighted grades and all their weights are known. */
+  weighted: number | null;
 }
 
 const ROW = "grid grid-cols-[minmax(0,1fr)_4.75rem_5.25rem] gap-x-2 md:grid-cols-[minmax(0,1fr)_17rem_6rem_6rem] md:gap-x-6";
@@ -87,10 +91,13 @@ export default function Overview() {
     }
   };
 
+  const allGrades = reports.flatMap((r) => gradesOf(r?.data));
+  const weights = useWeights(allGrades);
   const rows: RowData[] = list.map((j, i) => {
     const r = reports[i];
     const grades = gradesOf(r?.data);
-    return { j, pending: !r || r.isPending, error: r?.isError ? r.error : null, retry: () => void r?.refetch(), report: r?.data, grades, avg: averages(grades) };
+    const w = weightedItems(grades, weights.map);
+    return { j, pending: !r || r.isPending, error: r?.isError ? r.error : null, retry: () => void r?.refetch(), report: r?.data, grades, avg: averages(grades), weighted: w ? weightedMean(w) : null };
   });
   const loaded = rows.filter((x) => !x.pending && !x.error);
   const withGrades = sortRows(
@@ -212,11 +219,17 @@ export function FromDiaryNote({ shared }: { shared: number | null }) {
   );
 }
 
+/** The average a subject sorts by: the weighted one where there is one, as shown in the row. */
+const rowValue = (r: RowData) => r.weighted ?? sortValue(r.grades);
+
 function sortRows(rows: RowData[], key: SortKey) {
   const byName = (a: RowData, b: RowData) => a.j.name.localeCompare(b.j.name, "lv");
   const lastOf = (r: RowData) => r.grades[r.grades.length - 1]?.date ?? "";
+  // Rows still loading or without a numeric value (-1) stay at the end either way.
+  const low = (r: RowData) => (r.pending || r.error ? Infinity : rowValue(r) < 0 ? 1e9 : rowValue(r));
   return [...rows].sort((a, b) => {
-    if (key === "avg") return sortValue(b.grades) - sortValue(a.grades) || byName(a, b);
+    if (key === "avg") return rowValue(b) - rowValue(a) || byName(a, b);
+    if (key === "low") return low(a) - low(b) || byName(a, b);
     if (key === "new") return lastOf(b).localeCompare(lastOf(a)) || byName(a, b);
     return byName(a, b);
   });
@@ -238,6 +251,9 @@ function Headline({ rows, settled, ratings, ratingsPending, p, scale, setScale }
   };
   const numeric = of("numeric");
   const percent = of("percent");
+  const weightedTotal = ratingTotals(ratings, "weighted");
+  const ws = rows.map((r) => r.weighted).filter((n): n is number => n != null);
+  const weighted = ws.length ? { total: weightedTotal, value: weightedTotal?.student ?? mean(ws)! } : null;
   if (numeric.value == null && percent.value == null) return null;
   const line = trend(
     rows.map((r) => r.grades),
@@ -252,6 +268,11 @@ function Headline({ rows, settled, ratings, ratingsPending, p, scale, setScale }
         <div className="grid grid-cols-2 gap-x-6">
           {numeric.value != null && <Figure big label="Vidējā atzīme" value={numeric.value} scale="numeric" klass={numeric.total?.klass} change={week("numeric")} />}
           {percent.value != null && <Figure big label="Vidēji procentos" value={percent.value} scale="percent" klass={percent.total?.klass} change={week("percent")} />}
+          {weighted && (
+            <div className="col-span-2 mt-4">
+              <Figure label="Svērtā vidējā" value={weighted.value} scale="numeric" klass={weighted.total?.klass} note="Priekšmetos ar svērtiem darbiem, katra atzīme pēc sava svara" />
+            </div>
+          )}
         </div>
       </div>
       {line.length > 0 && (
@@ -331,6 +352,7 @@ function SubjectRow({ row, fresh, cmp, ratingsPending, onOpen, onGrade }: { row:
             ))}
           </span>
           {(["numeric", "percent"] as const).map((s) => {
+            if (s === "numeric" && row.weighted != null) return <WeightedAvg key={s} weighted={row.weighted} plain={avg.numeric} klass={ratingsPending ? undefined : (cmp?.weighted?.klass ?? report?.charts?.weightedChartData?.averageClassEvaluation?.value)} />;
             const value = avg[s];
             const klass = ratingsPending ? undefined : compareOn(s, cmp, report)?.klass;
             return (
@@ -355,6 +377,31 @@ function SubjectRow({ row, fresh, cmp, ratingsPending, onOpen, onGrade }: { row:
         </>
       )}
     </li>
+  );
+}
+
+/** A subject with weighted grades: the weighted average first (as E-klase's "Svērtā"), the plain one under it. */
+function WeightedAvg({ weighted, plain, klass }: { weighted: number; plain: number | null; klass?: number }) {
+  return (
+    <span className="flex flex-col items-end">
+      <span className="inline-flex items-center gap-1 font-semibold tabular-nums" title="Svērtā vidējā">
+        <Scale className="size-3.5 shrink-0 text-muted-foreground" strokeWidth={2.25} aria-hidden />
+        <span className="visually-hidden">Svērtā vidējā </span>
+        {fmtAvg(weighted, "numeric")}
+      </span>
+      {klass != null && (
+        <span className="text-xs">
+          <span className="visually-hidden">pret klasi </span>
+          <Delta from={klass} to={weighted} scale="numeric" />
+        </span>
+      )}
+      {plain != null && (
+        <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums" title="Parastā vidējā">
+          <span className="visually-hidden">Parastā vidējā </span>
+          parastā {fmtAvg(plain, "numeric")}
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -410,7 +457,8 @@ function Menu({ p, sort, setSort }: { p: PeriodOption; sort: SortKey; setSort: (
         <DropdownMenuLabel className="text-muted-foreground">Kārtot priekšmetus</DropdownMenuLabel>
         <DropdownMenuRadioGroup value={sort} onValueChange={(v) => setSort(v as SortKey)}>
           <DropdownMenuRadioItem value="abc">Pēc nosaukuma</DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value="avg">Pēc vidējās</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="avg">No augstākās vidējās</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="low">No zemākās vidējās</DropdownMenuRadioItem>
           <DropdownMenuRadioItem value="new">Pēc jaunākās atzīmes</DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
