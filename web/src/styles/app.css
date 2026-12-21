@@ -9,6 +9,7 @@
 @theme inline {
   --font-sans: var(--font-ui);
   --color-background: var(--paper);
+  --color-desk: var(--desk);
   --color-foreground: var(--ink);
   --color-card: var(--sheet);
   --color-card-foreground: var(--ink);

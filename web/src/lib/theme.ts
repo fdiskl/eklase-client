@@ -41,7 +41,7 @@ export interface Theme {
 export type Token =
   | "paper" | "sheet" | "sheet-2" | "ink" | "pencil" | "faint" | "rule" | "rule-strong" | "accent" | "accent-ink"
   | "hover" | "accent-soft" | "focus" | "red" | "red-soft" | "hl" | "hl-soft" | "hl-ink" | "ok"
-  | "g-top" | "g-good" | "g-mid" | "g-low" | "g-none" | "shadow-pop";
+  | "g-top" | "g-good" | "g-mid" | "g-low" | "g-none" | "shadow-pop" | "desk";
 
 export const LIGHT_SUBJECTS = ["#3b82f6", "#8b5cf6", "#ec4899", "#ef4444", "#f97316", "#eab308", "#65a30d", "#16a34a", "#0d9488", "#0891b2", "#6366f1", "#a16207"];
 export const DARK_SUBJECTS = ["#60a5fa", "#a78bfa", "#f472b6", "#f87171", "#fb923c", "#facc15", "#a3e635", "#4ade80", "#2dd4bf", "#22d3ee", "#818cf8", "#d6a35c"];
@@ -107,6 +107,9 @@ export function tokens(t: Theme): Record<string, string> {
   const c = { ...t.c, accent: fix(t.c.accent), sub: readable(t.c.sub, t.c.surface2 ?? mix(t.c.surface, t.c.text, dark ? 0.07 : 0.045), t.c.text, 4.5), red: fix(t.c.red, 4.9), green: fix(t.c.green, 4.9), blue: fix(t.c.blue, 4.9), yellow: fix(t.c.yellow, 4.9) };
   const out: Record<string, string> = {
     paper: c.bg,
+    // The desk the page lies on (desktop shell: nav rail and the margin around the page sheet). A step away from bg,
+    // darker in both modes, so the page reads as a sheet laid on top.
+    desk: dark ? mix(c.bg, "#000000", 0.32) : mix(c.bg, mix(c.text, c.accent, 0.35), 0.06),
     sheet: c.surface,
     "sheet-2": c.surface2 ?? mix(c.surface, c.text, dark ? 0.07 : 0.045),
     ink: c.text,

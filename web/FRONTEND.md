@@ -79,6 +79,10 @@ carry the colour and everything else stays quiet.
 - **Local data** (`src/lib/local.ts`): own bell schedule and homework done state.
 - **Lessons are never merged**: the diary and Today show each period on its own (`singles()`), with topic and homework in full.
 - Type: Onest only. Sentence case, no all-caps labels, no decorative gradients, no middle-dot meta strings, no "→" in links.
+- **Sheet on a desk** (Shell): on desktop the page is one rounded sheet (`bg-background`, `--r-xl`) inset on the
+  `--desk` colour (derived per theme in `tokens()`; darker than bg in both modes), which the nav rail sits on; the
+  current rail item is a piece of that sheet. Phones get a floating tab bar (`--tabbar-h` + `--tabbar-gap`), the
+  current tab's icon in a pill. Content inside the sheet keeps using `bg-background`.
 - Motion only in response to the user. Mobile first (390px), desktop ≥900px with left rail. Touch targets ≥ 44px on touch.
 - Copy is Latvian, plain and specific.
 

@@ -32,8 +32,11 @@ function toTop(to: string, l: Location) {
   };
 }
 
+/** A phone tab: the icon sits in a pill that fills in when the tab is the current page. */
 const tab =
-  "relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-muted-foreground hover:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-primary aria-[current=page]:[&_svg]:stroke-[2.3] focus-visible:-outline-offset-2";
+  "group relative flex flex-col items-center justify-center gap-1 rounded-[18px] text-[11px] font-medium text-muted-foreground aria-[current=page]:font-semibold aria-[current=page]:text-foreground focus-visible:-outline-offset-2";
+const tabPill =
+  "grid h-7 w-12 place-items-center rounded-full transition-colors duration-200 group-hover:bg-accent group-aria-[current=page]:bg-primary/12 group-aria-[current=page]:text-primary group-aria-[current=page]:[&_svg]:stroke-[2.3]";
 
 export function Shell() {
   const user = useUser();
@@ -65,8 +68,8 @@ export function Shell() {
       <a href="#main" className="absolute top-2 -left-[999px] z-100 rounded-md bg-foreground px-3 py-2 text-background focus:left-2">
         Pāriet uz saturu
       </a>
-      <nav className="fixed inset-y-0 left-0 z-20 hidden w-(--nav-w) flex-col overflow-y-auto border-r bg-card px-3 py-6 min-[900px]:flex" aria-label="Galvenā navigācija">
-        <div className="flex items-center gap-2.5 px-3 text-lg font-bold">
+      <nav className="fixed inset-y-0 left-0 z-20 hidden w-(--nav-w) flex-col overflow-y-auto bg-desk px-3 py-6 min-[900px]:flex" aria-label="Galvenā navigācija">
+        <div className="flex items-center gap-2.5 px-3 text-lg font-bold tracking-[-0.02em]">
           <BrandMark />
           <span>{APP_NAME}</span>
         </div>
@@ -78,7 +81,7 @@ export function Shell() {
                 end={n.to === "/"}
                 {...intent(() => preloadRoute(qc, n.to))}
                 onClick={toTop(n.to, location)}
-                className="flex min-h-10 items-center gap-3 rounded-md px-3 text-[0.9375rem] font-medium text-muted-foreground hover:bg-accent hover:text-foreground aria-[current=page]:bg-primary/8 aria-[current=page]:font-semibold aria-[current=page]:text-primary pointer-coarse:min-h-11"
+                className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-[0.9375rem] font-medium text-muted-foreground hover:bg-foreground/5 hover:text-foreground aria-[current=page]:bg-background aria-[current=page]:font-semibold aria-[current=page]:text-foreground aria-[current=page]:shadow-[0_1px_2px_rgb(0_0_0/0.06)] aria-[current=page]:ring-1 aria-[current=page]:ring-border aria-[current=page]:[&_svg]:text-primary pointer-coarse:min-h-11"
               >
                 {icons[n.icon]}
                 <span className="flex-1">{n.label}</span>
@@ -88,8 +91,8 @@ export function Shell() {
           ))}
         </ul>
         {u && (
-          <NavLink to="/profile" {...intent(() => preloadRoute(qc, "/profile"))} className="mt-auto flex items-center gap-3 rounded-md px-3 py-2.5 hover:bg-accent">
-            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-sm font-semibold text-muted-foreground" aria-hidden>
+          <NavLink to="/profile" {...intent(() => preloadRoute(qc, "/profile"))} className="mt-auto flex items-center gap-3 rounded-lg px-3 py-2.5 hover:bg-foreground/5 aria-[current=page]:bg-background aria-[current=page]:ring-1 aria-[current=page]:ring-border">
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-background text-sm font-semibold text-muted-foreground ring-1 ring-border" aria-hidden>
               {u.firstName.charAt(0)}
               {u.lastName.charAt(0)}
             </span>
@@ -105,7 +108,8 @@ export function Shell() {
         )}
       </nav>
 
-      <div className="pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[calc(var(--tabbar-h)+env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)] min-[900px]:ml-(--nav-w) min-[900px]:min-h-dvh min-[900px]:pb-0">
+      {/* The page: on desktop a sheet lying on the desk, inset from the rail and the window edges. */}
+      <div className="bg-background pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[calc(var(--tabbar-h)+var(--tabbar-gap)+env(safe-area-inset-bottom)+8px)] pl-[env(safe-area-inset-left)] min-[900px]:my-2 min-[900px]:mr-2 min-[900px]:ml-(--nav-w) min-[900px]:min-h-[calc(100dvh-16px)] min-[900px]:overflow-clip min-[900px]:rounded-(--r-xl) min-[900px]:pb-0 min-[900px]:shadow-[0_1px_3px_rgb(0_0_0/0.05)] min-[900px]:ring-1 min-[900px]:ring-border">
         {u?.isArchived && (
           <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-urgent px-4 py-2 text-sm text-urgent-foreground min-[900px]:px-8" role="status">
             <span>
@@ -141,18 +145,18 @@ export function Shell() {
       </div>
 
       <nav
-        className="fixed inset-x-0 bottom-0 z-20 grid h-[calc(var(--tabbar-h)+env(safe-area-inset-bottom))] grid-cols-5 border-t bg-card/95 pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] backdrop-blur-md min-[900px]:hidden"
+        className="fixed inset-x-[max(10px,env(safe-area-inset-left))] bottom-[calc(var(--tabbar-gap)+env(safe-area-inset-bottom))] z-20 mx-auto grid h-(--tabbar-h) max-w-[520px] grid-cols-5 gap-1 rounded-[24px] bg-card/85 p-1 shadow-(--shadow-pop) ring-1 ring-border backdrop-blur-xl backdrop-saturate-150 min-[900px]:hidden"
         aria-label="Galvenā navigācija"
       >
         {NAV.filter((n) => n.tab).map((n) => (
           <NavLink key={n.to} to={n.to} end={n.to === "/"} className={tab} {...intent(() => preloadRoute(qc, n.to))} onClick={toTop(n.to, location)}>
-            {icons[n.icon]}
+            <span className={tabPill}>{icons[n.icon]}</span>
             <span>{n.short ?? n.label}</span>
-            {n.icon === "mail" && <Unread n={unread} className="absolute top-1.5 left-1/2 ml-1.5 ring-2 ring-card" />}
+            {n.icon === "mail" && <Unread n={unread} className="absolute top-1 left-1/2 ml-2 ring-2 ring-card" />}
           </NavLink>
         ))}
-        <NavLink to="/more" {...intent(() => preloadRoute(qc, "/more"))} onClick={toTop("/more", location)} className={cn(tab, moreActive && "font-semibold text-primary [&_svg]:stroke-[2.3]")}>
-          {icons.more}
+        <NavLink to="/more" {...intent(() => preloadRoute(qc, "/more"))} onClick={toTop("/more", location)} className={cn(tab, moreActive && "font-semibold text-foreground")}>
+          <span className={cn(tabPill, moreActive && "bg-primary/12 text-primary [&_svg]:stroke-[2.3]")}>{icons.more}</span>
           <span>Vairāk</span>
         </NavLink>
       </nav>
