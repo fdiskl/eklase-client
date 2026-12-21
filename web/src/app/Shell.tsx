@@ -105,7 +105,7 @@ export function Shell() {
                 {u.firstName} {u.lastName}
               </span>
               <span className="truncate text-xs text-muted-foreground">
-                {u.class.name}, {u.studyYear.name}
+                {u.class.name} klase
               </span>
             </span>
           </NavLink>

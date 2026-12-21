@@ -86,7 +86,7 @@
   --tabbar-gap: 10px;
   /* Toasts sit above the phone tab bar (and the home indicator); the rail layout has neither. */
   --toast-bottom: calc(var(--tabbar-h) + var(--tabbar-gap) + env(safe-area-inset-bottom) + 12px);
-  --content-w: 1200px;
+  --content-w: 1216px; /* fills the sheet at 1440, so titles line up with the wide pages */
 
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 
