@@ -214,20 +214,6 @@ function Distribution({ stats, value, report }: { stats: NonNullable<EvaluationD
   return (
     <section className={s.block}>
       <h3>Klasē</h3>
-      <p className={s.statLine}>
-        {/* With a test report the averages are in the cards above. */}
-        {avg != null && !report && (
-          <>
-            Vidējā <b className="tnum">{fmtAvg(avg, percent ? "percent" : "numeric")}</b>
-            {stats.studentPlace > 0 && " · "}
-          </>
-        )}
-        {stats.studentPlace > 0 && (
-          <>
-            <b className="tnum">{stats.studentPlace}.</b> vieta no {items.length}
-          </>
-        )}
-      </p>
       <ClassChart grades={items} mineIndex={stats.indexOfStudentEvaluation} average={avg} percent={percent} report={report} />
     </section>
   );

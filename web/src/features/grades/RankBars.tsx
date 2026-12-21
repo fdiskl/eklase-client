@@ -1,4 +1,5 @@
 import { useState, type KeyboardEvent } from "react";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { Comparison } from "./data";
 import { fmtAvg } from "./format";
@@ -92,14 +93,9 @@ export function RankBars({ c, scale }: { c: Comparison; scale: Scored }) {
           klases vidējā
         </span>
       </figcaption>
-      <button
-        type="button"
-        aria-pressed={numbers}
-        className="mt-2 w-fit py-1 text-sm text-muted-foreground hover:text-foreground pointer-coarse:py-3"
-        onClick={() => setNumbers((x) => !x)}
-      >
+      <Button type="button" variant="outline" size="sm" aria-pressed={numbers} className="mt-2 w-fit pointer-coarse:h-11" onClick={() => setNumbers((x) => !x)}>
         {numbers ? "Slēpt skaitļus" : "Rādīt skaitļus"}
-      </button>
+      </Button>
       {numbers && (
         <ol className="sr-only">
           {values.map((v, j) => (
