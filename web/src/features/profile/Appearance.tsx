@@ -61,6 +61,23 @@ function Body() {
 
   return (
     <div className="grid gap-6">
+      {/* Display options first: below the long theme gallery they were easy to miss. */}
+      <section className="grid gap-2">
+        <h3 className="font-semibold">Teksta lielums</h3>
+        <Segmented label="Teksta lielums" value={String(a.scale)} onChange={(v) => setAppearance({ scale: Number(v) })} options={SCALES} />
+      </section>
+
+      <section className="grid gap-2">
+        <h3 className="font-semibold">Stūri</h3>
+        <Segmented<Radius> label="Stūri" value={a.radius} onChange={(radius) => setAppearance({ radius })} options={RADII} />
+      </section>
+
+      <section>
+        <Switch checked={a.themeSubjects} onChange={(themeSubjects) => setAppearance({ themeSubjects })} label="Priekšmetu krāsas no tēmas" hint={hasSubjects ? "Priekšmetu punkti un joslas ņem krāsas no izvēlētās tēmas." : "Izvēlētajai tēmai nav savu priekšmetu krāsu, tāpēc tiek lietotas parastās."} />
+      </section>
+
+      <hr />
+
       <section className="grid gap-3" aria-labelledby="ap-theme">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 id="ap-theme" className="font-semibold">Tēma</h3>
@@ -101,20 +118,6 @@ function Body() {
       )}
 
       {a.theme === "custom" && <CustomEditor />}
-
-      <section className="grid gap-2">
-        <h3 className="font-semibold">Teksta lielums</h3>
-        <Segmented label="Teksta lielums" value={String(a.scale)} onChange={(v) => setAppearance({ scale: Number(v) })} options={SCALES} />
-      </section>
-
-      <section className="grid gap-2">
-        <h3 className="font-semibold">Stūri</h3>
-        <Segmented<Radius> label="Stūri" value={a.radius} onChange={(radius) => setAppearance({ radius })} options={RADII} />
-      </section>
-
-      <section>
-        <Switch checked={a.themeSubjects} onChange={(themeSubjects) => setAppearance({ themeSubjects })} label="Priekšmetu krāsas no tēmas" hint={hasSubjects ? "Priekšmetu punkti un joslas ņem krāsas no izvēlētās tēmas." : "Izvēlētajai tēmai nav savu priekšmetu krāsu, tāpēc tiek lietotas parastās."} />
-      </section>
     </div>
   );
 }
