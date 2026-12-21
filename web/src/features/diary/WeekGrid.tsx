@@ -23,6 +23,9 @@ interface Props {
   mode: WeekMode;
 }
 
+/** Today's column: a neutral shade only; the highlighter is on its date (a yellow wash muddied the subject tints). */
+const TODAY_BG = "bg-[color-mix(in_srgb,var(--ink)_5%,var(--paper))]";
+
 /**
  * - `short`: each part of a lesson cut to a few lines, rows as tall as that, the page scrolls.
  * - `fit`: the week fits the window: rows share its height and text is cut to fit.
@@ -81,9 +84,9 @@ export function WeekGrid({ days, schedule, due, onOpen, onNotes, now, mode }: Pr
           ? `auto repeat(${slots.length}, minmax(0, 1fr))`
           : `auto repeat(${slots.length}, minmax(4.5rem, auto))`,
         ...(fit && {
-          // Down to the window's bottom edge (the page's bottom padding is pulled back in), but never so short that a
-          // lesson can't show its name.
-          height: `calc(100dvh - ${fitTop}px - 1.5rem)`,
+          // Down to the sheet's bottom edge (the page's bottom padding is pulled back in: 1.5rem of it stays, plus the
+          // sheet's 0.5rem margin), but never so short that a lesson can't show its name.
+          height: `calc(100dvh - ${fitTop}px - 2rem)`,
           minHeight: `calc(2.75rem + ${slots.length} * 3.5rem)`,
           marginBottom: "-2.5rem",
         }),
@@ -95,11 +98,11 @@ export function WeekGrid({ days, schedule, due, onOpen, onNotes, now, mode }: Pr
           const on = showsToday && lessonState(bells, n ?? undefined, now) === "current";
           const open = expanded || openRows.has(r);
           return (
-            <span key={r} className="flex flex-col items-end justify-between overflow-hidden border-t pt-2 pr-2 leading-tight tabular-nums">
+            <span key={r} className="flex flex-col items-end justify-between overflow-hidden border-t pt-1.5 pr-2 leading-tight tabular-nums">
               <span aria-hidden className="flex flex-col items-end">
                 <span className={cn("text-base leading-tight font-bold", on && "rounded-sm bg-urgent px-1.5 text-urgent-foreground")}>{n != null ? `${n}.` : "–"}</span>
                 {n != null && bells[n] && (
-                  <span className="mt-0.5 text-right text-[0.8125rem] leading-[1.25] text-muted-foreground">
+                  <span className="text-right text-[0.8125rem] leading-[1.25] text-muted-foreground">
                     {bells[n][0]}
                     <br />
                     {bells[n][1]}
@@ -133,11 +136,11 @@ export function WeekGrid({ days, schedule, due, onOpen, onNotes, now, mode }: Pr
           <section
             key={d.date}
             aria-label={`${fullDate(date)}${today ? ", šodien" : ""}`}
-            className={cn("row-span-full row-start-1 grid grid-rows-subgrid rounded-xl", today && "bg-(--hl-soft)")}
+            className={cn("row-span-full row-start-1 grid grid-cols-[minmax(0,1fr)] grid-rows-subgrid rounded-xl", today && TODAY_BG)}
             style={{ gridColumn: i + 2 }}
           >
             <header
-              className={cn("sticky top-0 z-10 flex items-center justify-center gap-2 rounded-t-xl pt-1.5 pb-2", today ? "bg-[linear-gradient(var(--hl-soft),var(--hl-soft)),linear-gradient(var(--paper),var(--paper))]" : "bg-background")}
+              className={cn("sticky top-0 z-10 flex items-center justify-center gap-2 rounded-t-xl pt-1.5 pb-2", today ? TODAY_BG : "bg-background")}
             >
               <h2 className={cn("text-[1.0625rem] font-semibold", !today && "text-muted-foreground")}>
                 <span className="mr-2">{weekdayAbbr(date)}</span>

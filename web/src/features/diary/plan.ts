@@ -115,7 +115,7 @@ export function homeworkFor(l: Lesson, date: string, due: Map<string, DueTask[]>
 
 /** Subject-tinted surface for lesson blocks (needs `--subj`, see subjectStyle). */
 const TINT = "bg-[color-mix(in_srgb,var(--subj)_16%,var(--sheet))] hover:bg-[color-mix(in_srgb,var(--subj)_26%,var(--sheet))]";
-const TINT_PAST = "bg-[color-mix(in_srgb,var(--subj)_7%,var(--sheet))] hover:bg-[color-mix(in_srgb,var(--subj)_14%,var(--sheet))]";
+const TINT_PAST = "bg-[color-mix(in_srgb,var(--subj)_10%,var(--sheet))] hover:bg-[color-mix(in_srgb,var(--subj)_18%,var(--sheet))]";
 const TINT_NOW = "bg-[color-mix(in_srgb,var(--subj)_32%,var(--sheet))] ring-2 ring-foreground";
 
 export const tintOf = (state: LessonState | null) => (state === "current" ? TINT_NOW : state === "past" ? TINT_PAST : TINT);
