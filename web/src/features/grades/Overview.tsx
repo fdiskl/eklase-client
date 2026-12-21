@@ -35,6 +35,7 @@ import {
 import { Delta, Figure } from "./Delta";
 import { fmtAvg } from "./format";
 import { GradeSheet, useGradeParam, useGradePreload } from "./GradeSheet";
+import { useShowPlainAvg } from "./prefs";
 import { LineChart } from "./LineChart";
 import { useViewParam } from "./params";
 import { SharedHelpButton } from "./SharedHelp";
@@ -239,6 +240,7 @@ function sortRows(rows: RowData[], key: SortKey) {
 // ---------------------------------------------------------------- headline
 
 function Headline({ rows, settled, ratings, ratingsPending, p, scale, setScale }: { rows: RowData[]; settled: boolean; ratings: RatingsEntry[] | null | undefined; ratingsPending: boolean; p: PeriodOption; scale: Scored; setScale?: (s: Scored) => void }) {
+  const showPlain = useShowPlainAvg();
   if (!settled || ratingsPending)
     return (
       <div className="min-h-64" aria-busy>
@@ -267,11 +269,15 @@ function Headline({ rows, settled, ratings, ratingsPending, p, scale, setScale }
     <section aria-label="Vidējie kopā" className="grid gap-x-12 gap-y-6 lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)]">
       <div className="grid content-start gap-4">
         <div className="grid grid-cols-2 gap-x-6">
-          {numeric.value != null && <Figure big label="Vidējā atzīme" value={numeric.value} scale="numeric" klass={numeric.total?.klass} change={week("numeric")} />}
+          {weighted ? (
+            <Figure big label="Svērtā vidējā" value={weighted.value} scale="numeric" klass={weighted.total?.klass} note="Priekšmetos ar svērtiem darbiem, katra atzīme pēc sava svara" />
+          ) : (
+            numeric.value != null && <Figure big label="Vidējā atzīme" value={numeric.value} scale="numeric" klass={numeric.total?.klass} change={week("numeric")} />
+          )}
           {percent.value != null && <Figure big label="Vidēji procentos" value={percent.value} scale="percent" klass={percent.total?.klass} change={week("percent")} />}
-          {weighted && (
+          {weighted && showPlain && numeric.value != null && (
             <div className="col-span-2 mt-4">
-              <Figure label="Svērtā vidējā" value={weighted.value} scale="numeric" klass={weighted.total?.klass} note="Priekšmetos ar svērtiem darbiem, katra atzīme pēc sava svara" />
+              <Figure label="Vidējā atzīme" value={numeric.value} scale="numeric" klass={numeric.total?.klass} change={week("numeric")} note="Parastā vidējā, visas atzīmes ar vienādu svaru" />
             </div>
           )}
         </div>
@@ -314,6 +320,7 @@ function useUnseenGrades() {
 
 function SubjectRow({ row, fresh, cmp, ratingsPending, scale, onOpen, onGrade }: { row: RowData; /** How many of its grades are new. */ fresh: number; cmp?: SubjectComparison; ratingsPending: boolean; /** The scale phones show; a subject with none of it shows nothing there. */ scale: Scored; onOpen: () => void; onGrade: (id: number) => void }) {
   const { j, grades, avg, pending, error, report, retry } = row;
+  const showPlain = useShowPlainAvg();
   const preload = useGradePreload();
   // Phones: only the picked scale, last 5 of it (words like "ns" count as grades, never as percentages), and nothing
   // from the other scale even if the subject has none of this one. Wider screens: the last 6 of everything.
@@ -361,7 +368,7 @@ function SubjectRow({ row, fresh, cmp, ratingsPending, scale, onOpen, onGrade }:
           </span>
           {(["numeric", "percent"] as const).map((s) => {
             const hide = s !== phone && "max-md:hidden";
-            if (s === "numeric" && row.weighted != null) return <WeightedAvg key={s} className={hide || undefined} weighted={row.weighted} plain={avg.numeric} klass={ratingsPending ? undefined : (cmp?.weighted?.klass ?? report?.charts?.weightedChartData?.averageClassEvaluation?.value)} />;
+            if (s === "numeric" && row.weighted != null) return <WeightedAvg key={s} className={hide || undefined} weighted={row.weighted} plain={showPlain ? avg.numeric : null} klass={ratingsPending ? undefined : (cmp?.weighted?.klass ?? report?.charts?.weightedChartData?.averageClassEvaluation?.value)} />;
             const value = avg[s];
             const klass = ratingsPending ? undefined : compareOn(s, cmp, report)?.klass;
             return (
@@ -389,7 +396,7 @@ function SubjectRow({ row, fresh, cmp, ratingsPending, scale, onOpen, onGrade }:
   );
 }
 
-/** A subject with weighted grades: the weighted average first (as E-klase's "Svērtā"), the plain one under it. */
+/** A subject with weighted grades: the weighted average (as E-klase's "Svērtā"); the plain one under it only when asked for in the preferences. */
 function WeightedAvg({ weighted, plain, klass, className }: { weighted: number; plain: number | null; klass?: number; className?: string }) {
   return (
     <span className={cn("flex flex-col items-end", className)}>

@@ -12,6 +12,7 @@ import { Figure } from "./Delta";
 import { useGradeParam, useGradePreload } from "./GradeSheet";
 import { LineChart } from "./LineChart";
 import { useModalParam, useViewParam } from "./params";
+import { useShowPlainAvg } from "./prefs";
 import { RankBars } from "./RankBars";
 import { averages, trend, weightedItems, weightedMean, type Scored } from "./stats";
 import { plainText } from "./text";
@@ -56,6 +57,7 @@ function Body({ journal }: { journal: Journal }) {
   const [, openGrade] = useGradeParam();
   const [classScale, setClassScale] = useState<Scored | null>(null);
   const weights = useWeights(gradesOf(report.data));
+  const showPlain = useShowPlainAvg();
 
   if (report.isPending) return <Loading lines={8} />;
   if (report.isError) return <ErrorState error={report.error} retry={() => report.refetch()} />;
@@ -66,6 +68,7 @@ function Body({ journal }: { journal: Journal }) {
   const weighted = wItems ? weightedMean(wItems) : null;
   const weightSum = wItems?.reduce((a, x) => a + x.w, 0) ?? 0;
   const cmp = ratingsByDiscipline(ratings.data).get(journal.journalId.disciplineId);
+  const hasWeighted = weighted != null || !!cmp?.weighted;
   // Wait for ratings before falling back to the journal's chart, so class numbers don't jump.
   const compare = (s: Scored) => (ratings.isPending ? undefined : compareOn(s, cmp, report.data));
   const ranked = SCALES.filter((s) => compare(s)?.values);
@@ -87,16 +90,18 @@ function Body({ journal }: { journal: Journal }) {
           <div className="grid gap-8">
             <div className="grid gap-3">
               <div className="flex flex-wrap gap-x-12 gap-y-4">
-                {SCALES.map(
-                  (s) =>
-                    avg[s] != null && (
-                      <Figure key={s} label={s === "numeric" ? `Vidējā no ${plural(avg.numericCount, "atzīmes", "atzīmēm")}` : `Vidējā no ${plural(avg.percentCount, "procentu vērtējuma", "procentu vērtējumiem")}`} value={avg[s]} scale={s} klass={compare(s)?.klass} />
-                    ),
-                )}
                 {weighted != null ? (
                   <Figure label="Svērtā vidējā" value={weighted} scale="numeric" klass={cmp?.weighted?.klass ?? report.data.charts?.weightedChartData?.averageClassEvaluation?.value} note={`Darbi ar svaru kopā ${fmtWeight(weightSum)} no gala vērtējuma`} />
                 ) : (
                   cmp?.weighted && <Figure label="Svērtā vidējā" value={cmp.weighted.student} scale="numeric" klass={cmp.weighted.klass} />
+                )}
+                {SCALES.map(
+                  (s) =>
+                    avg[s] != null &&
+                    // The plain 1–10 mean is secondary to the weighted one: shown only when asked for (or when there is no weighted one).
+                    (s !== "numeric" || showPlain || !hasWeighted) && (
+                      <Figure key={s} label={s === "numeric" ? `Vidējā no ${plural(avg.numericCount, "atzīmes", "atzīmēm")}` : `Vidējā no ${plural(avg.percentCount, "procentu vērtējuma", "procentu vērtējumiem")}`} value={avg[s]} scale={s} klass={compare(s)?.klass} />
+                    ),
                 )}
               </div>
               {avg.numeric == null && avg.percent == null && <p className="text-muted-foreground">Vērtējumi ir bez skaitļa, tāpēc vidējās nav.</p>}
