@@ -4,7 +4,8 @@
 
 :root {
   /* Base */
-  --paper: #ffffff;        /* app background */
+  --paper: #ffffff;        /* app background (the page sheet) */
+  --desk: #eff1f7;         /* what the page lies on: desktop nav rail and the margin around the sheet */
   --sheet: #ffffff;        /* cards, panels */
   --sheet-2: #f3f5f9;      /* inset areas inside cards */
   --ink: #12172b;          /* primary text */
@@ -81,8 +82,10 @@
 
   --nav-w: 216px;
   --tabbar-h: 64px;
+  /* The phone tab bar floats this far above the screen's bottom edge (plus the home indicator). */
+  --tabbar-gap: 10px;
   /* Toasts sit above the phone tab bar (and the home indicator); the rail layout has neither. */
-  --toast-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 12px);
+  --toast-bottom: calc(var(--tabbar-h) + var(--tabbar-gap) + env(safe-area-inset-bottom) + 12px);
   --content-w: 1200px;
 
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -93,6 +96,7 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --paper: #0e1326;
+    --desk: #090d1a;
     --sheet: #151b31;
     --sheet-2: #1d2440;
     --ink: #eceffa;

@@ -20,6 +20,12 @@ body {
   font-feature-settings: "tnum" 0;
   -webkit-font-smoothing: antialiased;
 }
+/* Desktop: the page is a sheet on the desk (Shell), so the window around it is desk. */
+@media (min-width: 900px) {
+  body {
+    background: var(--desk);
+  }
+}
 
 h1,
 h2,
@@ -29,15 +35,17 @@ p {
   margin: 0;
 }
 h1 {
-  font-size: var(--t-xl);
-  line-height: 1.15;
-  font-weight: 700;
-  letter-spacing: -0.015em;
+  font-size: clamp(var(--t-xl), 1.2rem + 1.6vw, 2.25rem);
+  line-height: 1.1;
+  font-weight: 750;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
 }
 h2 {
   font-size: var(--t-md);
   line-height: 1.25;
   font-weight: 650;
+  letter-spacing: -0.012em;
 }
 h3 {
   font-size: var(--t-base);
