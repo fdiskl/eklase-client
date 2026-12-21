@@ -10,7 +10,7 @@ import { plainText } from "../diary/data";
 import { daysFrom, dueLabel, type DueTask } from "../diary/plan";
 import type { OpenLesson } from "../diary/types";
 import { openFor } from "./upcoming";
-import { LIST, Module } from "./Module";
+import { LIST, Module, ShowMore } from "./Module";
 
 interface Props {
   items: DueTask[];
@@ -20,7 +20,7 @@ interface Props {
   now: Date;
   /** list: subject, due day and the task; compact: one line each; byday: under a heading per due day. */
   variant?: "list" | "compact" | "byday";
-  /** Most rows to show (0 = all). */
+  /** Rows shown before the expander (0 = all). */
   limit?: number;
 }
 
@@ -55,8 +55,9 @@ export function Homework({ items, wasDone, onOpen, now, variant = "list", limit 
       {left} jāizdara{soon > 0 && <>, <Mark>{soon} līdz rītam</Mark></>}
     </>
   ) : undefined;
-  const shown = limit > 0 ? sorted.slice(0, limit) : sorted;
-  const hidden = sorted.length - shown.length;
+  const [all, setAll] = useState(false);
+  const cut = limit > 0 && sorted.length > limit;
+  const shown = cut && !all ? sorted.slice(0, limit) : sorted;
   const compact = variant === "compact";
   const row = (item: DueTask) => {
       const { task: h, date } = item;
@@ -96,7 +97,7 @@ export function Homework({ items, wasDone, onOpen, now, variant = "list", limit 
       ) : (
         <ul className={LIST}>{shown.map(row)}</ul>
       )}
-      {hidden > 0 && <p className="pt-2 text-sm text-muted-foreground">Un vēl {hidden}.</p>}
+      {cut && <ShowMore open={all} onToggle={() => setAll(!all)} label={`Rādīt visus ${sorted.length}`} />}
     </Module>
   );
 }

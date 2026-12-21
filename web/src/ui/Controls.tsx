@@ -23,6 +23,25 @@ export function Segmented<T extends string>({ value, onChange, options, label }:
     const el = bar.current?.querySelector<HTMLElement>('[aria-selected="true"]');
     if (el && bar.current) bar.current.scrollLeft = Math.max(0, el.offsetLeft - (bar.current.clientWidth - el.offsetWidth) / 2);
   }, [value]);
+  // Fade whichever edge has more options beyond it. A mask, so it works on any theme and surface.
+  useEffect(() => {
+    const el = bar.current;
+    if (!el) return;
+    const fade = () => {
+      const left = el.scrollLeft > 1;
+      const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+      el.style.maskImage = left || right ? `linear-gradient(to right, ${left ? "transparent, #000 2rem" : "#000"}, ${right ? "#000 calc(100% - 2rem), transparent" : "#000"})` : "";
+    };
+    fade();
+    el.addEventListener("scroll", fade, { passive: true });
+    // The options too: a count badge arriving widens the content without resizing the bar.
+    const ro = new ResizeObserver(fade);
+    for (const x of [el, ...el.children]) ro.observe(x);
+    return () => {
+      el.removeEventListener("scroll", fade);
+      ro.disconnect();
+    };
+  }, [options.length]);
   // The raised pill is one element that slides to the selected option. It jumps into place on first paint and on
   // resize (labels change width with the font), and only glides when the user picks another option.
   const pill = useRef<HTMLSpanElement>(null);

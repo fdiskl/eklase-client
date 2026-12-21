@@ -6,6 +6,18 @@ import { useMedia } from "@/lib/useMedia";
 import { HEADING_RULE } from "../../ui/Page";
 import { useBlockFrame } from "./layout/context";
 
+/** Makes a short link or button 44px to the finger without moving anything. */
+const HIT = "relative after:absolute after:-inset-x-3 after:top-1/2 after:h-11 after:-translate-y-1/2";
+
+/** The expander under a list cut short: "Rādīt visus 18", then "Rādīt mazāk". */
+export function ShowMore({ open, onToggle, label }: { open: boolean; onToggle: () => void; label: string }) {
+  return (
+    <button type="button" aria-expanded={open} className="-mx-2 flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold text-primary hover:bg-accent" onClick={onToggle}>
+      {open ? "Rādīt mazāk" : label}
+    </button>
+  );
+}
+
 /**
  * A titled block on Today: heading on a rule, no box (or a card, or no heading: the block's frame setting).
  * `collapsible` blocks start folded to just the heading on phones; the heading toggles them. On the board the user can
@@ -28,7 +40,7 @@ export function Module({ title, count, nav, action, collapsible, children }: { t
         {nav && <div className="-my-2 -ml-2.5 flex items-center self-center">{nav}</div>}
         {folds ? (
           <h2 className="min-w-0 flex-1 font-semibold">
-            <button type="button" aria-expanded={open} aria-controls={id} className="-my-2 flex w-full items-baseline gap-2 py-2 text-left" onClick={() => setExpanded((x) => !x)}>
+            <button type="button" aria-expanded={open} aria-controls={id} className={cn("-my-2 flex w-full items-baseline gap-2 py-2 text-left", HIT)} onClick={() => setExpanded((x) => !x)}>
               <span>{heading}</span>
               {count && <span className="text-sm font-normal text-muted-foreground">{count}</span>}
               <ChevronDown aria-hidden size={18} className={cn("ml-auto self-center text-muted-foreground transition-transform", open && "rotate-180")} />
@@ -41,7 +53,7 @@ export function Module({ title, count, nav, action, collapsible, children }: { t
           </>
         )}
         {action && (
-          <Link to={action.to} className={cn("-my-1 py-1 text-sm font-semibold text-primary hover:underline", !folds && "ml-auto")}>
+          <Link to={action.to} className={cn("-my-1 py-1 text-sm font-semibold text-primary hover:underline", HIT, !folds && "ml-auto")}>
             {action.label}
           </Link>
         )}

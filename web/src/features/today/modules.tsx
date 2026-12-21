@@ -22,7 +22,7 @@ import type { DiaryDay, OpenLesson, TestScheduleDay } from "../diary/types";
 import { useSummary } from "../grades/data";
 import type { Evaluation } from "../grades/types";
 import { useGradeParam, useGradePreload } from "../grades/GradeSheet";
-import { LIST, Module, ROW } from "./Module";
+import { LIST, Module, ROW, ShowMore } from "./Module";
 import { noteDays, type UpcomingTest } from "./upcoming";
 
 interface Plan {
@@ -126,12 +126,13 @@ function countdown(iso: string, now: Date) {
 
 export function Tests({ tests, onOpen, now, variant = "list", max = MAX_TESTS }: { tests: UpcomingTest[]; onOpen: (o: OpenLesson) => void; now: Date; /** list: with the topic; compact: one line each. */ variant?: "list" | "compact"; max?: number }) {
   useSubjectColors();
+  const [all, setAll] = useState(false);
   if (!tests.length) return null;
   const compact = variant === "compact";
   return (
     <Module title="Pārbaudes darbi" collapsible count={<TestsCount tests={tests} now={now} />} action={{ to: "/tests", label: "Visi" }}>
       <ul className={LIST}>
-        {tests.slice(0, max).map((t) => (
+        {(all ? tests : tests.slice(0, max)).map((t) => (
           <li key={`${t.date}${t.subject}${t.lessonNumber}`}>
             <button type="button" className={cn(ROW, compact ? "min-h-12 py-2" : "items-start")} onClick={() => onOpen(t.open)}>
               <span className="min-w-0 flex-1">
@@ -153,7 +154,7 @@ export function Tests({ tests, onOpen, now, variant = "list", max = MAX_TESTS }:
           </li>
         ))}
       </ul>
-      {tests.length > max && <p className="pt-2 text-sm text-muted-foreground">Un vēl {tests.length - max}.</p>}
+      {tests.length > max && <ShowMore open={all} onToggle={() => setAll(!all)} label={`Rādīt visus ${tests.length}`} />}
     </Module>
   );
 }
@@ -182,10 +183,10 @@ export function Day({ day, schedule, due, onOpen, now, onPrev, onNext, variant =
   return (
     <Module title={dayTitle(day.date, now)} count={span ? span.join("–") : plural(lessons.length, "stunda", "stundas")} nav={
         <>
-          <Button variant="icon" className="size-9" aria-label="Iepriekšējā mācību diena" disabled={!onPrev} onClick={onPrev}>
+          <Button variant="icon" className="relative size-9 after:absolute after:-inset-1" aria-label="Iepriekšējā mācību diena" disabled={!onPrev} onClick={onPrev}>
             <Chevron dir="left" />
           </Button>
-          <Button variant="icon" className="size-9" aria-label="Nākamā mācību diena" disabled={!onNext} onClick={onNext}>
+          <Button variant="icon" className="relative size-9 after:absolute after:-inset-1" aria-label="Nākamā mācību diena" disabled={!onNext} onClick={onNext}>
             <Chevron />
           </Button>
         </>
@@ -329,6 +330,7 @@ export function Grades({ now, variant = "list", max = MAX_GRADES }: { now: Date;
   const q = useSummary();
   const [, openGrade] = useGradeParam();
   const preload = useGradePreload();
+  const [expanded, setExpanded] = useState(false);
   const { isSeen } = useGradesSeen();
   const unseen = (q.data?.evaluations ?? []).filter((e) => !e.isNonAttendance && e.isNew && !isSeen(e.id)).length;
 
@@ -361,7 +363,7 @@ export function Grades({ now, variant = "list", max = MAX_GRADES }: { now: Date;
           return (
             <>
               <ul className={LIST}>
-                {recent.slice(0, max).map((e) => (
+                {(expanded ? recent : recent.slice(0, max)).map((e) => (
                   <li key={e.id}>
                     <button type="button" className={cn(ROW, variant === "compact" && "min-h-12 py-1.5")} onClick={() => openGrade(e.id)} {...preload(e.id)}>
                       <Grade value={e.value} test={e.lesson.isTest} label={e.disciplineName} />
@@ -378,7 +380,7 @@ export function Grades({ now, variant = "list", max = MAX_GRADES }: { now: Date;
                   </li>
                 ))}
               </ul>
-              {recent.length > max && <p className="pt-2 text-sm text-muted-foreground">Un vēl {plural(recent.length - max, "atzīme", "atzīmes")}.</p>}
+              {recent.length > max && <ShowMore open={expanded} onToggle={() => setExpanded(!expanded)} label={`Rādīt vēl ${plural(recent.length - max, "atzīmi", "atzīmes")}`} />}
             </>
           );
         }}

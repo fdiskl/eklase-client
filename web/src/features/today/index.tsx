@@ -81,7 +81,8 @@ export default function Today() {
   return (
     <TodayContext.Provider value={data}>
       <Page
-        title={fullDate(now)}
+        // The longest heading in the app: shrink it on narrow phones so it keeps to one line beside the button.
+        title={<span className="text-[length:min(1em,6.6vw)]">{fullDate(now)}</span>}
         actions={
           !editing && (
             <Button variant="icon" aria-label="Pielāgot sākumlapu" title="Pielāgot" onClick={() => setEditing(true)}>

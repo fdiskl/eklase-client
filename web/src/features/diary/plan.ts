@@ -1,7 +1,7 @@
 // Time-aware helpers shared by the diary and the Today page: lesson state against the bell schedule,
 // homework by the lesson it's due for, and a ticking clock.
 import { useEffect, useState } from "react";
-import { dayMonthShort, fullDate, isoDate, parseDate, sameDay, startOfDay } from "../../lib/format";
+import { dayMonthShort, fullDate, isoDate, parseDate, sameDay, startOfDay, stripHtml } from "../../lib/format";
 import type { BellSchedule } from "../../lib/local";
 import { cap, isTestLesson, lessonsOf, realLessons, scheduledTestFor, weekdayAbbr, weekdayWhen } from "./data";
 import type { DiaryDay, HomeTask, Lesson, OpenLesson, TestScheduleDay } from "./types";
@@ -81,6 +81,10 @@ export interface DueTask {
   date: string;
 }
 
+/** Entries that only say there is no homework: the whole text, nothing attached. */
+const NO_HOMEWORK = /^(nav uzdots|nav uzdevuma|nav mājasdarba|nav mājas darba|mājasdarbs nav uzdots|mājas darbs nav uzdots|bez mājasdarba)[.!]*$/i;
+const isNothing = (h: HomeTask) => !h.task?.attachments?.length && NO_HOMEWORK.test(stripHtml(h.task?.text ?? "").replace(/\s+/g, " ").trim());
+
 /**
  * Homework keyed by the lesson it's due for (`YYYY-MM-DD|n`). Tasks appear on the lesson where they were
  * given; `lessonDate` / `lessonNumberInDiary` point to where they're due.
@@ -91,7 +95,7 @@ export function homeworkByDue(days: DiaryDay[]): Map<string, DueTask[]> {
   for (const d of days)
     for (const l of lessonsOf(d))
       for (const h of l.homeTasks ?? []) {
-        if (seen.has(h.id)) continue;
+        if (seen.has(h.id) || isNothing(h)) continue;
         seen.add(h.id);
         const due = parseDate(h.lessonDate);
         const dueDay = days.find((x) => sameDay(parseDate(x.date), due));
