@@ -312,15 +312,16 @@ function useUnseenGrades() {
   return new Set((summary.data?.evaluations ?? []).filter((e) => e.isNew && !e.isNonAttendance && !isSeen(e.id)).map((e) => e.id));
 }
 
-function SubjectRow({ row, fresh, cmp, ratingsPending, scale, onOpen, onGrade }: { row: RowData; /** How many of its grades are new. */ fresh: number; cmp?: SubjectComparison; ratingsPending: boolean; /** The scale phones show (falls back to the other one if the subject has none). */ scale: Scored; onOpen: () => void; onGrade: (id: number) => void }) {
+function SubjectRow({ row, fresh, cmp, ratingsPending, scale, onOpen, onGrade }: { row: RowData; /** How many of its grades are new. */ fresh: number; cmp?: SubjectComparison; ratingsPending: boolean; /** The scale phones show; a subject with none of it shows nothing there. */ scale: Scored; onOpen: () => void; onGrade: (id: number) => void }) {
   const { j, grades, avg, pending, error, report, retry } = row;
   const preload = useGradePreload();
-  // Phones: the one scale, last 5 of it; wider screens: the last 6 of everything. One list, each pill hidden where it isn't shown.
-  const has = (s: Scored) => (s === "numeric" ? avg.numeric != null || row.weighted != null : avg.percent != null);
-  const phone: Scored = has(scale) || !has(scale === "numeric" ? "percent" : "numeric") ? scale : scale === "numeric" ? "percent" : "numeric";
-  const onScale = grades.filter((g) => g.scale === phone);
+  // Phones: only the picked scale, last 5 of it (words like "ns" count as grades, never as percentages), and nothing
+  // from the other scale even if the subject has none of this one. Wider screens: the last 6 of everything.
+  // One list, each pill hidden where it isn't shown.
+  const phone = scale;
+  const onScale = grades.filter((g) => (phone === "percent" ? g.scale === "percent" : g.scale !== "percent"));
   const wide = new Set(grades.slice(-6));
-  const narrow = new Set((onScale.length ? onScale : grades).slice(-5));
+  const narrow = new Set(onScale.slice(-5));
   const last = grades.filter((g) => wide.has(g) || narrow.has(g));
   return (
     <li className={cn(ROW, "relative items-center gap-y-1.5 rounded-lg py-2.5 hover:bg-accent sm:px-2")}>
