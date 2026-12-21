@@ -2,15 +2,15 @@
 // Desktop (≥900px): list on the left, message beside it. Narrower: the message opens in a modal over the list.
 // The composer is a modal over either; opening it writes nothing to E-klase.
 import { useQueryClient } from "@tanstack/react-query";
-import { PenLine } from "lucide-react";
+import { Mail as MailIcon, PenLine } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { ek } from "../../lib/api";
+import { plural } from "../../lib/format";
 import { useUser } from "../../lib/queries";
 import { Button, Segmented } from "../../ui/Controls";
 import { Page } from "../../ui/Page";
-import { Empty } from "../../ui/States";
 import { Compose } from "./Compose";
 import { draftSeed, loadBackup, newSeed, type ComposeSeed } from "./letter";
 import { FOLDERS, folderBySlug, folderQs, type FolderDef } from "./folders";
@@ -19,8 +19,22 @@ import { ReaderModal, ReaderPane } from "./Message";
 import { useFolderIds, useFolders } from "./queries";
 import type { MailMessage } from "./types";
 import { useMedia } from "@/lib/useMedia";
+import { cn } from "@/lib/utils";
 
-function FolderTabs({ folder }: { folder: FolderDef }) {
+/** Desktop, nothing open: what's waiting, centred in the visible part of the reading pane. */
+function NothingOpen({ folder }: { folder: FolderDef }) {
+  const unread = useFolderIds("standardType_fmft_unread").data?.length ?? 0;
+  const waiting = unread > 0 && (folder.slug === "inbox" || folder.slug === "unread");
+  return (
+    <div className="flex h-[calc(100dvh-14rem)] min-h-60 flex-col items-center justify-center gap-1 px-4 text-center">
+      <MailIcon aria-hidden size={32} strokeWidth={1.5} className="mb-2 text-muted-foreground" />
+      <p className="font-semibold">{waiting ? plural(unread, "nelasīta vēstule", "nelasītas vēstules") : "Neviena vēstule nav atvērta."}</p>
+      <p className="max-w-[40ch] text-sm text-balance text-muted-foreground">Izvēlies vēstuli sarakstā. Pa sarakstu var pārvietoties ar bultiņu taustiņiem.</p>
+    </div>
+  );
+}
+
+function FolderTabs({ folder, className }: { folder: FolderDef; className?: string }) {
   const navigate = useNavigate();
   const folders = useFolders();
   const unread = useFolderIds("standardType_fmft_unread");
@@ -29,7 +43,7 @@ function FolderTabs({ folder }: { folder: FolderDef }) {
   const unreadCount = unread.data?.length ?? 0;
 
   return (
-    <div className="mb-5 max-w-full min-w-0">
+    <div className={cn("mb-5 max-w-full min-w-0", className)}>
       <Segmented
         label="Mapes"
         value={folder.slug}
@@ -57,7 +71,10 @@ export default function Mail() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const wide = useMedia("(min-width: 900px)");
-  const user = useUser().data?.userPublicId ?? "";
+  const me = useUser().data;
+  const user = me?.userPublicId ?? "";
+  // The archived-year banner is pinned to the top too: keep clear of it.
+  const archived = !!me?.isArchived;
   // Text left unsaved by a reload or an expired session opens again.
   const [compose, setCompose] = useState<ComposeSeed | null>(() => loadBackup(user));
   const rest = (params["*"] ?? "").replace(/\/+$/, "");
@@ -94,35 +111,36 @@ export default function Mail() {
 
   if (rest && id === null) return <Navigate to={`/mail${folderQs(folder)}`} replace />;
 
+  const write = (
+    <Button variant="primary" className="pointer-coarse:h-11" onClick={() => setCompose(newSeed())}>
+      <PenLine aria-hidden /> <span className="max-[359px]:sr-only">Rakstīt</span>
+    </Button>
+  );
+
+  // Narrow: Rakstīt sits beside the search, which stays on screen while the list scrolls.
   return (
-    <Page
-      wide
-      title="Pasts"
-      actions={
-        <Button variant="primary" className="pointer-coarse:h-11" onClick={() => setCompose(newSeed())}>
-          <PenLine aria-hidden /> Rakstīt
-        </Button>
-      }
-    >
-      <FolderTabs folder={folder} />
+    <Page wide title="Pasts" actions={wide ? write : undefined}>
+      {/* Above the pinned search row's safe-area backing, which would otherwise cover the tabs on notched phones. */}
+      <FolderTabs folder={folder} className={archived ? undefined : "relative z-20"} />
       {wide ? (
-        <div className="grid grid-cols-[minmax(320px,2fr)_minmax(0,3.5fr)] gap-8">
-          <div className="-ml-1 max-w-[480px]">
-            <MailList folder={folder} selectedId={id} onOpenDraft={openDraft} />
+        <div className="grid grid-cols-[minmax(260px,2fr)_minmax(0,3.5fr)] gap-6 min-[1100px]:grid-cols-[minmax(320px,2fr)_minmax(0,3.5fr)] min-[1100px]:gap-8">
+          <div className="max-w-[480px]">
+            <MailList folder={folder} selectedId={id} onOpenDraft={openDraft} pinned={!archived} />
           </div>
-          <div className="min-h-[70dvh] border-l pl-8">
-            <div className="sticky top-6 max-h-[calc(100dvh-3rem)] overflow-y-auto overscroll-contain">
+          <div className="min-h-[70dvh] border-l pl-6 min-[1100px]:pl-8">
+            {/* Keyed so each message starts at its top. The wheel carries on to the page at either end. */}
+            <div key={id} className={cn("sticky -mx-1 overflow-y-auto px-1", archived ? "top-14 max-h-[calc(100dvh-5rem)]" : "top-2 max-h-[calc(100dvh-2rem)]")}>
               {id !== null ? (
-                <ReaderPane key={id} id={id} folder={folder} onCompose={onCompose} />
+                <ReaderPane id={id} folder={folder} onCompose={onCompose} />
               ) : (
-                <Empty title="Izvēlies vēstuli sarakstā." hint="Tā atvērsies šeit. Pa sarakstu var pārvietoties ar bultiņu taustiņiem." />
+                <NothingOpen folder={folder} />
               )}
             </div>
           </div>
         </div>
       ) : (
         <>
-          <MailList folder={folder} selectedId={null} onOpenDraft={openDraft} />
+          <MailList folder={folder} selectedId={null} onOpenDraft={openDraft} pinned={!archived} action={write} />
           {id !== null && <ReaderModal key={id} id={id} folder={folder} onCompose={onCompose} onClose={closeMessage} />}
         </>
       )}
