@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button as UiButton } from "@/components/ui/button";
@@ -23,8 +23,30 @@ export function Segmented<T extends string>({ value, onChange, options, label }:
     const el = bar.current?.querySelector<HTMLElement>('[aria-selected="true"]');
     if (el && bar.current) bar.current.scrollLeft = Math.max(0, el.offsetLeft - (bar.current.clientWidth - el.offsetWidth) / 2);
   }, [value]);
+  // The raised pill is one element that slides to the selected option. It jumps into place on first paint and on
+  // resize (labels change width with the font), and only glides when the user picks another option.
+  const pill = useRef<HTMLSpanElement>(null);
+  const placed = useRef(false);
+  useLayoutEffect(() => {
+    const place = (animate: boolean) => {
+      const el = bar.current?.querySelector<HTMLElement>('[aria-selected="true"]');
+      const p = pill.current;
+      if (!p) return;
+      p.style.opacity = el ? "1" : "0";
+      if (!el) return;
+      p.style.transitionDuration = animate ? "" : "0s";
+      p.style.width = `${el.offsetWidth}px`;
+      p.style.transform = `translateX(${el.offsetLeft}px)`;
+    };
+    place(placed.current);
+    placed.current = true;
+    const ro = new ResizeObserver(() => place(false));
+    if (bar.current) ro.observe(bar.current);
+    return () => ro.disconnect();
+  }, [value]);
   return (
     <div ref={bar} role="tablist" aria-label={label} onKeyDown={onKeyDown} className="relative inline-flex max-w-full gap-0.5 overflow-x-auto overscroll-x-contain rounded-lg bg-muted p-[3px] [scrollbar-width:none]">
+      <span ref={pill} aria-hidden className="pointer-events-none absolute top-[3px] bottom-[3px] left-0 rounded-md bg-card opacity-0 shadow-sm transition-[transform,width] duration-250 ease-[cubic-bezier(0.3,0.9,0.3,1)] motion-reduce:transition-none dark:bg-input" />
       {options.map((o) => (
         <button
           key={o.value}
@@ -34,7 +56,7 @@ export function Segmented<T extends string>({ value, onChange, options, label }:
           tabIndex={o.value === value || !options.some((x) => x.value === value) ? 0 : -1}
           title={o.title}
           onClick={() => onChange(o.value)}
-          className="h-8 rounded-md px-3 text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-foreground aria-selected:bg-card aria-selected:text-foreground aria-selected:shadow-sm dark:aria-selected:bg-input pointer-coarse:h-10 pointer-coarse:px-4"
+          className="relative h-8 rounded-md px-3 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground aria-selected:text-foreground pointer-coarse:h-10 pointer-coarse:px-4"
         >
           {o.label}
         </button>
