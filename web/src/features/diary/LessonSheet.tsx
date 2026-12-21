@@ -8,6 +8,7 @@ import { Chevron, Mark } from "../../ui/Controls";
 import { Grade, WeightBadge } from "../../ui/Grade";
 import { Rich } from "../../ui/Rich";
 import { Modal } from "../../ui/Modal";
+import type { Attachment } from "../../lib/types";
 import { useGradeParam, useGradePreload } from "../grades/GradeSheet";
 import { eventsOf, eventUrl, isNoLesson } from "./data";
 import { eventSource } from "./LessonCard";
@@ -16,7 +17,7 @@ import type { Evaluation, Modification, OpenLesson } from "./types";
 
 const stamp = (iso: string) => `${dayMonth(iso)}, ${time(iso)}`;
 
-function Block({ title, children }: { title: string; children: ReactNode }) {
+function Block({ title, children }: { title: ReactNode; children: ReactNode }) {
   return (
     <section className="grid gap-2">
       <h3 className="text-sm font-semibold text-muted-foreground">{title}</h3>
@@ -26,6 +27,37 @@ function Block({ title, children }: { title: string; children: ReactNode }) {
 }
 
 const Quiet = ({ children }: { children: ReactNode }) => <p className="text-sm text-muted-foreground">{children}</p>;
+
+/** `<Rich>` with bare web addresses made into links (teachers often paste them as plain text). */
+function LinkedRich({ html, attachments }: { html?: string | null; attachments?: Attachment[] | null }) {
+  return <Rich html={html && linkify(html)} attachments={attachments} />;
+}
+
+/** Splits on addresses, leaving out trailing punctuation. */
+const URL_RE = /(https?:\/\/[^\s<>"]*[^\s<>"'.,;:!?)\]])/;
+
+function linkify(html: string): string {
+  if (!URL_RE.test(html)) return html;
+  // A parsed document runs and loads nothing; Rich sanitizes the result.
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+  const nodes: Node[] = [];
+  while (walker.nextNode()) if (!walker.currentNode.parentElement?.closest("a")) nodes.push(walker.currentNode);
+  for (const node of nodes) {
+    const parts = (node.textContent ?? "").split(URL_RE);
+    if (parts.length === 1) continue;
+    // Odd parts are the captured addresses.
+    node.parentNode?.replaceChild(
+      parts.reduce((out, part, i) => {
+        if (i % 2) out.appendChild(Object.assign(doc.createElement("a"), { href: part, textContent: part }));
+        else out.append(part);
+        return out;
+      }, doc.createDocumentFragment()),
+      node,
+    );
+  }
+  return doc.body.innerHTML;
+}
 
 /**
  * Full detail of one lesson. Grades in it open the grade modal (`?g=`) on top, so the page that shows this must
@@ -54,7 +86,7 @@ export function LessonSheet({ open, onClose }: { open: OpenLesson | null; onClos
           </span>
         )
       }
-      description={[fullDate(open.date), n != null && (double ? `${n}.–${to}. stunda` : `${n}. stunda`), times, room && `kab. ${room}`].filter(Boolean).join(", ")}
+      description={[fullDate(open.date), n != null && (double ? `${n}.–${to}. stunda` : `${n}. stunda`), times && times.replace("–", "\u2060–\u2060"), room && `kab. ${room}`].filter(Boolean).join(", ")}
     >
       <LessonDetail {...open} />
     </Modal>
@@ -81,11 +113,12 @@ function LessonDetail({ lesson: l, date, test, scheduled, homework: hw }: OpenLe
 
   return (
     <div className="grid gap-6">
-      {(test || l.isOnlyForCurrentWeek) && (
-        <p className="flex flex-wrap items-center gap-2">
-          {test && <Mark>Pārbaudes darbs</Mark>}
-          {l.isOnlyForCurrentWeek && <span className="text-sm text-muted-foreground">Izmaiņa tikai šajā nedēļā</span>}
-        </p>
+      {l.isOnlyForCurrentWeek && <Quiet>Izmaiņa tikai šajā nedēļā</Quiet>}
+
+      {test && (
+        <Block title={<Mark>Pārbaudes darbs</Mark>}>
+          {tests.length ? tests.map((t, i) => <LinkedRich key={i} html={t.text} attachments={t.attachments} />) : <Quiet>Šajā stundā ir pārbaudes darbs.</Quiet>}
+        </Block>
       )}
 
       {evaluations.length > 0 && (
@@ -97,12 +130,6 @@ function LessonDetail({ lesson: l, date, test, scheduled, homework: hw }: OpenLe
               </li>
             ))}
           </ul>
-        </Block>
-      )}
-
-      {test && (
-        <Block title="Pārbaudes darbs">
-          {tests.length ? tests.map((t, i) => <Rich key={i} html={t.text} attachments={t.attachments} />) : <Quiet>Šajā stundā ir pārbaudes darbs.</Quiet>}
         </Block>
       )}
 
@@ -119,7 +146,7 @@ function LessonDetail({ lesson: l, date, test, scheduled, homework: hw }: OpenLe
                       {h.lessonNumberInDiary != null && `, ${h.lessonNumberInDiary}. stundā`}
                     </p>
                   )}
-                  <Rich html={h.task?.text} attachments={h.task?.attachments} />
+                  <LinkedRich html={h.task?.text} attachments={h.task?.attachments} />
                   <Quiet>
                     Uzdeva {h.authorName}, {stamp(h.timeCreated)}
                   </Quiet>
@@ -131,7 +158,7 @@ function LessonDetail({ lesson: l, date, test, scheduled, homework: hw }: OpenLe
       )}
 
       {(subjects.length > 0 || !scheduled) && (
-        <Block title="Tēma">{subjects.length ? subjects.map((x, i) => <Rich key={i} html={x.value.text} attachments={x.value.attachments} />) : <Quiet>Tēma vēl nav ierakstīta.</Quiet>}</Block>
+        <Block title="Tēma">{subjects.length ? subjects.map((x, i) => <LinkedRich key={i} html={x.value.text} attachments={x.value.attachments} />) : <Quiet>Tēma vēl nav ierakstīta.</Quiet>}</Block>
       )}
 
       {events.length > 0 && (
@@ -171,7 +198,9 @@ function LessonDetail({ lesson: l, date, test, scheduled, homework: hw }: OpenLe
           )}
           {last && (
             <Quiet>
-              Pēdējās izmaiņas: {last.authorName}, {stamp(last.timeModified)}
+              {/* Not the same name twice when the only teacher made the last change. */}
+              Pēdējās izmaiņas: {teachers.length === 1 && teachers[0] === last.authorName ? "" : `${last.authorName}, `}
+              {stamp(last.timeModified)}
             </Quiet>
           )}
         </div>

@@ -16,9 +16,9 @@ export const ACTIONS: ShortcutAction[] = [
   { id: "week.prev", label: "Iepriekšējā nedēļa", group: "Dienasgrāmata", key: "ArrowLeft" },
   { id: "week.next", label: "Nākamā nedēļa", group: "Dienasgrāmata", key: "ArrowRight" },
   { id: "week.today", label: "Šodiena", group: "Dienasgrāmata", key: "t" },
-  { id: "week.fit", label: "Nedēļa: visa ekrānā", group: "Dienasgrāmata", key: "e" },
-  { id: "week.short", label: "Nedēļa: īsi (teksts saīsināts)", group: "Dienasgrāmata", key: "s" },
-  { id: "week.full", label: "Nedēļa: viss teksts", group: "Dienasgrāmata", key: "v" },
+  { id: "week.fit", label: "Nedēļa: vienā ekrānā", group: "Dienasgrāmata", key: "e" },
+  { id: "week.short", label: "Nedēļa: īsumā (teksts saīsināts)", group: "Dienasgrāmata", key: "s" },
+  { id: "week.full", label: "Nedēļa: pilnībā (viss teksts)", group: "Dienasgrāmata", key: "v" },
   { id: "help", label: "Rādīt īsinājumtaustiņus", group: "Vispārīgi", key: "?" },
 ];
 

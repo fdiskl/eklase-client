@@ -43,7 +43,7 @@ function ToolButton({ label, active, onClick, disabled, children }: { label: str
       // Keep the selection in the editor.
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
-      className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50 aria-pressed:bg-accent aria-pressed:text-foreground pointer-coarse:size-10"
+      className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50 aria-pressed:bg-accent aria-pressed:text-foreground pointer-coarse:size-11"
     >
       {children}
     </button>
@@ -86,9 +86,9 @@ function LinkBar({ editor, onDone }: { editor: TipTap; onDone: () => void }) {
         }}
         placeholder="https://…"
         aria-label="Saites adrese"
-        className="min-h-8 min-w-0 flex-1 rounded-md border bg-transparent px-2 text-sm outline-none focus:border-ring pointer-coarse:min-h-10"
+        className="min-h-8 min-w-0 flex-1 rounded-md border bg-transparent px-2 text-sm outline-none focus:border-ring pointer-coarse:min-h-11"
       />
-      <button type="button" onClick={apply} className="h-8 rounded-md px-3 text-sm font-medium text-primary hover:bg-accent pointer-coarse:h-10">
+      <button type="button" onClick={apply} className="h-8 rounded-md px-3 text-sm font-medium text-primary hover:bg-accent pointer-coarse:h-11">
         {current ? "Saglabāt" : "Pievienot"}
       </button>
       <button
@@ -97,7 +97,7 @@ function LinkBar({ editor, onDone }: { editor: TipTap; onDone: () => void }) {
           editor.commands.focus();
           onDone();
         }}
-        className="h-8 rounded-md px-3 text-sm text-muted-foreground hover:bg-accent pointer-coarse:h-10"
+        className="h-8 rounded-md px-3 text-sm text-muted-foreground hover:bg-accent pointer-coarse:h-11"
       >
         Atcelt
       </button>
@@ -132,7 +132,7 @@ export function Editor({ html, onChange, onFiles, disabled, invalid, describedBy
         role: "textbox",
         "aria-multiline": "true",
         "aria-label": "Vēstules teksts",
-        class: cn(s.rich, "min-h-56 py-4 text-base leading-relaxed outline-none sm:min-h-72"),
+        class: cn(s.rich, "min-h-56 flex-1 py-4 text-base leading-relaxed outline-none sm:min-h-72"),
       },
       handleDrop: (_view, event) => {
         const files = Array.from(event.dataTransfer?.files ?? []);
@@ -185,7 +185,7 @@ export function Editor({ html, onChange, onFiles, disabled, invalid, describedBy
   const off = disabled;
 
   return (
-    <div>
+    <div className="flex flex-1 flex-col">
       <div role="toolbar" aria-label="Noformējums" className="flex flex-wrap items-center gap-0.5 border-b py-1">
         <ToolButton label="Treknraksts (Ctrl+B)" active={state?.bold} disabled={off} onClick={() => editor.chain().focus().toggleBold().run()}>
           <Bold aria-hidden size={16} />
@@ -196,7 +196,7 @@ export function Editor({ html, onChange, onFiles, disabled, invalid, describedBy
         <ToolButton label="Pasvītrot (Ctrl+U)" active={state?.underline} disabled={off} onClick={() => editor.chain().focus().toggleUnderline().run()}>
           <Underline aria-hidden size={16} />
         </ToolButton>
-        <span aria-hidden className="mx-1 h-5 w-px bg-border" />
+        <span aria-hidden className="mx-1 h-5 w-px bg-border max-[359px]:hidden" />
         <ToolButton label="Saite" active={state?.link || linking} disabled={off} onClick={() => setLinking((v) => !v)}>
           <Link2 aria-hidden size={16} />
         </ToolButton>
@@ -205,7 +205,7 @@ export function Editor({ html, onChange, onFiles, disabled, invalid, describedBy
             <Unlink aria-hidden size={16} />
           </ToolButton>
         )}
-        <span aria-hidden className="mx-1 h-5 w-px bg-border" />
+        <span aria-hidden className="mx-1 h-5 w-px bg-border max-[359px]:hidden" />
         <ToolButton label="Saraksts" active={state?.bullet} disabled={off} onClick={() => editor.chain().focus().toggleBulletList().run()}>
           <List aria-hidden size={16} />
         </ToolButton>
@@ -214,7 +214,7 @@ export function Editor({ html, onChange, onFiles, disabled, invalid, describedBy
         </ToolButton>
       </div>
       {linking && <LinkBar editor={editor} onDone={() => setLinking(false)} />}
-      <EditorContent editor={editor} />
+      <EditorContent editor={editor} className="flex flex-1 flex-col" />
     </div>
   );
 }

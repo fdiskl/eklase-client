@@ -26,9 +26,6 @@
 .facts dt { color: var(--pencil); }
 .facts dd { margin: 0; }
 
-.statLine { font-size: var(--t-sm); color: var(--pencil); margin-bottom: var(--s3); }
-.statLine b { color: var(--ink); }
-
 /* wide sheet: class chart | lesson facts */
 @media (min-width: 760px) {
   .split { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: var(--s6, 32px); }

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { ChevronDown } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { cn } from "@/lib/utils";
@@ -25,9 +25,9 @@ import { store } from "../../lib/local";
 const weekMode = store<WeekMode>("ek.diaryMode", localStorage.getItem("ek.diaryExpanded") === "true" ? "full" : "fit");
 
 const MODES: { value: WeekMode; label: string; title: string; action: string }[] = [
-  { value: "fit", label: "Ekrānā", title: "Visa nedēļa vienā ekrānā bez ritināšanas", action: "week.fit" },
-  { value: "short", label: "Īsi", title: "Teksts saīsināts līdz dažām rindām, lapa ritinās", action: "week.short" },
-  { value: "full", label: "Viss", title: "Katras stundas teksts pilnībā", action: "week.full" },
+  { value: "fit", label: "Vienā ekrānā", title: "Visa nedēļa vienā ekrānā bez ritināšanas", action: "week.fit" },
+  { value: "short", label: "Īsumā", title: "Teksts saīsināts līdz dažām rindām, lapa ritinās", action: "week.short" },
+  { value: "full", label: "Pilnībā", title: "Katras stundas teksts pilnībā", action: "week.full" },
 ];
 
 /** `?week=YYYY-MM-DD` → that week's Monday (any date in the week is accepted). */
@@ -109,7 +109,7 @@ export default function Diary() {
   return (
     <Page
       wide
-      title={<span className="leading-11">Dienasgrāmata</span>}
+      title="Dienasgrāmata"
       subtitle={
         desktop ? undefined : (
           <WeekPicker monday={monday} now={now} onPick={pickWeek} className="-ml-2 inline-flex items-center gap-1">
@@ -225,6 +225,7 @@ interface PhoneProps extends WeekProps {
 function PhoneWeek({ monday, days, schedule, due, dayIdx, dir, now, setDay, goWeek, onOpen }: PhoneProps) {
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const start = useRef<{ x: number; y: number } | null>(null);
+  const { anchor, bar, stuck, top, toStart } = useStuck();
   // Before data arrives, show the five weekdays so the strip doesn't jump.
   const strip = days
     ? visibleDays(days).map((d) => ({ date: parseDate(d.date), day: d as DiaryDay | undefined }))
@@ -236,6 +237,7 @@ function PhoneWeek({ monday, days, schedule, due, dayIdx, dir, now, setDay, goWe
 
   const step = (by: 1 | -1) => {
     const n = selPos + by;
+    toStart();
     if (n < 0 || n >= strip.length) goWeek(by);
     else setDay(idxs[n], by > 0 ? "next" : "prev");
   };
@@ -245,13 +247,15 @@ function PhoneWeek({ monday, days, schedule, due, dayIdx, dir, now, setDay, goWe
     if (!by) return;
     e.preventDefault();
     const n = (selPos + by + strip.length) % strip.length;
+    toStart();
     setDay(idxs[n], by > 0 ? "next" : "prev");
-    tabs.current[n]?.focus();
+    tabs.current[n]?.focus({ preventScroll: true });
   };
 
   // Horizontal swipe on the day panel: pointer events only, vertical scrolling stays native (touch-action: pan-y).
   const onDown = (e: PointerEvent) => {
-    if (e.pointerType !== "mouse") start.current = { x: e.clientX, y: e.clientY };
+    // A swipe from the screen's edge is the browser's back gesture.
+    if (e.pointerType !== "mouse" && e.clientX > 24 && e.clientX < innerWidth - 24) start.current = { x: e.clientX, y: e.clientY };
   };
   const onUp = (e: PointerEvent) => {
     const st = start.current;
@@ -264,44 +268,58 @@ function PhoneWeek({ monday, days, schedule, due, dayIdx, dir, now, setDay, goWe
 
   return (
     <>
-      <div className="mb-6 grid auto-cols-fr grid-flow-col gap-1" role="tablist" aria-label="Nedēļas dienas" onKeyDown={onKey}>
-        {strip.map((x, i) => {
-          const isToday = sameDay(x.date, now);
-          const empty = x.day ? !realLessons(x.day).length : false;
-          return (
-            <button
-              key={i}
-              ref={(el) => {
-                tabs.current[i] = el;
-              }}
-              type="button"
-              role="tab"
-              id={`day-tab-${i}`}
-              aria-selected={i === selPos}
-              aria-controls="day-panel"
-              tabIndex={i === selPos ? 0 : -1}
-              className="grid min-h-18 justify-items-center gap-1 rounded-xl pt-2 pb-2.5 text-muted-foreground hover:bg-accent aria-selected:bg-muted aria-selected:text-foreground"
-              onClick={() => setDay(idxs[i], i > selPos ? "next" : "prev")}
-            >
-              <span className={cn("text-sm font-semibold", isToday && "text-foreground")}>{weekdayAbbr(x.date)}</span>
-              <span
-                className={cn(
-                  "grid h-8.5 min-w-8.5 place-items-center rounded-full text-lg font-bold tabular-nums",
-                  isToday ? "bg-urgent text-urgent-foreground" : empty ? "font-medium text-muted-foreground" : "text-foreground",
-                )}
+      <div ref={anchor} />
+      {/* Stays on screen while the day scrolls; its edge (and the cover over the notch) only when stuck. */}
+      <div
+        ref={bar}
+        style={{ top }}
+        className={cn(
+          "sticky z-9 -mx-4 -mt-2 mb-3 bg-background px-4 py-1",
+          stuck && "border-b before:absolute before:inset-x-0 before:bottom-full before:h-[env(safe-area-inset-top)] before:bg-background",
+        )}
+      >
+        <div className="grid auto-cols-fr grid-flow-col gap-1" role="tablist" aria-label="Nedēļas dienas" onKeyDown={onKey}>
+          {strip.map((x, i) => {
+            const isToday = sameDay(x.date, now);
+            const empty = x.day ? !realLessons(x.day).length : false;
+            return (
+              <button
+                key={i}
+                ref={(el) => {
+                  tabs.current[i] = el;
+                }}
+                type="button"
+                role="tab"
+                id={`day-tab-${i}`}
+                aria-selected={i === selPos}
+                aria-controls="day-panel"
+                tabIndex={i === selPos ? 0 : -1}
+                className="grid min-h-16 justify-items-center gap-0.5 rounded-xl pt-1.5 pb-2 text-muted-foreground hover:bg-accent aria-selected:bg-muted aria-selected:text-foreground"
+                onClick={() => {
+                  toStart();
+                  setDay(idxs[i], i > selPos ? "next" : "prev");
+                }}
               >
-                {x.date.getDate()}
-              </span>
-              {isToday && <span className="visually-hidden">, šodien</span>}
-            </button>
-          );
-        })}
+                <span className={cn("text-sm font-semibold", isToday && "text-foreground")}>{weekdayAbbr(x.date)}</span>
+                <span
+                  className={cn(
+                    "grid h-8.5 min-w-8.5 place-items-center rounded-full text-lg font-bold tabular-nums",
+                    isToday ? "bg-urgent text-urgent-foreground" : empty ? "font-medium text-muted-foreground" : "text-foreground",
+                  )}
+                >
+                  {x.date.getDate()}
+                </span>
+                {isToday && <span className="visually-hidden">, šodien</span>}
+              </button>
+            );
+          })}
+        </div>
       </div>
       <section
         id="day-panel"
         role="tabpanel"
         aria-labelledby={`day-tab-${selPos}`}
-        className="min-h-[50dvh] touch-pan-y"
+        className="min-h-[50dvh] touch-pan-y touch-pinch-zoom"
         onPointerDown={onDown}
         onPointerUp={onUp}
         onPointerCancel={() => (start.current = null)}
@@ -309,7 +327,8 @@ function PhoneWeek({ monday, days, schedule, due, dayIdx, dir, now, setDay, goWe
         <div key={`${isoDate(monday)}-${selPos}`} className={cn("grid gap-6", slide(dir))}>
           {selected?.day ? (
             <>
-              <h2>{fullDate(selected.day.date)}</h2>
+              {/* The strip and the week range already show the date. */}
+              <h2 className="visually-hidden">{fullDate(selected.day.date)}</h2>
               <DayLessons day={selected.day} schedule={schedule} due={due} onOpen={onOpen} now={now} />
               <DayExtras day={selected.day} />
             </>
@@ -320,4 +339,37 @@ function PhoneWeek({ monday, days, schedule, due, dayIdx, dir, now, setDay, goWe
       </section>
     </>
   );
+}
+
+/**
+ * The phone's sticky day strip: whether it's stuck, where it sticks (under the notch, or under the Shell's archived-year
+ * banner when there is one), and `toStart` to bring a newly chosen day up from its first lesson.
+ */
+function useStuck() {
+  const anchor = useRef<HTMLDivElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  const [stuck, setStuck] = useState(false);
+  const [top, setTop] = useState("env(safe-area-inset-top)");
+  useEffect(() => {
+    const check = () => {
+      const el = bar.current;
+      if (!el) return;
+      const banner = document.getElementById("main")?.previousElementSibling as HTMLElement | null | undefined;
+      setTop(banner ? `${banner.offsetHeight}px` : "env(safe-area-inset-top)");
+      setStuck(window.scrollY > 0 && el.getBoundingClientRect().top <= parseFloat(getComputedStyle(el).top) + 0.5);
+    };
+    check();
+    addEventListener("scroll", check, { passive: true });
+    addEventListener("resize", check);
+    return () => {
+      removeEventListener("scroll", check);
+      removeEventListener("resize", check);
+    };
+  }, []);
+  const toStart = () => {
+    if (!stuck || !anchor.current || !bar.current) return;
+    // The anchor sits where the strip is at rest (the strip is pulled up by its -mt-2).
+    window.scrollTo({ top: window.scrollY + anchor.current.getBoundingClientRect().top - 8 - parseFloat(getComputedStyle(bar.current).top) });
+  };
+  return { anchor, bar, stuck, top, toStart };
 }

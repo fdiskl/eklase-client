@@ -1,5 +1,5 @@
 import { Paperclip, Search } from "lucide-react";
-import { useEffect, useMemo, useRef, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { plural } from "../../lib/format";
 import { cn } from "@/lib/utils";
@@ -40,7 +40,17 @@ interface Item {
   text: string;
 }
 
-export function MailList({ folder, selectedId, onOpenDraft }: { folder: FolderDef; selectedId: number | null; onOpenDraft: (id: number) => void }) {
+interface Props {
+  folder: FolderDef;
+  selectedId: number | null;
+  onOpenDraft: (id: number) => void;
+  /** Keep the search row on screen while the list scrolls. */
+  pinned: boolean;
+  /** Shown beside the search. */
+  action?: ReactNode;
+}
+
+export function MailList({ folder, selectedId, onOpenDraft, pinned, action }: Props) {
   const [sp, setSp] = useSearchParams();
   const search = sp.get("q") ?? "";
   const ids = useFolderIds(folder.type);
@@ -103,17 +113,25 @@ export function MailList({ folder, selectedId, onOpenDraft }: { folder: FolderDe
 
   return (
     <div className="min-w-0">
-      <div className="relative mb-3">
-        <Search aria-hidden size={17} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground" />
-        <input
-          type="search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Meklēt vēstulēs"
-          aria-label="Meklēt pēc sūtītāja, tēmas vai teksta"
-          enterKeyHint="search"
-          className="h-11 w-full rounded-lg bg-muted pr-3 pl-10 outline-offset-0 placeholder:text-muted-foreground"
-        />
+      <div
+        className={cn(
+          "-mt-2 mb-1 flex items-center gap-2 bg-background py-2",
+          pinned && "sticky top-[env(safe-area-inset-top)] z-[9] before:absolute before:inset-x-0 before:bottom-full before:h-[env(safe-area-inset-top)] before:bg-background",
+        )}
+      >
+        <div className="relative min-w-0 flex-1">
+          <Search aria-hidden size={17} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Meklēt vēstulēs"
+            aria-label="Meklēt pēc sūtītāja, tēmas vai teksta"
+            enterKeyHint="search"
+            className="h-11 w-full rounded-lg bg-muted pr-3 pl-10 outline-offset-0 placeholder:text-muted-foreground"
+          />
+        </div>
+        {action}
       </div>
 
       {ids.isPending || (ids.isSuccess && total > 0 && list.isPending) ? (
@@ -141,9 +159,9 @@ export function MailList({ folder, selectedId, onOpenDraft }: { folder: FolderDe
                   "data-id": m.id,
                   "aria-current": m.id === selectedId ? ("page" as const) : undefined,
                   className: cn(
-                    "relative flex w-full min-w-0 items-start gap-3 rounded-lg py-2.5 pr-3 pl-3 text-left -outline-offset-2 hover:bg-accent aria-[current]:bg-primary/8",
+                    "relative flex w-full min-w-0 scroll-mt-20 items-start gap-3 rounded-lg py-3 pr-3 pl-3 text-left -outline-offset-2 hover:bg-accent aria-[current]:bg-primary/8",
                     // Highlighter stroke down the margin, like a mark in an exercise book.
-                    unread && "before:absolute before:inset-y-2.5 before:left-0 before:w-1 before:rounded-full before:bg-urgent before:content-['']",
+                    unread && "before:absolute before:inset-y-3 before:left-0 before:w-1 before:rounded-full before:bg-urgent before:content-['']",
                   ),
                 };
                 const row = (
@@ -151,12 +169,12 @@ export function MailList({ folder, selectedId, onOpenDraft }: { folder: FolderDe
                     <Avatar name={face} className="mt-0.5" />
                     <span className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)]">
                       <span className="flex items-baseline gap-3">
-                        <span className={cn("min-w-0 flex-1 truncate", unread ? "font-semibold" : "font-medium")}>
+                        <span className={cn("min-w-0 flex-1 truncate", unread ? "font-bold" : "font-medium")}>
                           {unread && <span className="sr-only">Nelasīta. </span>}
                           {to && <span className="font-normal text-muted-foreground">Kam: </span>}
                           {who}
                         </span>
-                        <time className="shrink-0 text-sm text-muted-foreground tabular-nums" dateTime={m.timeCreated}>
+                        <time className={cn("shrink-0 text-[0.8125rem] tabular-nums", unread ? "font-semibold" : "text-muted-foreground")} dateTime={m.timeCreated}>
                           {listDate(m.timeCreated)}
                         </time>
                       </span>
@@ -169,12 +187,12 @@ export function MailList({ folder, selectedId, onOpenDraft }: { folder: FolderDe
                           </>
                         )}
                       </span>
-                      {text && <span className="truncate text-sm text-muted-foreground">{text}</span>}
+                      {text && <span className="truncate text-[0.8125rem] text-muted-foreground">{text}</span>}
                     </span>
                   </>
                 );
                 return (
-                  <li key={m.id}>
+                  <li key={m.id} className="relative after:absolute after:right-3 after:bottom-0 after:left-16 after:h-px after:bg-border last:after:hidden">
                     {m.draft ? (
                       <button type="button" {...props} onClick={() => onOpenDraft(m.id)}>
                         {row}

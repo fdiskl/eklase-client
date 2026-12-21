@@ -84,7 +84,7 @@ function SubjectColor({ name, changed, open, onToggle }: { name: string; changed
     <li className="border-b last:border-b-0">
       <button type="button" className="flex min-h-12 w-full items-center gap-3 rounded-md px-2 text-left hover:bg-accent" aria-expanded={open} aria-controls={id} onClick={onToggle}>
         <SubjectDot name={name} size={14} />
-        <span className="min-w-0 flex-1 truncate font-medium">{name}</span>
+        <span className="min-w-0 flex-1 py-1.5 font-medium wrap-anywhere">{name}</span>
         <span className="text-sm whitespace-nowrap text-muted-foreground">
           {COLOR_NAMES[current]}
           {changed && ", mainīta"}

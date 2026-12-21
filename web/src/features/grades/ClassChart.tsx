@@ -1,4 +1,5 @@
 import { useState, type KeyboardEvent } from "react";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { fmtNum, num } from "../../lib/format";
 import { gradeColor } from "../../ui/Grade";
@@ -180,14 +181,9 @@ export function ClassChart({
           </span>
         )}
       </div>
-      <button
-        type="button"
-        aria-pressed={numbers}
-        className="mt-1 w-fit py-1 text-sm text-muted-foreground hover:text-foreground pointer-coarse:py-3"
-        onClick={() => setNumbers((x) => !x)}
-      >
+      <Button type="button" variant="outline" size="sm" aria-pressed={numbers} className="mt-1 w-fit pointer-coarse:h-11" onClick={() => setNumbers((x) => !x)}>
         {numbers ? "Slēpt skaitļus" : "Rādīt skaitļus"}
-      </button>
+      </Button>
       {numbers && (
         <ol className="sr-only">
           {bars.map((b, j) => (

@@ -103,7 +103,7 @@ export const CORE_BLOCKS: BlockDef[] = [
     ],
     options: [
       { key: "days", label: "Rādīt termiņus", kind: "select", default: 0, choices: [{ value: 0, label: "Visus" }, ...days(1, 3, 7)] },
-      { key: "max", label: "Rindas", kind: "select", default: 0, choices: counts(0, 3, 5, 8) },
+      { key: "max", label: "Rindas uzreiz", kind: "select", default: 8, choices: counts(0, 3, 5, 8) },
     ],
     Component: HomeworkBlock,
   },

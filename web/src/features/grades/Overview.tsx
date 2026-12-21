@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Download, Ellipsis, Scale } from "lucide-react";
+import { ChevronDown, Download, Ellipsis, Scale } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { useMedia } from "@/lib/useMedia";
 import { download, ek, getProfile } from "../../lib/api";
 import type { ProfilesByYear } from "../profile/types";
 import { addDays, dayMonthShort, isoDate, plural } from "../../lib/format";
@@ -67,8 +68,11 @@ export interface RowData {
   weighted: number | null;
 }
 
-/** Phones show one average column (the scale picked above the chart); wider screens show both. */
-const ROW = "grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 md:grid-cols-[minmax(0,1fr)_17rem_6rem_6rem] md:gap-x-6";
+/**
+ * Phones show one average column (the scale picked in the list's header); wider screens show both. The last grades get
+ * their own column only where the name still has room.
+ */
+const ROW = "grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 md:grid-cols-[minmax(0,1fr)_6rem_6rem] md:gap-x-5 lg:grid-cols-[minmax(0,1fr)_19rem_5.5rem_5.5rem]";
 
 export default function Overview() {
   useSubjectColors();
@@ -129,7 +133,7 @@ export default function Overview() {
       }
     >
       {period.options.length > 1 && period.selected && (
-        <div className="mb-7 flex flex-wrap items-center gap-3">
+        <div className="mb-7 flex flex-wrap items-center gap-3 max-md:mb-4">
           <Segmented label="Periods" value={period.selected.key} onChange={period.select} options={period.options.map((o) => ({ value: o.key, label: o.label }))} />
         </div>
       )}
@@ -148,9 +152,9 @@ export default function Overview() {
         <Empty title="Šajā periodā vēl nav atzīmju." hint={period.options.length > 1 ? "Izvēlies citu periodu augšā." : undefined} />
       ) : (
         <>
-          <Headline rows={rows} settled={settled} ratings={ratings.data} ratingsPending={ratings.isPending} p={period.selected!} scale={scale} setScale={hasPercent && hasNumeric && shownView !== "klase" ? setScale : undefined} />
+          <Headline rows={rows} settled={settled} ratings={ratings.data} ratingsPending={ratings.isPending} p={period.selected!} scale={scale} setScale={hasPercent && hasNumeric && shownView !== "klase" ? setScale : undefined} inList={shownView === "prieksmeti"} />
 
-          <div className="mt-9 mb-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="mt-9 mb-3 max-md:mt-3">
             <Segmented
               label="Skats"
               value={shownView}
@@ -161,24 +165,28 @@ export default function Overview() {
                 { value: "jaunakas", label: "Jaunākās" },
               ]}
             />
-            {shownView === "klase" && hasPercent && hasNumeric && <ScaleSwitch value={scale} onChange={setScale} />}
           </div>
 
           {shownView === "klase" ? (
-            <ClassView rows={rows} ratings={ratings.data} pending={ratings.isPending} scale={scale} onOpen={(id) => subject.open(id, { t: "klase" })} />
+            <ClassView rows={rows} ratings={ratings.data} pending={ratings.isPending} scale={scale} setScale={hasPercent && hasNumeric ? setScale : undefined} onOpen={(id) => subject.open(id, { t: "klase" })} />
           ) : shownView === "jaunakas" ? (
             <Recent rows={rows} settled={settled} onOpen={openGrade} />
           ) : (
-            <>
-              <div className={cn(ROW, "border-b py-2 text-xs text-muted-foreground sm:px-2")}>
+            <div className="max-w-4xl">
+              <div className={cn(ROW, "items-center border-b py-2 text-xs text-muted-foreground sm:px-2")}>
                 <span>Priekšmets</span>
-                <span className="max-md:hidden">Pēdējie vērtējumi</span>
-                <span className={cn("text-right", scale === "percent" && "max-md:hidden")}>Atzīmes</span>
-                <span className={cn("text-right", scale === "numeric" && "max-md:hidden")}>Procenti</span>
+                <span className="max-lg:hidden">Pēdējie vērtējumi</span>
+                {hasPercent && hasNumeric && (
+                  <span className="justify-self-end md:hidden">
+                    <ScaleSwitch value={scale} onChange={setScale} />
+                  </span>
+                )}
+                <span className={cn("text-right", hasPercent && hasNumeric ? "max-md:hidden" : scale === "percent" && "max-md:hidden")}>Atzīmes</span>
+                <span className={cn("text-right", hasPercent && hasNumeric ? "max-md:hidden" : scale === "numeric" && "max-md:hidden")}>Procenti</span>
               </div>
               <ul className="divide-y">
                 {withGrades.map((x) => (
-                  <SubjectRow key={subjectSlug(x.j)} row={x} fresh={x.grades.filter((g) => fresh.has(g.id)).length}cmp={cmp.get(x.j.journalId.disciplineId)} ratingsPending={ratings.isPending} scale={scale} onOpen={() => subject.open(subjectSlug(x.j))} onGrade={openGrade} />
+                  <SubjectRow key={subjectSlug(x.j)} row={x} fresh={x.grades.filter((g) => fresh.has(g.id)).length} cmp={cmp.get(x.j.journalId.disciplineId)} ratingsPending={ratings.isPending} scale={scale} onOpen={() => subject.open(subjectSlug(x.j))} onGrade={openGrade} />
                 ))}
               </ul>
               {hasClass && <p className="mt-4 text-xs text-muted-foreground">Zem vidējās redzama starpība ar klases vidējo.</p>}
@@ -196,7 +204,7 @@ export default function Overview() {
                   ))}
                 </p>
               )}
-            </>
+            </div>
           )}
         </>
       )}
@@ -239,11 +247,13 @@ function sortRows(rows: RowData[], key: SortKey) {
 
 // ---------------------------------------------------------------- headline
 
-function Headline({ rows, settled, ratings, ratingsPending, p, scale, setScale }: { rows: RowData[]; settled: boolean; ratings: RatingsEntry[] | null | undefined; ratingsPending: boolean; p: PeriodOption; scale: Scored; setScale?: (s: Scored) => void }) {
+function Headline({ rows, settled, ratings, ratingsPending, p, scale, setScale, inList }: { rows: RowData[]; settled: boolean; ratings: RatingsEntry[] | null | undefined; ratingsPending: boolean; p: PeriodOption; scale: Scored; setScale?: (s: Scored) => void; /** The subject list, which carries its own scale switch on phones, is showing. */ inList: boolean }) {
   const showPlain = useShowPlainAvg();
+  // Phones keep the chart folded so the subjects start on the first screen.
+  const [chartOpen, setChartOpen] = useState(false);
   if (!settled || ratingsPending)
     return (
-      <div className="min-h-64" aria-busy>
+      <div className="min-h-64 max-md:min-h-40" aria-busy>
         <Loading lines={4} />
       </div>
     );
@@ -265,30 +275,43 @@ function Headline({ rows, settled, ratings, ratingsPending, p, scale, setScale }
   const current = scale === "percent" ? percent : numeric;
   const week = (s: Scored) => recentChange(trend(rows.map((r) => r.grades), s), RECENT_DAYS);
 
+  // The chart draws the plain average; say so when the big figure beside it is the weighted one.
+  const plain = !!weighted && scale === "numeric";
+  const chartTitle = plain ? "Parastā vidējā laika gaitā" : "Vidējā laika gaitā";
+
   return (
-    <section aria-label="Vidējie kopā" className="grid gap-x-12 gap-y-6 lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)]">
-      <div className="grid content-start gap-4">
-        <div className="grid grid-cols-2 gap-x-6">
-          {weighted ? (
-            <Figure big label="Svērtā vidējā" value={weighted.value} scale="numeric" klass={weighted.total?.klass} note="Priekšmetos ar svērtiem darbiem, katra atzīme pēc sava svara" />
-          ) : (
-            numeric.value != null && <Figure big label="Vidējā atzīme" value={numeric.value} scale="numeric" klass={numeric.total?.klass} change={week("numeric")} />
-          )}
-          {percent.value != null && <Figure big label="Vidēji procentos" value={percent.value} scale="percent" klass={percent.total?.klass} change={week("percent")} />}
-          {weighted && showPlain && numeric.value != null && (
-            <div className="col-span-2 mt-4">
-              <Figure label="Vidējā atzīme" value={numeric.value} scale="numeric" klass={numeric.total?.klass} change={week("numeric")} note="Parastā vidējā, visas atzīmes ar vienādu svaru" />
-            </div>
-          )}
-        </div>
+    <section aria-label="Vidējie kopā" className="grid gap-x-12 gap-y-6 max-md:gap-y-3 lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)]">
+      <div className="grid grid-cols-2 content-start gap-x-6 max-md:gap-x-4">
+        {weighted ? (
+          <Figure big fold label="Svērtā vidējā" value={weighted.value} scale="numeric" klass={weighted.total?.klass} note="Priekšmetos ar svērtiem darbiem, katra atzīme pēc sava svara" />
+        ) : (
+          numeric.value != null && <Figure big label="Vidējā atzīme" value={numeric.value} scale="numeric" klass={numeric.total?.klass} change={week("numeric")} />
+        )}
+        {percent.value != null && <Figure big label="Vidēji procentos" value={percent.value} scale="percent" klass={percent.total?.klass} change={week("percent")} />}
+        {weighted && showPlain && numeric.value != null && (
+          <div className="col-span-2 mt-4 max-md:mt-2">
+            <Figure label="Parastā vidējā" value={numeric.value} scale="numeric" klass={numeric.total?.klass} change={week("numeric")} note="Visas atzīmes ar vienādu svaru" />
+          </div>
+        )}
       </div>
       {line.length > 0 && (
-        <div>
-          <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-medium text-muted-foreground">Vidējā laika gaitā</h2>
-            {setScale && <ScaleSwitch value={scale} onChange={setScale} />}
+        <div className="min-w-0">
+          <button type="button" aria-expanded={chartOpen} onClick={() => setChartOpen((o) => !o)} className="flex min-h-11 w-full items-center justify-between gap-3 border-y text-left text-sm font-medium md:hidden">
+            {chartTitle}
+            <ChevronDown aria-hidden size={18} className={cn("shrink-0 text-muted-foreground transition-transform", chartOpen && "rotate-180")} />
+          </button>
+          <div className={cn("max-md:pt-3", !chartOpen && "max-md:hidden")}>
+            <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-medium text-muted-foreground max-md:hidden">{chartTitle}</h2>
+              {setScale && (
+                <span className={cn(inList && "max-md:hidden")}>
+                  <ScaleSwitch value={scale} onChange={setScale} />
+                </span>
+              )}
+            </div>
+            {plain && <p className="mb-1 text-xs text-muted-foreground">Visas atzīmes ar vienādu svaru, tāpēc skaitļi atšķiras no svērtās.</p>}
+            <LineChart key={scale} label={scale === "percent" ? "Vidēji procentos laika gaitā" : chartTitle} plain={plain} scale={scale} from={p.from} to={p.to} avg={line} classAvg={current.total?.klass} height={150} />
           </div>
-          <LineChart key={scale} label={scale === "percent" ? "Vidēji procentos laika gaitā" : "Vidējā atzīme laika gaitā"} scale={scale} from={p.from} to={p.to} avg={line} classAvg={current.total?.klass} height={150} />
         </div>
       )}
     </section>
@@ -306,7 +329,7 @@ function recentChange(line: TrendPoint[], days: number) {
   const last = line[line.length - 1];
   const before = line.filter((p) => p.date <= since).pop();
   if (!last || !before || last.date <= since) return undefined;
-  return { from: before.value, to: last.value, over: `pēdējās ${days} dienās` };
+  return { from: before.value, to: last.value, days };
 }
 
 // ---------------------------------------------------------------- subjects
@@ -322,6 +345,8 @@ function SubjectRow({ row, fresh, cmp, ratingsPending, scale, onOpen, onGrade }:
   const { j, grades, avg, pending, error, report, retry } = row;
   const showPlain = useShowPlainAvg();
   const preload = useGradePreload();
+  // 28px pills make percentages hard to read where there is room for bigger ones.
+  const roomy = useMedia("(min-width: 768px)");
   // Phones: only the picked scale, last 5 of it (words like "ns" count as grades, never as percentages), and nothing
   // from the other scale even if the subject has none of this one. Wider screens: the last 6 of everything.
   // One list, each pill hidden where it isn't shown.
@@ -331,7 +356,7 @@ function SubjectRow({ row, fresh, cmp, ratingsPending, scale, onOpen, onGrade }:
   const narrow = new Set(onScale.slice(-5));
   const last = grades.filter((g) => wide.has(g) || narrow.has(g));
   return (
-    <li className={cn(ROW, "relative items-center gap-y-1.5 rounded-lg py-2.5 hover:bg-accent sm:px-2")}>
+    <li className={cn(ROW, "relative isolate items-center gap-y-1.5 py-2.5 before:absolute before:inset-x-0 before:inset-y-0.5 before:-z-10 before:rounded-lg hover:before:bg-accent sm:px-2")}>
       <button type="button" onClick={onOpen} className="flex min-h-8 min-w-0 items-center gap-2.5 text-left font-medium after:absolute after:inset-0">
         <SubjectDot name={j.name} />
         <span className="line-clamp-2 leading-snug">{j.name}</span>
@@ -342,9 +367,9 @@ function SubjectRow({ row, fresh, cmp, ratingsPending, scale, onOpen, onGrade }:
         )}
       </button>
       {pending ? (
-        <span className="h-4 w-16 animate-pulse justify-self-end rounded bg-muted md:col-span-3 md:w-auto md:justify-self-stretch" aria-label="Ielādē" />
+        <span className="h-4 w-16 animate-pulse justify-self-end rounded bg-muted md:col-span-2 md:w-auto md:justify-self-stretch lg:col-span-3" aria-label="Ielādē" />
       ) : error ? (
-        <span className="relative z-10 col-span-full flex flex-wrap items-center gap-2 text-sm text-destructive md:col-span-3">
+        <span className="relative z-10 col-span-full flex flex-wrap items-center gap-2 text-sm text-destructive md:col-span-2 lg:col-span-3">
           {errorMessage(error)}
           <Button size="sm" variant="outline" onClick={retry} className="text-foreground">
             Mēģināt vēlreiz
@@ -352,7 +377,7 @@ function SubjectRow({ row, fresh, cmp, ratingsPending, scale, onOpen, onGrade }:
         </span>
       ) : (
         <>
-          <span className="flex flex-wrap gap-1.5 max-md:order-last max-md:col-span-2 max-md:pl-5">
+          <span className="flex flex-wrap gap-1.5 max-lg:order-last max-lg:col-span-full max-lg:pl-5">
             {last.map((g) => (
               <button
                 key={g.id}
@@ -362,7 +387,7 @@ function SubjectRow({ row, fresh, cmp, ratingsPending, scale, onOpen, onGrade }:
                 aria-label={`${j.name}, ${g.lessonType}, ${dayMonthShort(g.date)}: ${g.value}${g.isWeighted ? ", svērts" : ""}`}
                 className={cn("relative z-10 rounded-lg hover:ring-2 hover:ring-ring pointer-coarse:pointer-events-none", !narrow.has(g) && "max-md:hidden", !wide.has(g) && "md:hidden")}
               >
-                <Grade value={g.value} test={g.isTest} size="sm" weighted={g.isWeighted} compact />
+                <Grade value={g.value} test={g.isTest} size={roomy ? "md" : "sm"} weighted={g.isWeighted} compact />
               </button>
             ))}
           </span>
@@ -432,14 +457,14 @@ function Recent({ rows, settled, onOpen }: { rows: RowData[]; settled: boolean; 
   const items = rows.flatMap((r) => r.grades.map((g) => ({ g, name: r.j.name }))).sort((a, b) => b.g.created.localeCompare(a.g.created) || b.g.id - a.g.id);
   const names = new Map(items.map(({ g, name }) => [g, name]));
   return (
-    <>
+    <div className="max-w-4xl">
       <GradeList grades={items.slice(0, n).map((x) => x.g)} subjectOf={(g) => names.get(g) ?? ""} onOpen={onOpen} />
       {items.length > n && (
         <Button variant="outline" className="mt-4 pointer-coarse:h-11" onClick={() => setN(items.length)}>
           Rādīt vēl {plural(items.length - n, "vērtējumu", "vērtējumus")}
         </Button>
       )}
-    </>
+    </div>
   );
 }
 

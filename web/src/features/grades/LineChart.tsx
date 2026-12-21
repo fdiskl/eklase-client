@@ -33,16 +33,19 @@ interface Props {
   onPick?: (id: number) => void;
   height?: number;
   label: string;
+  /** The line is the plain average while a weighted one is shown nearby: name it so. */
+  plain?: boolean;
 }
 
 /**
  * Your running average as a solid line, the class average as a dashed one, both named at their right end. Grades, if
  * given, are dots: tests solid, other work hollow. Pointer or arrow keys move a crosshair; Enter or click opens a grade.
  */
-export function LineChart({ scale, from, to, avg, classAvg, grades, onPick, height: H = 200, label }: Props) {
+export function LineChart({ scale, from, to, avg, classAvg, grades, onPick, height: H = 200, label, plain }: Props) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [active, setActive] = useState<number | null>(null);
-  const pad = { l: 32, r: 6, t: 20, b: 24 };
+  // The right margin holds the two end names, clear of every point and line.
+  const pad = { l: 32, r: scale === "percent" ? 50 : 40, t: 14, b: 24 };
   const full = bounds(scale);
 
   let { min: lo, max: hi } = full;
@@ -92,9 +95,20 @@ export function LineChart({ scale, from, to, avg, classAvg, grades, onPick, heig
   const line = avg.map((p, i) => `${i ? "L" : "M"}${x(ts(p.date)).toFixed(1)},${y(p.value).toFixed(1)}`).join("") + (last ? `L${x(t1).toFixed(1)},${y(last.value).toFixed(1)}` : "");
   const months = monthTicks(t0, t1);
   const every = (right - pad.l) / Math.max(1, months.length) < 44 ? 2 : 1;
-  // The higher line is named above itself, the lower one below, so the names never meet.
-  const meOnTop = last != null && (classAvg == null || last.value >= classAvg);
-  const endLabel = (v: number, top: boolean) => ({ x: right, y: y(v) + (top ? -7 : 16), textAnchor: "end" as const, className: "fill-foreground text-xs font-semibold [paint-order:stroke]", stroke: "var(--sheet)", strokeWidth: 4, strokeLinejoin: "round" as const });
+  // Each name sits level with where its line ends; two that would overlap are pushed apart around their midpoint.
+  const ends = [
+    ...(last ? [{ name: "tu", v: last.value }] : []),
+    ...(classAvg != null ? [{ name: "klase", v: classAvg }] : []),
+  ]
+    .map((e) => ({ ...e, at: y(e.v) }))
+    .sort((a, b) => b.v - a.v);
+  const GAP = 36;
+  if (ends.length === 2 && ends[1].at - ends[0].at < GAP) {
+    const mid = Math.min(H - pad.b - GAP / 2, Math.max(GAP, (ends[0].at + ends[1].at) / 2));
+    ends[0].at = mid - GAP / 2;
+    ends[1].at = mid + GAP / 2;
+  }
+  const mine = plain ? "Tava parastā vidējā" : "Tava vidējā";
 
   return (
     <figure>
@@ -104,7 +118,7 @@ export function LineChart({ scale, from, to, avg, classAvg, grades, onPick, heig
         style={{ height: H }}
         tabIndex={stops.length ? 0 : undefined}
         role="group"
-        aria-label={`${label}. ${last ? `Tava vidējā ${fmtAvg(last.value, scale)}. ` : ""}${classAvg != null ? `Klases vidējā ${fmtAvg(classAvg, scale)}. ` : ""}Ar bultiņām vari apskatīt katru punktu.`}
+        aria-label={`${label}. ${last ? `${mine} ${fmtAvg(last.value, scale)}. ` : ""}${classAvg != null ? `Klases vidējā ${fmtAvg(classAvg, scale)}. ` : ""}Ar bultiņām vari apskatīt katru punktu.`}
         onPointerMove={nearest}
         onPointerDown={nearest}
         onPointerLeave={() => setActive(null)}
@@ -149,8 +163,14 @@ export function LineChart({ scale, from, to, avg, classAvg, grades, onPick, heig
                 <circle key={p.date} cx={p.cx} cy={p.cy} r={5} fill="var(--accent)" stroke="var(--sheet)" strokeWidth={2} />
               ) : null,
             )}
-            {last && <text {...endLabel(last.value, meOnTop)}>tu {fmtAvg(last.value, scale)}</text>}
-            {classAvg != null && <text {...endLabel(classAvg, !meOnTop)}>klase {fmtAvg(classAvg, scale)}</text>}
+            {ends.map((e) => (
+              <text key={e.name} x={right + 6} y={e.at - 2} className="fill-foreground text-xs font-semibold tabular-nums">
+                {e.name}
+                <tspan x={right + 6} dy="1.15em">
+                  {fmtAvg(e.v, scale)}
+                </tspan>
+              </text>
+            ))}
           </svg>
         )}
         {at && (
@@ -173,14 +193,14 @@ export function LineChart({ scale, from, to, avg, classAvg, grades, onPick, heig
           <svg aria-hidden width="20" height="8">
             <line x1="1" x2="19" y1="4" y2="4" stroke="var(--accent)" strokeWidth={2.25} strokeLinecap="round" />
           </svg>
-          tava vidējā
+          {mine.toLocaleLowerCase("lv")}
         </span>
         {classAvg != null && (
           <span className="inline-flex items-center gap-1.5">
             <svg aria-hidden width="20" height="8">
               <line x1="1" x2="19" y1="4" y2="4" stroke="var(--pencil)" strokeWidth={2} strokeDasharray="2 5" strokeLinecap="round" />
             </svg>
-            klases vidējā tagad
+            {plain ? "klases parastā vidējā tagad" : "klases vidējā tagad"}
           </span>
         )}
         {grades && (
