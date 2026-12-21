@@ -110,10 +110,12 @@ function Body({ journal }: { journal: Journal }) {
               const gs = grades.filter((g) => g.scale === s);
               if (!gs.length) return null;
               const title = s === "numeric" ? "Atzīmes laika gaitā" : "Procenti laika gaitā";
+              const plain = s === "numeric" && hasWeighted;
               return (
                 <section key={s}>
                   <h3 className="mb-1">{title}</h3>
-                  <LineChart label={title} scale={s} from={p.from} to={p.to} avg={trend([gs], s)} classAvg={compare(s)?.klass} grades={gs} onPick={openGrade} />
+                  {plain && <p className="mb-1 text-sm text-muted-foreground">Līnija ir parastā vidējā (visas atzīmes ar vienādu svaru), tāpēc tā atšķiras no svērtās.</p>}
+                  <LineChart plain={plain} label={title} scale={s} from={p.from} to={p.to} avg={trend([gs], s)} classAvg={compare(s)?.klass} grades={gs} onPick={openGrade} />
                 </section>
               );
             })}
@@ -133,6 +135,7 @@ function Body({ journal }: { journal: Journal }) {
                 <ScaleSwitch value={scale} onChange={setClassScale} />
               </div>
             )}
+            {hasWeighted && scale === "numeric" && <p className="text-sm text-muted-foreground">Salīdzinātas parastās vidējās, ne svērtās.</p>}
             <RankBars key={scale} c={compare(scale)!} scale={scale} />
           </div>
         </TabsContent>
@@ -153,7 +156,7 @@ export function GradeList({ grades, onOpen, subjectOf, weights: known }: { grade
         const topic = plainText(g.topic);
         return (
           <li key={g.id}>
-            <button type="button" onClick={() => onOpen(g.id)} {...preload(g.id)} className="flex min-h-14 w-full items-center gap-3 py-2 text-left hover:bg-accent sm:px-2">
+            <button type="button" onClick={() => onOpen(g.id)} {...preload(g.id)} className="relative isolate flex min-h-14 w-full items-center gap-3 py-2 text-left before:absolute before:inset-x-0 before:inset-y-0.5 before:-z-10 before:rounded-lg hover:before:bg-accent sm:px-2">
               <span className="flex w-14 shrink-0 justify-center">
                 <Grade value={g.value} test={g.isTest} />
               </span>
@@ -162,9 +165,12 @@ export function GradeList({ grades, onOpen, subjectOf, weights: known }: { grade
                 {subjectOf && topic && <span className="line-clamp-1 text-sm text-muted-foreground">{topic}</span>}
                 {!subjectOf && <span className="text-xs text-muted-foreground">{g.lessonType}</span>}
               </span>
-              {g.isWeighted && <WeightBadge id={g.id} weighted weight={known?.get(g.id)} />}
-              <span className="shrink-0 text-sm text-muted-foreground tabular-nums">
-                {weekdayShort(g.date)}, {dayMonthShort(g.date)}
+              {/* Phones stack the weight under the date, leaving the topic its width. */}
+              <span className="flex shrink-0 flex-col-reverse items-end gap-1 sm:flex-row sm:items-center sm:gap-3">
+                {g.isWeighted && <WeightBadge id={g.id} weighted weight={known?.get(g.id)} />}
+                <span className="text-sm text-muted-foreground tabular-nums">
+                  {weekdayShort(g.date)}, {dayMonthShort(g.date)}
+                </span>
               </span>
             </button>
           </li>

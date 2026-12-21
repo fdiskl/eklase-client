@@ -140,7 +140,7 @@ function Body({ mode, known }: { mode: Mode; known: Item[] }) {
         <h3 id="calc-add" className="mb-2.5 font-semibold">
           Pievieno atzīmes
         </h3>
-        <div role="group" aria-label="Pievienot atzīmi" className="grid grid-cols-5 gap-1.5 sm:flex sm:flex-wrap">
+        <div role="group" aria-label="Pievienot atzīmi" className="grid w-fit grid-cols-5 gap-2 sm:flex sm:flex-wrap sm:gap-1.5">
           {GRADES.map((g) => (
             <Button key={g} type="button" variant="outline" size="icon" className="tabular-nums pointer-coarse:size-11" onClick={() => setExtra((xs) => [...xs, { n: g, w: weight }])} aria-label={weighted ? `Pievienot ${g} ar svaru ${fmtWeight(weight)}` : `Pievienot ${g}`}>
               {g}
