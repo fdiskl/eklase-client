@@ -97,6 +97,13 @@ export const REASON: Record<Absence["reason"], { label: string; short: string }>
   unjustified: { label: "Neattaisnoti", short: "neattaisnots" },
 };
 
+/** Unjustified is red because it's the one that needs action; the two justified reasons stay calm. */
+export const FILL: Record<Absence["reason"], string> = {
+  sickness: "bg-primary",
+  other: "bg-[color-mix(in_srgb,var(--accent)_60%,var(--sheet))]",
+  unjustified: "bg-destructive",
+};
+
 export const DISCIPLINE_TYPE: Record<string, string> = {
   MandatoryContent: "Mācību stundas",
   InterestEducation: "Interešu izglītība",

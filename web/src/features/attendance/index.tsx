@@ -2,7 +2,7 @@ import { CircleHelp } from "lucide-react";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { cn } from "@/lib/utils";
-import { dayMonth, fmtNum, fullDate, parseDate, plural, sameDay } from "../../lib/format";
+import { dayMonth, fmtNum, fullDate, isoDate, parseDate, plural, sameDay } from "../../lib/format";
 import { useSubjectColors } from "../../lib/subjects";
 import { Subject } from "../../ui/Card";
 import { Button, Chevron, Segmented, Tag } from "../../ui/Controls";
@@ -10,22 +10,17 @@ import { Row, Ruled } from "../../ui/List";
 import { Modal } from "../../ui/Modal";
 import { Page, Section } from "../../ui/Page";
 import { Empty, Query } from "../../ui/States";
-import { bySubject, defaultPeriod, DISCIPLINE_TYPE, EXCUSE_TYPE, flatten, REASON, useExcuses, usePeriods, useStats, type SubjectTally } from "./data";
+import { Calendar } from "./Calendar";
+import { bySubject, defaultPeriod, DISCIPLINE_TYPE, EXCUSE_TYPE, FILL, flatten, REASON, useExcuses, usePeriods, useStats, type SubjectTally } from "./data";
 import type { AbsenceExcuse, AttendanceStats, StudyPeriod } from "./types";
 
 type Reason = keyof typeof REASON;
 const REASONS = Object.keys(REASON) as Reason[];
 
-/** Unjustified is red because it's the one that needs action; the two justified reasons stay calm. */
-const FILL: Record<Reason, string> = {
-  sickness: "bg-primary",
-  other: "bg-[color-mix(in_srgb,var(--accent)_60%,var(--sheet))]",
-  unjustified: "bg-destructive",
-};
 
 const lessons = (n: number) => plural(n, "stunda", "stundas");
 
-type Open = { subject: string | null; excuse: string | null; set: (key: "subject" | "excuse", v: string | null) => void };
+type Open = { subject: string | null; excuse: string | null; day: string | null; set: (key: "subject" | "excuse" | "day", v: string | null) => void };
 
 export default function Attendance() {
   const [params, setParams] = useSearchParams();
@@ -38,7 +33,7 @@ export default function Attendance() {
     else next.set(k, v);
     setParams(next, { replace });
   };
-  const open: Open = { subject: params.get("subject"), excuse: params.get("excuse"), set: (k, v) => set(k, v, v === null) };
+  const open: Open = { subject: params.get("subject"), excuse: params.get("excuse"), day: params.get("day"), set: (k, v) => set(k, v, v === null) };
 
   return (
     <Page
@@ -85,6 +80,7 @@ function PeriodView({ period, open }: { period: StudyPeriod; open: Open }) {
       <Query q={stats} lines={6}>
         {(st) => <Stats stats={st} period={period} />}
       </Query>
+      {stats.data && <Days stats={stats.data} period={period} open={open} />}
       <div className="mt-10 grid grid-cols-[minmax(0,1fr)] items-start gap-x-12 gap-y-10 min-[1100px]:grid-cols-[repeat(2,minmax(0,1fr))]">
         {stats.data && <Subjects stats={stats.data} open={open} />}
         <Section title="Attaisnojumi" count={excuses.data?.length || undefined}>
@@ -158,6 +154,33 @@ function Stats({ stats, period }: { stats: AttendanceStats; period: StudyPeriod 
         </ul>
       )}
     </section>
+  );
+}
+
+/** The period day by day, so a run of sick days or a habit (every Monday) shows at a glance. */
+function Days({ stats, period, open }: { stats: AttendanceStats; period: StudyPeriod; open: Open }) {
+  useSubjectColors();
+  const all = flatten(stats);
+  if (!all.length) return null;
+  const items = open.day ? all.filter((a) => isoDate(parseDate(a.date)) === open.day) : [];
+  return (
+    <div className="mt-10">
+      <Section title="Pa dienām">
+        <div className="pt-3">
+          <Calendar period={period} absences={all} onDay={(d) => open.set("day", d)} />
+          <p className="mt-2 text-sm text-muted-foreground">Jo pilnāks lauciņš, jo vairāk stundu tajā dienā kavētas. Krāsa rāda iemeslu.</p>
+        </div>
+      </Section>
+      <Modal open={items.length > 0} onClose={() => open.set("day", null)} title={open.day && fullDate(open.day)} description={items.length > 0 && `Kavētas ${lessons(items.length)}.`}>
+        <Ruled className="-mx-2 -my-3">
+          {items.map((a) => (
+            <Row key={a.id} lead={<Tag>{a.value}</Tag>} trail={REASON[a.reason].short}>
+              <Subject name={a.subject} className="flex font-medium" />
+            </Row>
+          ))}
+        </Ruled>
+      </Modal>
+    </div>
   );
 }
 
