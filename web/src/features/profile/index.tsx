@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AtSign, Bell, CalendarRange, Check, ExternalLink, Home, Link2, LogOut, Phone, Pin, Sparkles, UserRound } from "lucide-react";
+import { AtSign, Bell, CalendarRange, Check, ExternalLink, Home, Link2, LogOut, Phone, Pin, Scale, Sparkles, UserRound } from "lucide-react";
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
@@ -14,7 +14,8 @@ import { Empty, Query } from "../../ui/States";
 import { BellsSetting } from "./Bells";
 import { AppearanceSetting } from "./Appearance";
 import { ColorsSetting } from "./Colors";
-import { Group, SettingRow } from "./Settings";
+import { Group, SettingRow, SwitchRow } from "./Settings";
+import { setShowPlainAvg, useShowPlainAvg } from "../grades/prefs";
 import { ShortcutsSetting } from "./Shortcuts";
 import { useMedia } from "../../lib/useMedia";
 import { addToHome, isPinned, onHome, togglePin, usePinned } from "./pins";
@@ -46,6 +47,7 @@ export default function Profile() {
   const modal = useHashModal();
   // Keyboard shortcuts only matter where there's a keyboard (a fine pointer is the closest signal).
   const keyboard = useMedia("(any-pointer: fine)");
+  const showPlain = useShowPlainAvg();
   return (
     <Page title="Profils">
       <Query q={user}>
@@ -60,6 +62,7 @@ export default function Profile() {
                   <YearSetting u={u} {...modal("gads")} />
                   <BellsSetting {...modal("zvani")} />
                   <ColorsSetting {...modal("krasas")} />
+                  <SwitchRow icon={Scale} label="Parastā vidējā" hint="Atzīmēs līdzās svērtajai rādīt arī parasto vidējo (visas atzīmes ar vienādu svaru)." checked={showPlain} onChange={setShowPlainAvg} />
                   {keyboard && <ShortcutsSetting {...modal("isinajumi")} />}
                 </Group>
                 <Account u={u} notifications={modal("pazinojumi")} />

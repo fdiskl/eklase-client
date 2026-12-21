@@ -9,6 +9,7 @@ const KEYS = new Map([
   ["ek.appearance", 32 * 1024],
   ["ek.todayLayout", 32 * 1024],
   ["ek.widgets", 256 * 1024],
+  ["ek.plainAvg", 16],
 ]);
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "private, no-store" } });

@@ -69,7 +69,7 @@ carry the colour and everything else stays quiet.
   weighted grade and kept a day. `<Grade id weighted>` shows it as a badge (scales icon + "15%") beside the pill;
   list rows keep the pill bare and put `<WeightBadge>` by the date. Dense rows (`compact`) mark it with a small weights badge on the
   pill's corner instead. On phones the Grades subject rows show one scale only (the Atzīmes/Procenti switch, no
-  fallback: a subject with none of it shows nothing there): its average and its last 5 grades; the plain average under a weighted one is desktop only. Weighted average and calculator: `stats.ts`
+  fallback: a subject with none of it shows nothing there): its average and its last 5 grades; the plain average under a weighted one is desktop only and shown only when Profile › "Parastā vidējā" is on (`grades/prefs.ts`, synced `ek.plainAvg`); the weighted average is the main figure everywhere (headline, subject modal, rows), the plain one is the fallback where there are no weighted grades. Weighted average and calculator: `stats.ts`
   (`weightedItems`, `weightedMean`, `lowestNeeded(..., w)`).
 - **Highlight** (`--hl`, `<Mark>`) only for urgent things: today, a test within 2 days, unread.
 - **Bell times** (`src/lib/local.ts`): `useBells()` is always set: the user's own (Settings, this device), else E-klase's `/lesson-times`, else `DEFAULT_BELLS`. No "set your bells" prompts outside Settings.
