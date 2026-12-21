@@ -109,7 +109,7 @@ export default function Diary() {
   return (
     <Page
       wide
-      title={<span className="leading-11">Dienasgrāmata</span>}
+      title="Dienasgrāmata"
       subtitle={
         desktop ? undefined : (
           <WeekPicker monday={monday} now={now} onPick={pickWeek} className="-ml-2 inline-flex items-center gap-1">

@@ -66,7 +66,7 @@ export function Shell() {
   });
 
   return (
-    <div className="min-h-dvh">
+    <div className="flow-root min-h-dvh">
       <ScrollRestoration getKey={scrollKey} />
       <TelegramBack />
       <a href="#main" className="absolute top-2 -left-[999px] z-100 rounded-md bg-foreground px-3 py-2 text-background focus:left-2">

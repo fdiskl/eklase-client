@@ -59,7 +59,7 @@ carry the colour and everything else stays quiet.
   minute while visible; pending uploads flush when the page is hidden. Give `merge` to stores two devices may edit at once.
 - **Modals, not side panels**: all detail views open in `<Modal>` (`src/ui/Modal.tsx`). Toasts: `toast()` from `sonner`. Open state lives in the URL where it
   should be shareable (`?g=` grade, `/profile#zvani`). Pages that show `LessonSheet` also mount `<GradeSheet />`.
-- **Wrappers** in `src/ui`: `Page` (`wide` = full window), `Card`, `Row/Ruled`, `Segmented`, `Button`, `Mark`, `Tag`, `Grade`, `Query`.
+- **Wrappers** in `src/ui`: `Page` (`wide` = full window; the title row is 44px on every page so titles never jump, actions stay beside it), `Card`, `Row/Ruled`, `Segmented`, `Button`, `Mark`, `Tag`, `Grade`, `Query`.
 - **Subject colours** (`src/lib/subjects.ts`): `subjectStyle(name)` sets `--subj`; `subjectColor(name)` for SVG; `<SubjectDot>`/`<Subject>`.
   Call `useSubjectColors()` in components that render colours.
 - **Grades** (`<Grade>`): coloured by value (9–10 green, 7–8 blue, 5–6 amber, 1–4 red, grey for n/AP/ns). Tests are solid.
@@ -77,6 +77,8 @@ carry the colour and everything else stays quiet.
   Profile (`#isinajumi`, stored on this device). A page runs its handlers with `useShortcuts({ "week.prev": fn })`.
   Shortcuts are skipped while typing or while a dialog is open; `?` lists them.
 - **Local data** (`src/lib/local.ts`): own bell schedule and homework done state.
+- **No homework**: `homeworkByDue` skips entries whose whole text only says nothing was set ("Nav uzdots.") and that have no files.
+- **Charts on Atzīmes** draw the plain average and say so ("parastā vidējā"), the headline is the weighted one. On phones the overview chart is folded.
 - **Lessons are never merged**: the diary and Today show each period on its own (`singles()`), with topic and homework in full.
 - Type: Onest only. Sentence case, no all-caps labels, no decorative gradients, no middle-dot meta strings, no "→" in links.
 - **Sheet on a desk** (Shell): on desktop the page is one rounded sheet (`bg-background`, `--r-xl`) inset on the
