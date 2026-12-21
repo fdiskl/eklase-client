@@ -66,7 +66,8 @@ export interface RowData {
   weighted: number | null;
 }
 
-const ROW = "grid grid-cols-[minmax(0,1fr)_4.75rem_5.25rem] gap-x-2 md:grid-cols-[minmax(0,1fr)_17rem_6rem_6rem] md:gap-x-6";
+/** Phones show one average column (the scale picked above the chart); wider screens show both. */
+const ROW = "grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 md:grid-cols-[minmax(0,1fr)_17rem_6rem_6rem] md:gap-x-6";
 
 export default function Overview() {
   useSubjectColors();
@@ -171,12 +172,12 @@ export default function Overview() {
               <div className={cn(ROW, "border-b py-2 text-xs text-muted-foreground sm:px-2")}>
                 <span>Priekšmets</span>
                 <span className="max-md:hidden">Pēdējie vērtējumi</span>
-                <span className="text-right">Atzīmes</span>
-                <span className="text-right">Procenti</span>
+                <span className={cn("text-right", scale === "percent" && "max-md:hidden")}>Atzīmes</span>
+                <span className={cn("text-right", scale === "numeric" && "max-md:hidden")}>Procenti</span>
               </div>
               <ul className="divide-y">
                 {withGrades.map((x) => (
-                  <SubjectRow key={subjectSlug(x.j)} row={x} fresh={x.grades.filter((g) => fresh.has(g.id)).length}cmp={cmp.get(x.j.journalId.disciplineId)} ratingsPending={ratings.isPending} onOpen={() => subject.open(subjectSlug(x.j))} onGrade={openGrade} />
+                  <SubjectRow key={subjectSlug(x.j)} row={x} fresh={x.grades.filter((g) => fresh.has(g.id)).length}cmp={cmp.get(x.j.journalId.disciplineId)} ratingsPending={ratings.isPending} scale={scale} onOpen={() => subject.open(subjectSlug(x.j))} onGrade={openGrade} />
                 ))}
               </ul>
               {hasClass && <p className="mt-4 text-xs text-muted-foreground">Zem vidējās redzama starpība ar klases vidējo.</p>}
@@ -311,10 +312,16 @@ function useUnseenGrades() {
   return new Set((summary.data?.evaluations ?? []).filter((e) => e.isNew && !e.isNonAttendance && !isSeen(e.id)).map((e) => e.id));
 }
 
-function SubjectRow({ row, fresh, cmp, ratingsPending, onOpen, onGrade }: { row: RowData; /** How many of its grades are new. */ fresh: number; cmp?: SubjectComparison; ratingsPending: boolean; onOpen: () => void; onGrade: (id: number) => void }) {
+function SubjectRow({ row, fresh, cmp, ratingsPending, scale, onOpen, onGrade }: { row: RowData; /** How many of its grades are new. */ fresh: number; cmp?: SubjectComparison; ratingsPending: boolean; /** The scale phones show (falls back to the other one if the subject has none). */ scale: Scored; onOpen: () => void; onGrade: (id: number) => void }) {
   const { j, grades, avg, pending, error, report, retry } = row;
   const preload = useGradePreload();
-  const last = grades.slice(-6);
+  // Phones: the one scale, last 5 of it; wider screens: the last 6 of everything. One list, each pill hidden where it isn't shown.
+  const has = (s: Scored) => (s === "numeric" ? avg.numeric != null || row.weighted != null : avg.percent != null);
+  const phone: Scored = has(scale) || !has(scale === "numeric" ? "percent" : "numeric") ? scale : scale === "numeric" ? "percent" : "numeric";
+  const onScale = grades.filter((g) => g.scale === phone);
+  const wide = new Set(grades.slice(-6));
+  const narrow = new Set((onScale.length ? onScale : grades).slice(-5));
+  const last = grades.filter((g) => wide.has(g) || narrow.has(g));
   return (
     <li className={cn(ROW, "relative items-center gap-y-1.5 rounded-lg py-2.5 hover:bg-accent sm:px-2")}>
       <button type="button" onClick={onOpen} className="flex min-h-8 min-w-0 items-center gap-2.5 text-left font-medium after:absolute after:inset-0">
@@ -327,7 +334,7 @@ function SubjectRow({ row, fresh, cmp, ratingsPending, onOpen, onGrade }: { row:
         )}
       </button>
       {pending ? (
-        <span className="col-span-2 h-4 animate-pulse rounded bg-muted md:col-span-3" aria-label="Ielādē" />
+        <span className="h-4 w-16 animate-pulse justify-self-end rounded bg-muted md:col-span-3 md:w-auto md:justify-self-stretch" aria-label="Ielādē" />
       ) : error ? (
         <span className="relative z-10 col-span-full flex flex-wrap items-center gap-2 text-sm text-destructive md:col-span-3">
           {errorMessage(error)}
@@ -337,7 +344,7 @@ function SubjectRow({ row, fresh, cmp, ratingsPending, onOpen, onGrade }: { row:
         </span>
       ) : (
         <>
-          <span className="flex flex-wrap gap-1 max-md:order-last max-md:col-span-3 max-md:pl-5">
+          <span className="flex flex-wrap gap-1.5 max-md:order-last max-md:col-span-2 max-md:pl-5">
             {last.map((g) => (
               <button
                 key={g.id}
@@ -345,18 +352,19 @@ function SubjectRow({ row, fresh, cmp, ratingsPending, onOpen, onGrade }: { row:
                 onClick={() => onGrade(g.id)}
                 {...preload(g.id)}
                 aria-label={`${j.name}, ${g.lessonType}, ${dayMonthShort(g.date)}: ${g.value}${g.isWeighted ? ", svērts" : ""}`}
-                className="relative z-10 rounded-lg hover:ring-2 hover:ring-ring pointer-coarse:pointer-events-none"
+                className={cn("relative z-10 rounded-lg hover:ring-2 hover:ring-ring pointer-coarse:pointer-events-none", !narrow.has(g) && "max-md:hidden", !wide.has(g) && "md:hidden")}
               >
                 <Grade value={g.value} test={g.isTest} size="sm" weighted={g.isWeighted} compact />
               </button>
             ))}
           </span>
           {(["numeric", "percent"] as const).map((s) => {
-            if (s === "numeric" && row.weighted != null) return <WeightedAvg key={s} weighted={row.weighted} plain={avg.numeric} klass={ratingsPending ? undefined : (cmp?.weighted?.klass ?? report?.charts?.weightedChartData?.averageClassEvaluation?.value)} />;
+            const hide = s !== phone && "max-md:hidden";
+            if (s === "numeric" && row.weighted != null) return <WeightedAvg key={s} className={hide || undefined} weighted={row.weighted} plain={avg.numeric} klass={ratingsPending ? undefined : (cmp?.weighted?.klass ?? report?.charts?.weightedChartData?.averageClassEvaluation?.value)} />;
             const value = avg[s];
             const klass = ratingsPending ? undefined : compareOn(s, cmp, report)?.klass;
             return (
-              <span key={s} className="flex flex-col items-end">
+              <span key={s} className={cn("flex flex-col items-end", hide)}>
                 {value != null && (
                   <>
                     <span className="font-semibold tabular-nums">
@@ -381,9 +389,9 @@ function SubjectRow({ row, fresh, cmp, ratingsPending, onOpen, onGrade }: { row:
 }
 
 /** A subject with weighted grades: the weighted average first (as E-klase's "Svērtā"), the plain one under it. */
-function WeightedAvg({ weighted, plain, klass }: { weighted: number; plain: number | null; klass?: number }) {
+function WeightedAvg({ weighted, plain, klass, className }: { weighted: number; plain: number | null; klass?: number; className?: string }) {
   return (
-    <span className="flex flex-col items-end">
+    <span className={cn("flex flex-col items-end", className)}>
       <span className="inline-flex items-center gap-1 font-semibold tabular-nums" title="Svērtā vidējā">
         <Scale className="size-3.5 shrink-0 text-muted-foreground" strokeWidth={2.25} aria-hidden />
         <span className="visually-hidden">Svērtā vidējā </span>
@@ -396,7 +404,7 @@ function WeightedAvg({ weighted, plain, klass }: { weighted: number; plain: numb
         </span>
       )}
       {plain != null && (
-        <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums" title="Parastā vidējā">
+        <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums max-md:hidden" title="Parastā vidējā">
           <span className="visually-hidden">Parastā vidējā </span>
           parastā {fmtAvg(plain, "numeric")}
         </span>

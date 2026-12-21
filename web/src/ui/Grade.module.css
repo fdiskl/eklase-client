@@ -61,3 +61,28 @@
   height: 0.75rem;
   flex-shrink: 0;
 }
+
+/* Compact weighted mark for dense rows: a small weights badge tucked on the pill's top-right corner, so it costs no
+   width. Ringed in the card colour so it reads as separate from the pill under it. */
+.cornered {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+.corner {
+  position: absolute;
+  top: -0.3rem;
+  right: -0.3rem;
+  display: grid;
+  place-items: center;
+  width: 0.95rem;
+  height: 0.95rem;
+  border-radius: 999px;
+  color: var(--pencil);
+  background: var(--sheet);
+  box-shadow: 0 0 0 1px var(--rule-strong);
+}
+.cornerIcon {
+  width: 0.6rem;
+  height: 0.6rem;
+}

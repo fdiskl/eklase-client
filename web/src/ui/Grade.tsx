@@ -15,7 +15,7 @@ interface Props {
   weighted?: boolean;
   /** The weight in percent, when the caller already has it. */
   weight?: number | null;
-  /** Mark a weighted grade with just the weights icon, no percentage (and no fetch): for dense rows of grades. */
+  /** Mark a weighted grade with a small weights badge on the pill's corner, no percentage (and no fetch): for dense rows of grades. */
   compact?: boolean;
 }
 
@@ -39,10 +39,10 @@ export function Grade({ value, test, size = "md", label, id, weighted, weight, c
   const fetched = useWeight(weight === undefined && !compact ? id : null, weighted);
   if (compact && weighted) {
     return (
-      <span className={s.weighted}>
+      <span className={s.cornered}>
         <Pill value={value} test={test} size={size} label={label} weighted />
-        <span className={s.weight} title="Svērts vērtējums">
-          <Scale className={s.weightIcon} strokeWidth={2.25} aria-hidden />
+        <span className={s.corner} title="Svērts vērtējums">
+          <Scale className={s.cornerIcon} strokeWidth={2.5} aria-hidden />
         </span>
       </span>
     );
