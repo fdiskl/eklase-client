@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { plural } from "../../lib/format";
 import { fmtWeight } from "../../lib/weights";
 import { Segmented } from "../../ui/Controls";
+import { Rolling } from "../../ui/Rolling";
 import { Loading } from "../../ui/States";
 import type { GradeEntry } from "./data";
 import { Delta } from "./Delta";
@@ -91,7 +92,7 @@ function Body({ mode, known }: { mode: Mode; known: Item[] }) {
     <>
       <div aria-live="polite">
         <p className="text-sm text-muted-foreground">{weighted ? "Svērtā vidējā" : "Vidējā atzīme"}</p>
-        <p className="text-2xl leading-tight font-semibold tracking-tight">{next == null ? "–" : fmtAvg(next, "numeric")}</p>
+        <p className="text-2xl leading-tight font-semibold tracking-tight">{next == null ? "–" : <Rolling text={fmtAvg(next, "numeric")} />}</p>
         <p className="min-h-5 text-sm">{now != null && next != null && now !== next ? <Delta from={now} to={next} scale="numeric" /> : null}</p>
         {weighted && (
           <p className="text-sm text-muted-foreground">
@@ -175,7 +176,9 @@ function Body({ mode, known }: { mode: Mode; known: Item[] }) {
           <Button type="button" variant="outline" size="icon" onClick={() => step(-1)} disabled={goal <= MIN} aria-label="Samazināt mērķi" className="pointer-coarse:size-11">
             <Minus aria-hidden />
           </Button>
-          <output className="min-w-16 text-center text-lg font-semibold tabular-nums">{fmtAvg(goal, "numeric")}</output>
+          <output className="min-w-16 text-center text-lg font-semibold tabular-nums">
+            <Rolling text={fmtAvg(goal, "numeric")} />
+          </output>
           <Button type="button" variant="outline" size="icon" onClick={() => step(1)} disabled={goal >= MAX} aria-label="Palielināt mērķi" className="pointer-coarse:size-11">
             <Plus aria-hidden />
           </Button>
