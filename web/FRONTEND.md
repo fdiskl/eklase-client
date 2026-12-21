@@ -79,6 +79,10 @@ carry the colour and everything else stays quiet.
 - **Keyboard shortcuts** (`src/app/shortcuts.ts`): actions live in `ACTIONS` with a default key; users rebind them in
   Profile (`#isinajumi`, stored on this device). A page runs its handlers with `useShortcuts({ "week.prev": fn })`.
   Shortcuts are skipped while typing or while a dialog is open; `?` lists them.
+- **Search / command palette** (`src/app/CommandPalette.tsx`, lazy, mounted by Shell only while open): Ctrl/Cmd+K and `/`
+  (actions `search`, `search.alt`), a rail button on desktop, a row on the phone "Vairāk" page; `openSearch()` opens it from
+  anywhere. It reads queries the pages already use (journals, test schedule, inbox) and matches without diacritics.
+  A new page, profile section or action goes in its `PAGES`/`SECTIONS`/"Darbības" lists.
 - **Local data** (`src/lib/local.ts`): own bell schedule and homework done state.
 - **No homework**: `homeworkByDue` skips entries whose whole text only says nothing was set ("Nav uzdots.") and that have no files.
 - **Charts on Atzīmes** draw the weighted average where there is one (`trend(..., weights)`), else the plain one; the legend names

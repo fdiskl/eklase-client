@@ -1,9 +1,10 @@
 import { FileViewer } from "../ui/FileViewer";
 import { useQueryClient } from "@tanstack/react-query";
-import { useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { NavLink, Outlet, ScrollRestoration, useLocation, useNavigate, type Location } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { Search } from "lucide-react";
 import { useFolderIds } from "../features/mail/queries";
 import { ek, setProfile } from "../lib/api";
 import type { ProfilesByYear } from "../features/profile/types";
@@ -12,8 +13,8 @@ import { useUser } from "../lib/queries";
 import { icons } from "./icons";
 import { NAV } from "./nav";
 import { intent, preloadRoute } from "./preload";
-import { useShortcuts } from "./shortcuts";
-import { ShortcutsHelp } from "./ShortcutsHelp";
+import { bindings, useShortcutOverrides, useShortcuts } from "./shortcuts";
+import { Keys, ShortcutsHelp } from "./ShortcutsHelp";
 import { TelegramBack } from "./TelegramBack";
 
 /**
@@ -31,6 +32,11 @@ function toTop(to: string, l: Location) {
     window.scrollTo({ top: 0, behavior: still ? "auto" : "smooth" });
   };
 }
+
+const CommandPalette = lazy(() => import("./CommandPalette"));
+
+/** Opens the palette from anywhere (Shell listens). */
+export const openSearch = () => window.dispatchEvent(new Event("ek-search"));
 
 /** A phone tab: the icon sits in a pill that fills in when the tab is the current page. */
 const tab =
@@ -52,6 +58,13 @@ export function Shell() {
   const tabIndex = moreActive ? tabs.length : tabs.findIndex((n) => (n.to === "/" ? pathname === "/" : pathname.startsWith(n.to)));
   const tabbar = useRef<HTMLElement>(null);
   const slider = useTabSlider(tabbar, tabIndex);
+  const [search, setSearch] = useState(false);
+  const searchKey = bindings(useShortcutOverrides()).search;
+  useEffect(() => {
+    const open = () => setSearch(true);
+    window.addEventListener("ek-search", open);
+    return () => window.removeEventListener("ek-search", open);
+  }, []);
   useShortcuts({
     ...Object.fromEntries(
       NAV.map((n) => [
@@ -63,6 +76,8 @@ export function Shell() {
       ]),
     ),
     help: () => setHelp(true),
+    search: () => setSearch(true),
+    "search.alt": () => setSearch(true),
   });
 
   return (
@@ -77,7 +92,16 @@ export function Shell() {
           <BrandMark />
           <span>{APP_NAME}</span>
         </div>
-        <ul className="mt-7 grid gap-0.5">
+        <button
+          type="button"
+          onClick={() => setSearch(true)}
+          className="mt-6 flex min-h-10 items-center gap-3 rounded-md border bg-background px-3 text-[0.9375rem] text-muted-foreground hover:bg-accent hover:text-foreground pointer-coarse:min-h-11"
+        >
+          <Search aria-hidden size={18} />
+          <span className="flex-1 text-left">Meklēt</span>
+          {searchKey && <Keys combo={searchKey} className="[&_kbd]:h-5 [&_kbd]:min-w-5 [&_kbd]:text-[11px]" />}
+        </button>
+        <ul className="mt-4 grid gap-0.5">
           {NAV.map((n) => (
             <li key={n.to}>
               <NavLink
@@ -168,6 +192,11 @@ export function Shell() {
           <span>Vairāk</span>
         </NavLink>
       </nav>
+      {search && (
+        <Suspense fallback={null}>
+          <CommandPalette onClose={() => setSearch(false)} />
+        </Suspense>
+      )}
       <ShortcutsHelp open={help} onClose={() => setHelp(false)} />
       <FileViewer />
     </div>

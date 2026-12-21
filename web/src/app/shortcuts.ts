@@ -19,6 +19,8 @@ export const ACTIONS: ShortcutAction[] = [
   { id: "week.fit", label: "Nedēļa: vienā ekrānā", group: "Dienasgrāmata", key: "e" },
   { id: "week.short", label: "Nedēļa: īsumā (teksts saīsināts)", group: "Dienasgrāmata", key: "s" },
   { id: "week.full", label: "Nedēļa: pilnībā (viss teksts)", group: "Dienasgrāmata", key: "v" },
+  { id: "search", label: "Meklēt", group: "Vispārīgi", key: "Ctrl+k" },
+  { id: "search.alt", label: "Meklēt (otrs taustiņš)", group: "Vispārīgi", key: "/" },
   { id: "help", label: "Rādīt īsinājumtaustiņus", group: "Vispārīgi", key: "?" },
 ];
 
@@ -97,7 +99,8 @@ function onKey(e: KeyboardEvent) {
   const combo = comboOf(e);
   if (!combo) return;
   const b = bindings();
-  const action = ACTIONS.find((a) => b[a.id] === combo);
+  // ⌘ works wherever Ctrl does (⌘K), unless ⌘ itself is bound.
+  const action = ACTIONS.find((a) => b[a.id] === combo) ?? ACTIONS.find((a) => combo.startsWith("Meta+") && b[a.id] === combo.replace("Meta+", "Ctrl+"));
   const set = action && handlers.get(action.id);
   if (!set?.size) return;
   e.preventDefault();

@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Search } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { defaultPeriod, flatten, usePeriods, useStats } from "../features/attendance/data";
@@ -8,6 +8,7 @@ import { useUser } from "../lib/queries";
 import { Page } from "../ui/Page";
 import { icons } from "./icons";
 import { NAV } from "./nav";
+import { openSearch } from "./Shell";
 import { intent, preloadRoute } from "./preload";
 
 /** Phone-only overflow menu for sections not in the tab bar. */
@@ -16,6 +17,14 @@ export default function More() {
   const notes = useNotes();
   return (
     <Page title="Vairāk">
+      <button
+        type="button"
+        onClick={openSearch}
+        className="mb-5 flex min-h-12 w-full items-center gap-3 rounded-xl bg-card px-4 text-left text-muted-foreground ring-1 ring-border hover:bg-accent"
+      >
+        <Search aria-hidden size={20} />
+        <span>Meklēt</span>
+      </button>
       <ul className="overflow-hidden rounded-xl bg-card ring-1 ring-border">
         {NAV.filter((n) => !n.tab).map((n) => (
           <li key={n.to} className="border-b last:border-b-0">
