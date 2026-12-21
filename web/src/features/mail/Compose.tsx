@@ -38,7 +38,7 @@ function Field({ label, htmlFor, error, errorId, children }: { label: string; ht
   return (
     <div className="border-b py-1.5 focus-within:border-ring">
       <div className="flex items-start gap-3">
-        <Label htmlFor={htmlFor} className="w-14 shrink-0 pt-2 text-sm text-muted-foreground pointer-coarse:pt-3">
+        <Label htmlFor={htmlFor} className="flex h-9 w-14 shrink-0 items-center text-sm text-muted-foreground pointer-coarse:h-11">
           {label}
         </Label>
         {children}
@@ -251,8 +251,14 @@ export function Compose({ seed, onClose }: { seed: ComposeSeed; onClose: () => v
               <Paperclip aria-hidden />
               <span className="max-sm:hidden">Pievienot failus</span>
             </Button>
-            <Button onClick={() => save(false)} disabled={!!busy || uploads.uploading || !dirty} className="max-sm:px-3 pointer-coarse:h-11">
-              {busy === "save" ? "Saglabā…" : "Saglabāt melnrakstu"}
+            <Button onClick={() => save(false)} disabled={!!busy || uploads.uploading || !dirty} className="max-sm:px-3 disabled:border-transparent disabled:bg-muted dark:disabled:bg-muted pointer-coarse:h-11">
+              {busy === "save" ? (
+                "Saglabā…"
+              ) : (
+                <span>
+                  Saglabāt<span className="max-[359px]:hidden"> melnrakstu</span>
+                </span>
+              )}
             </Button>
             <Button variant="primary" onClick={send} disabled={!!busy || uploads.uploading} className="max-sm:px-4 pointer-coarse:h-11">
               {busy === "send" ? <LoaderCircle aria-hidden className="animate-spin" /> : <Send aria-hidden />}
@@ -261,100 +267,103 @@ export function Compose({ seed, onClose }: { seed: ComposeSeed; onClose: () => v
           </>
         }
       >
-        {problem && (
-          <div role="alert" className="mb-4 flex gap-3 rounded-lg bg-destructive/8 p-3 text-sm">
-            <CircleAlert aria-hidden size={18} className="mt-px shrink-0 text-destructive" />
-            <div>
-              <p>{problem.text}</p>
-              {unclear && (
-                <button
-                  type="button"
-                  className="mt-1 font-medium text-primary underline underline-offset-2 pointer-coarse:py-2"
-                  onClick={() => {
-                    close();
-                    navigate("/mail?f=sent");
-                  }}
-                >
-                  Atvērt mapi Nosūtītās
-                </button>
+        <div className="flex min-h-full flex-col">
+          {problem && (
+            <div role="alert" className="mb-4 flex gap-3 rounded-lg bg-destructive/8 p-3 text-sm">
+              <CircleAlert aria-hidden size={18} className="mt-px shrink-0 text-destructive" />
+              <div>
+                <p>{problem.text}</p>
+                {unclear && (
+                  <button
+                    type="button"
+                    className="mt-1 font-medium text-primary underline underline-offset-2 pointer-coarse:py-2"
+                    onClick={() => {
+                      close();
+                      navigate("/mail?f=sent");
+                    }}
+                  >
+                    Atvērt mapi Nosūtītās
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Fills the sheet, so a tap anywhere under the text lands in the editor. */}
+          <div className="-mt-3 flex flex-1 flex-col">
+            <Field label="Kam" error={checked ? missing.to : undefined} errorId="mail-to-error">
+              <RecipientPicker value={recipients} onChange={setRecipients} invalid={checked && !!missing.to} disabled={!!busy} />
+            </Field>
+            <Field label="Tēma" htmlFor="mail-subject" error={checked ? missing.subject : undefined} errorId="mail-subject-error">
+              <input
+                id="mail-subject"
+                ref={subjectInput}
+                value={subject}
+                onChange={(e) => setSubject(e.target.value)}
+                disabled={!!busy}
+                aria-invalid={checked && !!missing.subject}
+                aria-describedby={checked && missing.subject ? "mail-subject-error" : undefined}
+                className="min-h-9 min-w-0 flex-1 bg-transparent font-medium outline-none pointer-coarse:min-h-11"
+              />
+            </Field>
+            <Editor
+              ref={bodyInput}
+              html={html}
+              onChange={(h, t) => {
+                setHtml(h);
+                setText(t);
+              }}
+              onFiles={uploads.add}
+              disabled={!!busy}
+              invalid={checked && !!missing.body}
+              describedBy="mail-body-note"
+            />
+            <div id="mail-body-note" className="text-sm">
+              {((checked && missing.body) || tooLong) && <p className="text-destructive">{missing.body}</p>}
+              {text.length > MAX_BODY - 1000 && (
+                <p className="text-muted-foreground tabular-nums">
+                  {text.length} no {MAX_BODY} rakstzīmēm
+                </p>
               )}
             </div>
           </div>
-        )}
 
-        <div className="-mt-3">
-          <Field label="Kam" error={checked ? missing.to : undefined} errorId="mail-to-error">
-            <RecipientPicker value={recipients} onChange={setRecipients} invalid={checked && !!missing.to} disabled={!!busy} />
-          </Field>
-          <Field label="Tēma" htmlFor="mail-subject" error={checked ? missing.subject : undefined} errorId="mail-subject-error">
-            <input
-              id="mail-subject"
-              ref={subjectInput}
-              value={subject}
-              onChange={(e) => setSubject(e.target.value)}
-              disabled={!!busy}
-              aria-invalid={checked && !!missing.subject}
-              aria-describedby={checked && missing.subject ? "mail-subject-error" : undefined}
-              className="min-h-9 min-w-0 flex-1 bg-transparent font-medium outline-none pointer-coarse:min-h-11"
-            />
-          </Field>
-          <Editor
-            ref={bodyInput}
-            html={html}
-            onChange={(h, t) => {
-              setHtml(h);
-              setText(t);
-            }}
-            onFiles={uploads.add}
-            disabled={!!busy}
-            invalid={checked && !!missing.body}
-            describedBy="mail-body-note"
-          />
-          <div id="mail-body-note" className="text-sm">
-            {((checked && missing.body) || tooLong) && <p className="text-destructive">{missing.body}</p>}
-            {text.length > MAX_BODY - 1000 && (
-              <p className="text-muted-foreground tabular-nums">
-                {text.length} no {MAX_BODY} rakstzīmēm
-              </p>
-            )}
-          </div>
-        </div>
-
-        {uploads.items.length > 0 && (
-          <ul className="mt-4 grid gap-1" aria-label="Pielikumi">
-            {uploads.items.map((f) => (
-              <li key={f.key} className="rounded-lg bg-muted py-1 pr-1 pl-3">
-                <div className="flex items-center gap-2 text-sm">
-                  <Paperclip aria-hidden size={14} className="shrink-0 text-muted-foreground" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate">{f.name}</span>
-                    {f.error && (
-                      <span className="block text-destructive" role="alert">
-                        {f.error}
-                      </span>
+          {uploads.items.length > 0 && (
+            <ul className="mt-4 grid gap-1" aria-label="Pielikumi">
+              {uploads.items.map((f) => (
+                <li key={f.key} className="rounded-lg bg-muted py-1 pr-1 pl-3">
+                  <div className="flex items-center gap-2 text-sm">
+                    <Paperclip aria-hidden size={14} className="shrink-0 text-muted-foreground" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate">{f.name}</span>
+                      {f.error && (
+                        <span className="block text-destructive" role="alert">
+                          {f.error}
+                        </span>
+                      )}
+                    </span>
+                    <span className="shrink-0 text-muted-foreground tabular-nums">{f.progress !== undefined ? `${Math.round(f.progress * 100)}%` : fileSize(f.sizeInBytes)}</span>
+                    {f.canRetry && (
+                      <button type="button" className="grid size-9 shrink-0 place-items-center rounded-md hover:bg-accent pointer-coarse:size-11" aria-label={`Mēģināt vēlreiz: ${f.name}`} onClick={() => uploads.retry(f.key)}>
+                        <RotateCw aria-hidden size={15} />
+                      </button>
                     )}
-                  </span>
-                  <span className="shrink-0 text-muted-foreground tabular-nums">{f.progress !== undefined ? `${Math.round(f.progress * 100)}%` : fileSize(f.sizeInBytes)}</span>
-                  {f.canRetry && (
-                    <button type="button" className="grid size-9 shrink-0 place-items-center rounded-md hover:bg-accent pointer-coarse:size-11" aria-label={`Mēģināt vēlreiz: ${f.name}`} onClick={() => uploads.retry(f.key)}>
-                      <RotateCw aria-hidden size={15} />
+                    <button type="button" disabled={!!busy} className="grid size-9 shrink-0 place-items-center rounded-md hover:bg-accent pointer-coarse:size-11" aria-label={`Noņemt: ${f.name}`} onClick={() => uploads.remove(f.key)}>
+                      <X aria-hidden size={15} />
                     </button>
-                  )}
-                  <button type="button" disabled={!!busy} className="grid size-9 shrink-0 place-items-center rounded-md hover:bg-accent pointer-coarse:size-11" aria-label={`Noņemt: ${f.name}`} onClick={() => uploads.remove(f.key)}>
-                    <X aria-hidden size={15} />
-                  </button>
-                </div>
-                {f.progress !== undefined && <Progress value={f.progress * 100} className="mb-1.5 h-1" aria-label={`Augšupielādē: ${f.name}`} />}
-              </li>
-            ))}
-          </ul>
-        )}
-        {checked && uploads.failed && <p className="mt-2 text-sm text-destructive">Noņem failus, kurus neizdevās pievienot, vai mēģini vēlreiz.</p>}
+                  </div>
+                  {f.progress !== undefined && <Progress value={f.progress * 100} className="mb-1.5 h-1" aria-label={`Augšupielādē: ${f.name}`} />}
+                </li>
+              ))}
+            </ul>
+          )}
+          {checked && uploads.failed && <p className="mt-2 text-sm text-destructive">Noņem failus, kurus neizdevās pievienot, vai mēģini vēlreiz.</p>}
 
-        {seed.messageType === "mdt_forward" && !!source.data?.attachments?.length && (
-          <p className="mt-4 text-sm text-muted-foreground">E-klase sākotnējās vēstules pielikumus var nepārsūtīt. Ja tie vajadzīgi, pievieno tos šeit.</p>
-        )}
-        {source.data && <QuotedMessage m={source.data} className={cn("mt-6", uploads.items.length > 0 && "mt-4")} />}
+          {seed.messageType === "mdt_forward" && !!source.data?.attachments?.length && (
+            <p className="mt-4 text-sm text-muted-foreground">E-klase sākotnējās vēstules pielikumus var nepārsūtīt. Ja tie vajadzīgi, pievieno tos šeit.</p>
+          )}
+          {source.data && <QuotedMessage m={source.data} className={cn("mt-6", uploads.items.length > 0 && "mt-4")} />}
+        </div>
       </Modal>
 
       <AlertDialog open={asking} onOpenChange={(o) => !o && stay()}>

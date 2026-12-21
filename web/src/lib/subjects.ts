@@ -27,9 +27,19 @@ type Overrides = Record<string, number>;
 let overrides: Overrides = load();
 const listeners = new Set<() => void>();
 
+// People's avatars used to take slots in these maps (as "person <name>" keys); those entries are dropped on load.
+function read(key: string): Overrides {
+  const all: Overrides = JSON.parse(localStorage.getItem(key) ?? "{}");
+  const kept = Object.entries(all).filter(([k]) => !k.startsWith("person "));
+  if (kept.length === Object.keys(all).length) return all;
+  const clean = Object.fromEntries(kept);
+  localStorage.setItem(key, JSON.stringify(clean));
+  return clean;
+}
+
 function load(): Overrides {
   try {
-    return JSON.parse(localStorage.getItem(KEY) ?? "{}");
+    return read(KEY);
   } catch {
     return {};
   }
@@ -40,7 +50,7 @@ function load(): Overrides {
 const AUTO_KEY = "ek.subjectColorsAuto";
 const auto: Record<string, number> = (() => {
   try {
-    return JSON.parse(localStorage.getItem(AUTO_KEY) ?? "{}");
+    return read(AUTO_KEY);
   } catch {
     return {};
   }
@@ -79,6 +89,9 @@ export const subjectColor = (name: string) => `var(--s-${subjectIndex(name)})`;
 
 /** Inline style that sets `--subj` for a subtree; CSS uses `var(--subj)` for stripes, dots and tints. */
 export const subjectStyle = (name: string): CSSProperties => ({ "--subj": subjectColor(name) }) as CSSProperties;
+
+/** `--subj` for a person: from the name alone, so people never take a subject's place in the automatic colours. */
+export const personStyle = (name: string): CSSProperties => ({ "--subj": `var(--s-${hash(name) % PALETTE_SIZE})` }) as CSSProperties;
 
 export function setSubjectColor(name: string, index: number | null) {
   const k = subjectKey(name);

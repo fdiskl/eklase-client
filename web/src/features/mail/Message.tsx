@@ -183,6 +183,8 @@ function Actions({ m, folder, onCompose }: Omit<FrameProps, "id"> & { m: MailMes
   );
 }
 
+const hasActions = (m: MailMessage, folder: FolderDef) => m.draft || folder.slug !== "deleted";
+
 const NotFound = () => <Empty title="Vēstule nav atrasta." hint="Tā varētu būt dzēsta." />;
 
 /** Desktop: right-hand pane. */
@@ -193,18 +195,18 @@ export function ReaderPane({ id, folder, onCompose }: FrameProps) {
   if (q.isError) return <ErrorState error={q.error} retry={() => q.refetch()} />;
   if (!q.data) return <NotFound />;
   return (
-    <article aria-labelledby="msg-subject">
-      <header className="mb-5 flex flex-wrap items-start justify-between gap-x-6 gap-y-3 border-b pb-5">
-        <h2 id="msg-subject" className="min-w-0 flex-1 basis-80 text-[length:var(--t-lg)] leading-snug font-semibold tracking-tight wrap-anywhere">
-          {subjectOf(q.data)}
-        </h2>
-        <div className="flex gap-2">
+    // About 75 characters a line.
+    <article aria-labelledby="msg-subject" className="max-w-[60ch]">
+      {hasActions(q.data, folder) && (
+        // Pinned, so a long letter can be answered from anywhere in it.
+        <div className="sticky top-0 z-10 flex flex-wrap gap-2 border-b bg-background pt-0.5 pb-3">
           <Actions m={q.data} folder={folder} onCompose={onCompose} />
         </div>
-      </header>
-      <div className="max-w-[72ch]">
-        <Content m={q.data} folder={folder} />
-      </div>
+      )}
+      <h2 id="msg-subject" className="mt-4 mb-5 text-[length:var(--t-lg)] leading-snug font-semibold tracking-tight wrap-anywhere">
+        {subjectOf(q.data)}
+      </h2>
+      <Content m={q.data} folder={folder} />
     </article>
   );
 }
@@ -214,7 +216,7 @@ export function ReaderModal({ id, folder, onCompose, onClose }: FrameProps & { o
   const q = useMessage(id);
   const m = q.data;
   useMarkRead(m, folder.type);
-  const actions = m && (m.draft || folder.slug !== "deleted");
+  const actions = m && hasActions(m, folder);
   return (
     <Modal open onClose={onClose} title={<span className="wrap-anywhere">{m ? subjectOf(m) : "Vēstule"}</span>} footer={actions ? <Actions m={m} folder={folder} onCompose={onCompose} /> : undefined} className="max-sm:max-h-[94dvh]">
       {q.isPending ? <Loading lines={7} /> : q.isError ? <ErrorState error={q.error} retry={() => q.refetch()} /> : m ? <Content m={m} folder={folder} /> : <NotFound />}

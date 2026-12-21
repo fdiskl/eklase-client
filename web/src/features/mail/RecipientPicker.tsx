@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
 import { useUser } from "../../lib/queries";
 import { plural } from "../../lib/format";
 import { ErrorState, Loading } from "../../ui/States";
@@ -50,7 +51,7 @@ export function RecipientPicker({ value, onChange, invalid, disabled }: Props) {
   };
 
   return (
-    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+    <div className="flex min-h-9 min-w-0 flex-1 flex-wrap items-center gap-1.5 pointer-coarse:min-h-11">
       {value.map((r) => (
         <span key={r.id} className="inline-flex max-w-full items-center rounded-md bg-muted pl-2.5 text-sm">
           <span className="truncate" title={r.description || undefined}>
@@ -76,7 +77,7 @@ export function RecipientPicker({ value, onChange, invalid, disabled }: Props) {
         }}
       >
         <PopoverTrigger asChild>
-          <Button id="mail-to" type="button" variant="ghost" size="sm" disabled={disabled} aria-invalid={invalid} aria-describedby={invalid ? "mail-to-error" : undefined} className="text-primary pointer-coarse:h-11">
+          <Button id="mail-to" type="button" variant="ghost" size="sm" disabled={disabled} aria-invalid={invalid} aria-describedby={invalid ? "mail-to-error" : undefined} className={cn("text-primary pointer-coarse:h-11", !value.length && "-ml-2.5")}>
             <Plus aria-hidden />
             {value.length ? "Pievienot" : "Izvēlēties adresātus"}
           </Button>
@@ -114,8 +115,8 @@ export function RecipientPicker({ value, onChange, invalid, disabled }: Props) {
                         const picked = g.q?.data?.filter((m) => value.some((r) => same(r, m))).length ?? 0;
                         return (
                           <CommandItem key={g.id} value={`g${g.id}`} onSelect={() => go(g.id)} className="min-h-10 pointer-coarse:min-h-11">
-                            <span className="min-w-0 flex-1 truncate">{g.name}</span>
-                            <span className="text-muted-foreground">
+                            <span className="min-w-0 flex-1">{g.name}</span>
+                            <span className="shrink-0 text-muted-foreground">
                               {picked > 0 ? `izvēlēti ${picked} no ${g.q?.data?.length}` : g.q?.data ? plural(g.q.data.length, "adresāts", "adresāti") : ""}
                             </span>
                             <ChevronRight aria-hidden />
