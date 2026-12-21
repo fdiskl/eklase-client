@@ -16,8 +16,8 @@ interface RowProps {
   label: string;
   /** Current value, on the right (wraps under the label when long). */
   value?: ReactNode;
-  /** Opens the setting; without it the row only shows the value. */
-  onClick?: () => void;
+  /** Opens the setting. */
+  onClick: () => void;
 }
 
 export function SettingRow({ icon: Icon, label, value, onClick }: RowProps) {
@@ -29,18 +29,14 @@ export function SettingRow({ icon: Icon, label, value, onClick }: RowProps) {
         <span className="font-medium">{label}</span>
         {value && <span className="min-w-0 text-sm wrap-anywhere text-muted-foreground">{value}</span>}
       </span>
-      {onClick && <ChevronRight aria-hidden size={18} className="shrink-0 text-muted-foreground" />}
+      <ChevronRight aria-hidden size={18} className="shrink-0 text-muted-foreground" />
     </>
   );
   return (
     <li>
-      {onClick ? (
-        <button type="button" className={`${inner} hover:bg-accent focus-visible:-outline-offset-2`} aria-haspopup="dialog" onClick={onClick}>
-          {body}
-        </button>
-      ) : (
-        <div className={inner}>{body}</div>
-      )}
+      <button type="button" className={`${inner} hover:bg-accent focus-visible:-outline-offset-2`} aria-haspopup="dialog" onClick={onClick}>
+        {body}
+      </button>
     </li>
   );
 }

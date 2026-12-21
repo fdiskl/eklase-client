@@ -2,13 +2,13 @@ import { useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { dayMonthShort, fullDate, parseDate, plural, stripHtml, weekdayShort } from "../../lib/format";
-import { subjectStyle, useSubjectColors } from "../../lib/subjects";
+import { useSubjectColors } from "../../lib/subjects";
 import { SubjectDot } from "../../ui/Card";
-import { Mark, Segmented } from "../../ui/Controls";
+import { Segmented } from "../../ui/Controls";
 import { Grade } from "../../ui/Grade";
 import { HEADING_RULE, Page } from "../../ui/Page";
 import { Empty, Query } from "../../ui/States";
-import { byDay, countdown, currentTerm, daysFromToday, groupByWeek, SOON_DAYS, untilLabel, usePastTests, usePeriods, useSchedule } from "./data";
+import { byDay, currentTerm, daysFromToday, groupByWeek, SOON_DAYS, untilLabel, usePastTests, usePeriods, useSchedule } from "./data";
 import { TestSheet } from "./TestSheet";
 import type { PastTest, UpcomingTest } from "./types";
 
@@ -65,29 +65,6 @@ interface ListProps {
   onClose: () => void;
 }
 
-/** "Šonedēļ 2 pārbaudes darbi, nākamais rīt: Fizika" */
-function Summary({ upcoming }: { upcoming: UpcomingTest[] }) {
-  const thisWeek = groupByWeek(upcoming).find((g) => g.label === "Šonedēļ")?.items.length ?? 0;
-  const next = upcoming[0];
-  const when = untilLabel(next.date);
-  return (
-    <p className="mb-8 max-w-[48ch] text-lg leading-relaxed">
-      {thisWeek ? (
-        <>
-          Šonedēļ <b>{plural(thisWeek, "pārbaudes darbs", "pārbaudes darbi")}</b>, nākamais{" "}
-        </>
-      ) : (
-        <>Šonedēļ pārbaudes darbu nav, nākamais </>
-      )}
-      {isSoon(next.date) ? <Mark>{when}</Mark> : when}:{" "}
-      <span className="inline-flex items-center gap-1.5 font-semibold whitespace-nowrap">
-        <SubjectDot name={next.subject} />
-        {next.subject}
-      </span>
-    </p>
-  );
-}
-
 const isSoon = (date: string) => daysFromToday(date) <= SOON_DAYS;
 
 function Upcoming({ openKey, onOpen, onClose }: ListProps) {
@@ -102,16 +79,15 @@ function Upcoming({ openKey, onOpen, onClose }: ListProps) {
           return <Empty title="Nav ieplānotu pārbaudes darbu." hint="Kad skolotāji ierakstīs pārbaudes darbu grafikā vai atzīmēs to dienasgrāmatā, tas parādīsies šeit." />;
         return (
           <>
-            <Summary upcoming={upcoming} />
             <div className="grid gap-10">
               {groupByWeek(upcoming).map((g) => (
                 <section key={g.key} aria-label={g.label}>
                   <GroupTitle label={g.label} n={g.items.length} />
-                  <ul className="grid gap-4 pt-3">
+                  <ul className="divide-y">
                     {byDay(g.items).map((d) => (
-                      <li key={d.date} className="grid grid-cols-[3.75rem_minmax(0,1fr)] gap-3 sm:gap-5">
+                      <li key={d.date} className="grid grid-cols-[3.5rem_minmax(0,1fr)] gap-3 py-2 sm:gap-5">
                         <DateLeaf date={d.date} />
-                        <ul className="grid content-start gap-1.5">
+                        <ul className="min-w-0 divide-y">
                           {d.items.map((t) => (
                             <UpcomingRow key={t.key} t={t} onClick={() => onOpen(t.key)} />
                           ))}
@@ -146,14 +122,14 @@ function DateLeaf({ date }: { date: string }) {
   const d = parseDate(date);
   const soon = isSoon(date);
   return (
-    <div className="pt-0.5 text-center">
+    <div className="pt-1 text-center">
       <div className={cn("rounded-lg py-1.5 leading-tight", soon ? "bg-urgent text-urgent-foreground" : "bg-muted")} aria-hidden>
         <div className={cn("text-xs font-medium", !soon && "text-muted-foreground")}>{weekdayShort(d)}</div>
         <div className="text-xl font-bold tabular-nums">{d.getDate()}</div>
       </div>
-      <p className={cn("mt-1 text-xs", soon ? "font-semibold" : "text-muted-foreground")}>
+      <p className={cn("mt-1 text-xs leading-tight text-balance", soon ? "font-semibold" : "text-muted-foreground")}>
         <span className="sr-only">{fullDate(date)}, </span>
-        {countdown(date)}
+        {untilLabel(date)}
       </p>
     </div>
   );
@@ -162,17 +138,19 @@ function DateLeaf({ date }: { date: string }) {
 function UpcomingRow({ t, onClick }: { t: UpcomingTest; onClick: () => void }) {
   const topic = stripHtml(t.description?.text);
   return (
-    <li style={subjectStyle(t.subject)}>
-      <button
-        type="button"
-        onClick={onClick}
-        className="relative grid min-h-16 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 rounded-lg bg-[color-mix(in_srgb,var(--subj)_9%,var(--sheet))] py-3 pr-4 pl-6 text-left before:absolute before:inset-y-2.5 before:left-2.5 before:w-1 before:rounded-full before:bg-(--subj) before:content-[''] hover:bg-[color-mix(in_srgb,var(--subj)_16%,var(--sheet))]"
-      >
-        <span className="grid min-w-0 gap-x-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-center">
-          <span className="truncate font-semibold">{t.subject}</span>
-          <span className="line-clamp-2 text-sm text-muted-foreground lg:text-base lg:text-foreground">{topic || <span className="text-muted-foreground">Tēma nav norādīta</span>}</span>
+    <li className="py-0.5">
+      <button type="button" onClick={onClick} className="-mx-2 grid min-h-16 w-[calc(100%+1rem)] content-center gap-x-6 gap-y-0.5 rounded-lg px-2 py-2 text-left hover:bg-accent lg:grid-cols-[16rem_minmax(0,1fr)] lg:items-center">
+        <span className="flex min-w-0 items-baseline gap-2">
+          <span className="self-center">
+            <SubjectDot name={t.subject} />
+          </span>
+          <span className="min-w-0 flex-1 font-semibold wrap-anywhere">{t.subject}</span>
+          {!!t.lessonNumber && <span className="text-sm whitespace-nowrap text-muted-foreground lg:hidden">{t.lessonNumber}. st.</span>}
         </span>
-        {!!t.lessonNumber && <span className="text-sm whitespace-nowrap text-muted-foreground">{t.lessonNumber}. st.</span>}
+        <span className="flex min-w-0 items-baseline gap-4">
+          <span className={cn("min-w-0 flex-1 wrap-anywhere", !topic && "text-muted-foreground")}>{topic || "Tēma nav norādīta"}</span>
+          {!!t.lessonNumber && <span className="hidden text-sm whitespace-nowrap text-muted-foreground lg:inline">{t.lessonNumber}. st.</span>}
+        </span>
       </button>
     </li>
   );
@@ -224,8 +202,22 @@ function Past({ openKey, onOpen, onClose }: ListProps) {
   );
 }
 
+/** What the topic adds to the row: "Pārbaudes darbs: Fizika, 1. daļa" under "Fizika" is just "1. daļa". */
+function pastNote(t: PastTest) {
+  let s = stripHtml(t.topic?.text).trim();
+  for (const prefix of [t.typeName, "Pārbaudes darbs", t.subject, t.subject.split(" (")[0]]) {
+    // Only a whole leading label: followed by punctuation or nothing.
+    if (s.toLowerCase().startsWith(prefix.toLowerCase())) {
+      const rest = s.slice(prefix.length);
+      if (!rest || /^\s*[:,.;–-]/.test(rest)) s = rest.replace(/^[\s:,.;–-]+/, "");
+    }
+  }
+  if (s) return s.charAt(0).toUpperCase() + s.slice(1);
+  return t.typeName === "Pārbaudes darbs" ? "" : t.typeName;
+}
+
 function PastRow({ t, onClick }: { t: PastTest; onClick: () => void }) {
-  const topic = stripHtml(t.topic?.text);
+  const note = pastNote(t);
   return (
     <li className="border-b">
       <button type="button" onClick={onClick} className="-mx-2 flex min-h-16 w-[calc(100%+1rem)] items-center gap-4 rounded-lg px-2 py-2.5 text-left hover:bg-accent sm:mx-0 sm:w-full">
@@ -237,7 +229,7 @@ function PastRow({ t, onClick }: { t: PastTest; onClick: () => void }) {
             <SubjectDot name={t.subject} />
             <span className="truncate">{t.subject}</span>
           </span>
-          <span className="truncate text-sm text-muted-foreground">{topic || t.typeName}</span>
+          {note && <span className="line-clamp-2 text-sm text-muted-foreground">{note}</span>}
         </span>
         {t.grade ? <Grade value={t.grade.value} test label="Vērtējums" id={t.grade.id} weighted={t.grade.isWeighted} /> : <span className="text-sm text-muted-foreground">nav vērtēts</span>}
       </button>
