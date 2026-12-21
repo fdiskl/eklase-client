@@ -62,12 +62,12 @@ function Body() {
   return (
     <div className="grid gap-6">
       {/* Display options first: below the long theme gallery they were easy to miss. */}
-      <section className="grid gap-2">
+      <section className="grid justify-items-start gap-2">
         <h3 className="font-semibold">Teksta lielums</h3>
         <Segmented label="Teksta lielums" value={String(a.scale)} onChange={(v) => setAppearance({ scale: Number(v) })} options={SCALES} />
       </section>
 
-      <section className="grid gap-2">
+      <section className="grid justify-items-start gap-2">
         <h3 className="font-semibold">Stūri</h3>
         <Segmented<Radius> label="Stūri" value={a.radius} onChange={(radius) => setAppearance({ radius })} options={RADII} />
       </section>

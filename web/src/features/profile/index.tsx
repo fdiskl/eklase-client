@@ -1,8 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AtSign, Bell, CalendarRange, Check, ExternalLink, Home, Link2, LogOut, Phone, Pin, Scale, Sparkles, UserRound } from "lucide-react";
+import { Bell, CalendarRange, Check, EllipsisVertical, ExternalLink, Home, Link2, LogOut, Pin, Scale } from "lucide-react";
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { ek, getProfile, logout, setProfile, type ProfileIdentity } from "../../lib/api";
 import { parseDate } from "../../lib/format";
@@ -55,7 +56,7 @@ export default function Profile() {
           <>
             <Identity u={u} />
             <PinnedLinks />
-            <div className="grid max-w-[1040px] items-start gap-x-10 gap-y-8 min-[1100px]:grid-cols-2">
+            <div className="grid items-start gap-x-10 gap-y-8 min-[1100px]:grid-cols-2">
               <div className="grid gap-8">
                 <Group title="Iestatījumi">
                   <AppearanceSetting {...modal("izskats")} />
@@ -168,14 +169,26 @@ function YearSetting({ u, open, onOpen, onClose }: { u: User } & ModalState) {
 
 function Account({ u, notifications }: { u: User; notifications: ModalState }) {
   const p = u.premiumSubscription;
+  const facts = [
+    ["Lietotājvārds", u.username],
+    ["E-pasts", u.emailAddress],
+    ["Tālrunis", u.phoneNumber],
+    ["Ģimenes komplekts", p?.isActive ? `Aktīvs${p.endDate ? ` līdz ${numDate(p.endDate)}` : ""}` : "Nav aktīvs"],
+  ].filter(([, v]) => v);
   return (
-    <Group title="Konts">
-      <SettingRow icon={UserRound} label="Lietotājvārds" value={u.username} />
-      {u.emailAddress && <SettingRow icon={AtSign} label="E-pasts" value={u.emailAddress} />}
-      {u.phoneNumber && <SettingRow icon={Phone} label="Tālrunis" value={u.phoneNumber} />}
-      <SettingRow icon={Sparkles} label="Ģimenes komplekts" value={p?.isActive ? `Aktīvs${p.endDate ? ` līdz ${numDate(p.endDate)}` : ""}` : "Nav aktīvs"} />
+    <section>
+      <h2 className="mb-2 text-base">Konts</h2>
+      {/* Plain text, not rows in a card: nothing here opens anything. */}
+      <dl className="mb-3 grid gap-2">
+        {facts.map(([name, v]) => (
+          <div key={name} className="flex flex-wrap items-baseline justify-between gap-x-4 px-4">
+            <dt className="text-sm text-muted-foreground">{name}</dt>
+            <dd className="min-w-0 wrap-anywhere">{v}</dd>
+          </div>
+        ))}
+      </dl>
       <NotificationSetting id={u.userPublicId} {...notifications} />
-    </Group>
+    </section>
   );
 }
 
@@ -210,7 +223,9 @@ function NotificationSetting({ id, open, onOpen, onClose }: { id: string } & Mod
   const active = channels.filter((c) => c.on.length).map((c) => c.name);
   return (
     <>
-      <SettingRow icon={Bell} label="Paziņojumi" value={q.data && (active.join(", ") || "Izslēgti")} onClick={onOpen} />
+      <ul className="overflow-hidden rounded-xl bg-card ring-1 ring-border">
+        <SettingRow icon={Bell} label="Paziņojumi" value={q.data && (active.join(", ") || "Izslēgti")} onClick={onOpen} />
+      </ul>
       <Modal open={open} onClose={onClose} title="Paziņojumi" description="Paziņojumus var mainīt oficiālajā E-klases lietotnē." size="sm">
         <Query q={q} lines={3}>
           {() => (
@@ -299,30 +314,43 @@ function LinkList({ title, items }: { title: string; items: Link[] }) {
 function LinkRow({ x }: { x: Link }) {
   const pinned = isPinned(usePinned(), x);
   const home = onHome(useLayout(), x);
-  const act = "grid size-11 shrink-0 place-items-center rounded-full hover:bg-accent focus-visible:-outline-offset-2";
+  const item = "min-h-11 gap-3 pr-3";
   return (
     <li className="flex items-center pr-1">
       <a href={x.url} target="_blank" rel="noopener noreferrer" className="flex min-h-13 min-w-0 flex-1 items-center gap-3 px-4 py-2 hover:bg-accent focus-visible:-outline-offset-2">
         <span className="min-w-0 flex-1 font-medium wrap-anywhere">{x.name.trim()}</span>
+        {pinned && (
+          <span title="Piesprausta profilam" className="shrink-0 text-primary">
+            <Pin aria-hidden size={15} className="fill-current" />
+            <span className="sr-only">(piesprausta)</span>
+          </span>
+        )}
         <span className="hidden max-w-[34%] truncate text-sm text-muted-foreground sm:inline">{host(x.url)}</span>
         <ExternalLink aria-hidden size={16} className="shrink-0 text-muted-foreground" />
         <span className="sr-only">(atveras jaunā cilnē)</span>
       </a>
-      <button type="button" className={cn(act, pinned ? "text-primary" : "text-muted-foreground")} aria-pressed={pinned} aria-label={pinned ? "Atspraust no profila" : "Piespraust profilam"} onClick={() => togglePin(x)}>
-        <Pin aria-hidden size={18} className={pinned ? "fill-current" : ""} />
-      </button>
-      <button
-        type="button"
-        className={cn(act, home ? "text-primary" : "text-muted-foreground")}
-        aria-label={home ? "Jau galvenajā lapā" : "Pievienot galvenajai lapai"}
-        disabled={home}
-        onClick={() => {
-          addToHome(x);
-          toast.success("Pievienota galvenajai lapai");
-        }}
-      >
-        <Home aria-hidden size={18} />
-      </button>
+      <DropdownMenu>
+        <DropdownMenuTrigger className="grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-accent focus-visible:-outline-offset-2 aria-expanded:bg-accent" aria-label={`Iespējas: ${x.name.trim()}`} title="Piespraust vai pievienot galvenajai lapai">
+          <EllipsisVertical aria-hidden size={18} />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem className={item} onSelect={() => togglePin(x)}>
+            <Pin aria-hidden />
+            {pinned ? "Atspraust no profila" : "Piespraust profilam"}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className={item}
+            disabled={home}
+            onSelect={() => {
+              addToHome(x);
+              toast.success("Pievienota galvenajai lapai");
+            }}
+          >
+            {home ? <Check aria-hidden /> : <Home aria-hidden />}
+            {home ? "Jau galvenajā lapā" : "Pievienot galvenajai lapai"}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </li>
   );
 }
@@ -332,7 +360,7 @@ function PinnedLinks() {
   const pins = usePinned();
   if (!pins.length) return null;
   return (
-    <div className="mb-8 max-w-[1040px]">
+    <div className="mb-8">
       <Group title="Piespraustās saites">
         {pins.map((x) => (
           <LinkRow key={x.url} x={{ ...x, isSingleSignOn: false }} />

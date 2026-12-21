@@ -17,8 +17,10 @@ import type { AbsenceExcuse, AttendanceStats, StudyPeriod } from "./types";
 type Reason = keyof typeof REASON;
 const REASONS = Object.keys(REASON) as Reason[];
 
-
 const lessons = (n: number) => plural(n, "stunda", "stundas");
+
+/** Rows reach 8px past the heading for the hover area; their dividers stop at the heading's ends. */
+const INSET_RULES = "-mx-2 [&>li]:border-b-0 [&>li:not(:last-child)]:after:absolute [&>li]:after:inset-x-2 [&>li]:after:bottom-0 [&>li]:after:h-px [&>li:not(:last-child)]:after:bg-border";
 
 type Open = { subject: string | null; excuse: string | null; day: string | null; set: (key: "subject" | "excuse" | "day", v: string | null) => void };
 
@@ -77,10 +79,12 @@ function PeriodView({ period, open }: { period: StudyPeriod; open: Open }) {
   const excuses = useExcuses(period);
   return (
     <>
-      <Query q={stats} lines={6}>
-        {(st) => <Stats stats={st} period={period} />}
-      </Query>
-      {stats.data && <Days stats={stats.data} period={period} open={open} />}
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-12 gap-y-10 min-[1100px]:grid-cols-[18rem_minmax(0,1fr)]">
+        <Query q={stats} lines={6}>
+          {(st) => <Stats stats={st} period={period} />}
+        </Query>
+        {stats.data && <Days stats={stats.data} period={period} open={open} />}
+      </div>
       <div className="mt-10 grid grid-cols-[minmax(0,1fr)] items-start gap-x-12 gap-y-10 min-[1100px]:grid-cols-[repeat(2,minmax(0,1fr))]">
         {stats.data && <Subjects stats={stats.data} open={open} />}
         <Section title="Attaisnojumi" count={excuses.data?.length || undefined}>
@@ -164,17 +168,17 @@ function Days({ stats, period, open }: { stats: AttendanceStats; period: StudyPe
   if (!all.length) return null;
   const items = open.day ? all.filter((a) => isoDate(parseDate(a.date)) === open.day) : [];
   return (
-    <div className="mt-10">
+    <div>
       <Section title="Pa dienām">
         <div className="pt-3">
           <Calendar period={period} absences={all} onDay={(d) => open.set("day", d)} />
-          <p className="mt-2 text-sm text-muted-foreground">Jo pilnāks lauciņš, jo vairāk stundu tajā dienā kavētas. Krāsa rāda iemeslu.</p>
+          <p className="mt-4 text-sm text-muted-foreground">Jo augstāka josla zem datuma, jo vairāk stundu tajā dienā kavētas. Krāsa rāda iemeslu.</p>
         </div>
       </Section>
       <Modal open={items.length > 0} onClose={() => open.set("day", null)} title={open.day && fullDate(open.day)} description={items.length > 0 && `Kavētas ${lessons(items.length)}.`}>
         <Ruled className="-mx-2 -my-3">
           {items.map((a) => (
-            <Row key={a.id} lead={<Tag>{a.value}</Tag>} trail={REASON[a.reason].short}>
+            <Row key={a.id} lead={<Tag>{a.value}</Tag>} trail={<Why k={a.reason} />}>
               <Subject name={a.subject} className="flex font-medium" />
             </Row>
           ))}
@@ -183,6 +187,13 @@ function Days({ stats, period, open }: { stats: AttendanceStats; period: StudyPe
     </div>
   );
 }
+
+const Why = ({ k }: { k: Reason }) => (
+  <span className="flex items-center gap-2">
+    <Swatch k={k} />
+    {REASON[k].short}
+  </span>
+);
 
 const Swatch = ({ k }: { k: Reason }) => <span className={cn("size-2.5 shrink-0 rounded-[3px]", FILL[k])} aria-hidden />;
 
@@ -194,7 +205,7 @@ function Subjects({ stats, open }: { stats: AttendanceStats; open: Open }) {
   const selected = subjects.find((x) => x.subject === open.subject);
   return (
     <Section title="Pa priekšmetiem" count={subjects.length}>
-      <Ruled className="-mx-2">
+      <Ruled className={INSET_RULES}>
         {subjects.map((x) => (
           <Row key={x.subject} onClick={() => open.set("subject", x.subject)} trail={<Trail><span className="text-base font-bold text-foreground tabular-nums">{x.total}</span></Trail>}>
             <Subject name={x.subject} className="flex font-medium" />
@@ -206,7 +217,7 @@ function Subjects({ stats, open }: { stats: AttendanceStats; open: Open }) {
         {selected && (
           <Ruled className="-mx-2 -my-3">
             {selected.items.map((a) => (
-              <Row key={a.id} lead={<Tag>{a.value}</Tag>} trail={REASON[a.reason].short}>
+              <Row key={a.id} lead={<Tag>{a.value}</Tag>} trail={<Why k={a.reason} />}>
                 {fullDate(a.date)}
               </Row>
             ))}
@@ -251,7 +262,7 @@ function Excuses({ xs, open }: { xs: AbsenceExcuse[]; open: Open }) {
   const selected = xs.find((x) => excuseKey(x) === open.excuse);
   return (
     <>
-      <Ruled className="-mx-2">
+      <Ruled className={INSET_RULES}>
         {xs.map((x, i) => (
           <Row key={i} onClick={() => open.set("excuse", excuseKey(x))} trail={<Trail>{EXCUSE_TYPE[x.type] ?? x.type}</Trail>}>
             <span className="block font-medium">{excusePeriod(x)}</span>
