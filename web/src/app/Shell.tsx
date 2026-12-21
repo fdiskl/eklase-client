@@ -1,6 +1,6 @@
 import { FileViewer } from "../ui/FileViewer";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { NavLink, Outlet, ScrollRestoration, useLocation, useNavigate, type Location } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -36,7 +36,7 @@ function toTop(to: string, l: Location) {
 const tab =
   "group relative flex flex-col items-center justify-center gap-1 rounded-[18px] text-[11px] font-medium text-muted-foreground aria-[current=page]:font-semibold aria-[current=page]:text-foreground focus-visible:-outline-offset-2";
 const tabPill =
-  "grid h-7 w-12 place-items-center rounded-full transition-colors duration-200 group-hover:bg-accent group-aria-[current=page]:bg-primary/12 group-aria-[current=page]:text-primary group-aria-[current=page]:[&_svg]:stroke-[2.3]";
+  "grid h-7 w-12 place-items-center rounded-full transition-colors duration-200 group-hover:bg-accent group-aria-[current=page]:bg-transparent group-aria-[current=page]:text-primary group-aria-[current=page]:[&_svg]:stroke-[2.3]";
 
 export function Shell() {
   const user = useUser();
@@ -48,6 +48,10 @@ export function Shell() {
   const u = user.data;
   const navigate = useNavigate();
   const [help, setHelp] = useState(false);
+  const tabs = NAV.filter((n) => n.tab);
+  const tabIndex = moreActive ? tabs.length : tabs.findIndex((n) => (n.to === "/" ? pathname === "/" : pathname.startsWith(n.to)));
+  const tabbar = useRef<HTMLElement>(null);
+  const slider = useTabSlider(tabbar, tabIndex);
   useShortcuts({
     ...Object.fromEntries(
       NAV.map((n) => [
@@ -147,16 +151,20 @@ export function Shell() {
       <nav
         className="fixed inset-x-[max(10px,env(safe-area-inset-left))] bottom-[calc(var(--tabbar-gap)+env(safe-area-inset-bottom))] z-20 mx-auto grid h-(--tabbar-h) max-w-[520px] grid-cols-5 gap-1 rounded-[24px] bg-card/85 p-1 shadow-(--shadow-pop) ring-1 ring-border backdrop-blur-xl backdrop-saturate-150 min-[900px]:hidden"
         aria-label="Galvenā navigācija"
+        ref={tabbar}
       >
-        {NAV.filter((n) => n.tab).map((n) => (
+        <span ref={slider} aria-hidden className="pointer-events-none absolute top-0 left-0 h-7 w-12 rounded-full bg-primary/12 opacity-0 transition-transform duration-300 ease-[cubic-bezier(0.3,0.9,0.3,1)] motion-reduce:transition-none" />
+        {tabs.map((n) => (
           <NavLink key={n.to} to={n.to} end={n.to === "/"} className={tab} {...intent(() => preloadRoute(qc, n.to))} onClick={toTop(n.to, location)}>
-            <span className={tabPill}>{icons[n.icon]}</span>
+            <span className={tabPill} data-tab-pill>
+            {icons[n.icon]}
+          </span>
             <span>{n.short ?? n.label}</span>
             {n.icon === "mail" && <Unread n={unread} className="absolute top-1 left-1/2 ml-2 ring-2 ring-card" />}
           </NavLink>
         ))}
         <NavLink to="/more" {...intent(() => preloadRoute(qc, "/more"))} onClick={toTop("/more", location)} className={cn(tab, moreActive && "font-semibold text-foreground")}>
-          <span className={cn(tabPill, moreActive && "bg-primary/12 text-primary [&_svg]:stroke-[2.3]")}>{icons.more}</span>
+          <span className={cn(tabPill, moreActive && "bg-transparent text-primary [&_svg]:stroke-[2.3]")} data-tab-pill>{icons.more}</span>
           <span>Vairāk</span>
         </NavLink>
       </nav>
@@ -164,6 +172,35 @@ export function Shell() {
       <FileViewer />
     </div>
   );
+}
+
+/**
+ * The phone tab bar's highlight is one pill that slides from the old tab to the new one. It jumps into place on
+ * first paint and on resize, and only glides on a tab change. Returns the ref for the pill element.
+ */
+function useTabSlider(bar: React.RefObject<HTMLElement | null>, index: number) {
+  const pill = useRef<HTMLSpanElement>(null);
+  const placed = useRef(false);
+  useLayoutEffect(() => {
+    const place = (animate: boolean) => {
+      const p = pill.current;
+      const nav = bar.current;
+      if (!p || !nav) return;
+      const el = nav.querySelectorAll<HTMLElement>("[data-tab-pill]")[index];
+      p.style.opacity = el ? "1" : "0";
+      if (!el) return;
+      const a = el.getBoundingClientRect();
+      const b = nav.getBoundingClientRect();
+      p.style.transitionDuration = animate ? "" : "0s";
+      p.style.transform = `translate(${a.left - b.left - nav.clientLeft}px, ${a.top - b.top - nav.clientTop}px)`;
+    };
+    place(placed.current);
+    placed.current = true;
+    const ro = new ResizeObserver(() => place(false));
+    if (bar.current) ro.observe(bar.current);
+    return () => ro.disconnect();
+  }, [bar, index]);
+  return pill;
 }
 
 /** The app's own name. Not "E-klase": this is an unofficial client for it. Also in index.html's <title>. */
