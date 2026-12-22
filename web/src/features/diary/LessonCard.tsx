@@ -125,20 +125,23 @@ export function LessonCard({ o, times, state, showTime, onOpen, now, className, 
   const homework = homeworkLines(o, now);
   const test = testText(o);
   const events = eventsOf(l);
+  const files = fileCount(o);
+  const marked = o.test || files > 0 || !!l.evaluations?.length;
   const meta = [showTime && times && `${times[0]}–${times[1]}`, room && `kab. ${room}`, l.isOnlyForCurrentWeek && "izmaiņa"].filter(Boolean).join(", ");
   return (
-    <button ref={ref} type="button" style={subjectStyle(l.classJournalName)} className={cn("block w-full min-w-0 overflow-hidden rounded-xl px-3.5 py-3 text-left", tintOf(state), className)} onClick={() => onOpen(o)}>
+    <button ref={ref} type="button" style={subjectStyle(l.classJournalName)} className={cn("block w-full min-w-0 overflow-hidden rounded-xl px-3.5 py-3 text-left", fit && "@container/lesson", tintOf(state), className)} onClick={() => onOpen(o)}>
       {/* Keyed by `fit`: leaving fit mode starts from fresh elements, without the styles fitParts set. */}
       <span key={fit ? "fit" : "flow"} className="grid gap-2">
-        <span className="flex items-start gap-2">
-          <span className="grid min-w-0 flex-1 gap-0.5">
-            <span data-fit={fit ? "text" : undefined} className={cn("text-[1.0625rem] leading-snug font-semibold text-balance wrap-anywhere", fit && "line-clamp-2", state === "past" && "text-muted-foreground")}>{l.classJournalName}</span>
-            {meta && <span data-fit={fit ? "line" : undefined} className={cn("text-sm text-muted-foreground tabular-nums", fit && "truncate")}>{meta}</span>}
+        {/* Where the markers would leave the name no room they go under it (in a fixed-height card, under one line of it). */}
+        <span className={cn("flex items-start gap-2", fit ? "@max-[9rem]:flex-col @max-[9rem]:items-stretch @max-[9rem]:gap-0.5" : "flex-wrap gap-y-1 [&>:last-child:not(:first-child)]:ml-auto")}>
+          <span className={cn("grid min-w-0 flex-1 gap-0.5", fit ? "@max-[9rem]:flex-none" : "min-w-[min(100%,6.5rem)]")}>
+            <span data-fit={fit ? "text" : undefined} className={cn("text-[1.0625rem] leading-snug font-semibold text-balance wrap-anywhere", fit && "line-clamp-2 text-base leading-tight @max-[9rem]:text-sm @max-[9rem]:leading-tight", fit && marked && "@max-[9rem]:line-clamp-1 @max-[9rem]:break-all", clamp && "line-clamp-3", state === "past" && "text-muted-foreground")}>{l.classJournalName}</span>
+            {meta && <span data-fit={fit ? "line" : undefined} className={cn("text-sm text-muted-foreground tabular-nums", fit && "truncate", fit && marked && "@max-[9rem]:hidden")}>{meta}</span>}
           </span>
-          <Markers subject={l.classJournalName} homework={0} test={o.test} files={fileCount(o)} evaluations={l.evaluations ?? []} />
+          <Markers subject={l.classJournalName} homework={0} test={o.test} files={files} evaluations={l.evaluations ?? []} compact={fit} />
         </span>
         {state === "current" && times && (
-          <span className="text-sm">
+          <span data-fit={fit ? "line" : undefined} className="text-sm">
             <Mark>Tagad, vēl {duration(toMin(times[1]) - minOf(now))}</Mark>
           </span>
         )}

@@ -67,9 +67,9 @@ export default function AppWindow() {
   if (phone)
     return (
       <>
-        <div role="group" aria-label="Lietotnes paraugs" style={wait} className={cn(s.window, "relative mx-auto h-[640px] max-w-[480px] overflow-hidden rounded-[28px] bg-background px-4 py-5 shadow-(--shadow-pop) ring-1 ring-border")}>
+        <div role="group" aria-label="Lietotnes paraugs" style={wait} className={cn(s.window, "relative mx-auto h-[40rem] max-w-[480px] overflow-hidden rounded-[28px] bg-background px-4 py-5 shadow-(--shadow-pop) ring-1 ring-border")}>
           {screen}
-          <ul className="absolute inset-x-2.5 bottom-2.5 grid h-(--tabbar-h) grid-cols-4 gap-1 rounded-[20px] bg-card p-1 shadow-(--shadow-pop) ring-1 ring-border">
+          <ul className="absolute inset-x-2.5 bottom-2.5 grid h-16 grid-cols-4 gap-1 rounded-[20px] bg-card p-1 shadow-(--shadow-pop) ring-1 ring-border">
             {DEMO_PAGES.map((n) => (
               <li key={n.to}>
                 <button type="button" aria-pressed={page === n.to} onClick={() => open(n.to)} className="group flex h-full w-full flex-col items-center justify-center gap-0.5 rounded-2xl text-xs font-medium text-muted-foreground aria-pressed:font-semibold aria-pressed:text-foreground">
@@ -85,7 +85,7 @@ export default function AppWindow() {
     );
 
   return (
-    <div role="group" aria-label="Lietotnes paraugs" style={wait} className={cn(s.window, "flex h-[620px] overflow-hidden rounded-(--r-xl) bg-desk shadow-(--shadow-pop) ring-1 ring-border")}>
+    <div role="group" aria-label="Lietotnes paraugs" style={wait} className={cn(s.window, "flex h-[38.75rem] overflow-hidden rounded-(--r-xl) bg-desk shadow-(--shadow-pop) ring-1 ring-border")}>
       <div className="flex w-[176px] shrink-0 flex-col px-2.5 py-5 min-[1180px]:w-[208px]">
         <p className="flex items-center gap-2.5 px-2.5 text-lg font-bold tracking-[-0.02em]">
           <BrandMark />
@@ -196,7 +196,7 @@ function Day() {
         {WEEK[day].map((x, i) => (
           <li key={i} className={cn(s.land, "grid grid-cols-[2.75rem_minmax(0,1fr)] items-center gap-2")} style={nth(i * 2)}>
             <span className="text-sm text-muted-foreground tabular-nums">{TIMES[i]}</span>
-            <span className="flex h-[50px] items-center gap-2 rounded-xl bg-[color-mix(in_srgb,var(--subj)_17%,var(--sheet))] px-3" style={subj(x.k)}>
+            <span className="flex h-[3.125rem] items-center gap-2 rounded-xl bg-[color-mix(in_srgb,var(--subj)_17%,var(--sheet))] px-3" style={subj(x.k)}>
               <span className="min-w-0 flex-1 leading-tight">
                 <span className="block truncate font-semibold">{subjectName(x.k)}</span>
                 <span className="block text-xs text-foreground/75">{x.room === "zāle" ? "sporta zāle" : `kab. ${x.room}`}</span>

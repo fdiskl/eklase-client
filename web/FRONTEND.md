@@ -89,6 +89,11 @@ carry the colour and everything else stays quiet.
   `--desk` colour (derived per theme in `tokens()`; darker than bg in both modes), which the nav rail sits on; the
   current rail item is a piece of that sheet. Phones get a floating tab bar (`--tabbar-h` + `--tabbar-gap`), the
   current tab's icon in a pill. Content inside the sheet keeps using `bg-background`.
+- `flat:` (app.css) is a phone held sideways (≤480px high): low tab bar with labels beside the icons, tighter dialogs. Size
+  things that must grow with the user's text size in rem, and break dense rows on container width (`@min-[45rem]:`), not on
+  the viewport: at "Ļoti liels" the same window has a quarter less room.
+- **Fitted week** (`WeekGrid` mode `fit`): cards pass `compact` markers (weight as a corner badge, no "PD" beside a graded
+  test); under 9rem wide the markers go below a one-line name.
 - Motion only in response to the user (the landing page is the exception: it has entrances on load and on scroll, all
   in the last part of `Landing.module.css`, none with reduced motion). Mobile first (390px), desktop ≥900px with left rail. Touch targets ≥ 44px on touch.
 - Copy is Latvian, plain and specific.

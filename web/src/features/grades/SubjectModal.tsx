@@ -35,7 +35,7 @@ export function SubjectModal() {
   const description = [teachers, period.selected?.label.toLocaleLowerCase("lv")].filter(Boolean).join("; ");
 
   return (
-    <Modal open={value != null} onClose={close} size="lg" title={journal?.name ?? "Priekšmets"} description={journal ? description : undefined} className="h-[88dvh]">
+    <Modal open={value != null} onClose={close} size="lg" title={journal?.name ?? "Priekšmets"} description={journal ? description : undefined} className="h-[88dvh] flat:h-[calc(100dvh-1rem)]">
       {journals.isPending || period.isPending ? (
         <Loading lines={8} />
       ) : journals.isError ? (
@@ -78,7 +78,7 @@ function Body({ journal }: { journal: Journal }) {
 
   return (
     <Tabs value={tab === "klase" && ranked.length ? "klase" : tab === "kalkulators" ? "kalkulators" : "vertejumi"} onValueChange={(t) => setTab(t === "vertejumi" ? null : t)} className="gap-5">
-      <TabsList className="pointer-coarse:h-11!">
+      <TabsList className="pointer-coarse:h-11.5! [&>button]:px-3 pointer-coarse:[&>button]:px-4 max-[359px]:[&>button]:px-3">
         <TabsTrigger value="vertejumi">Vērtējumi</TabsTrigger>
         {ranked.length > 0 && <TabsTrigger value="klase">Klasē</TabsTrigger>}
         <TabsTrigger value="kalkulators">Kalkulators</TabsTrigger>

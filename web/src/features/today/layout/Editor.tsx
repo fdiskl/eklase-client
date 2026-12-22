@@ -12,8 +12,8 @@ import type { BlockDef, BlockInstance, Frame, Layout, OptionDef, Show } from "./
 /** Sticky bar while arranging. */
 export function EditBar({ onAdd, onLayout, onReset, onDone }: { onAdd: () => void; onLayout: () => void; onReset: () => void; onDone: () => void }) {
   return (
-    <div className="sticky top-0 z-30 -mx-4 mb-6 flex flex-wrap items-center gap-2 border-b bg-background/95 px-4 py-3 backdrop-blur min-[900px]:-mx-8 min-[900px]:px-8">
-      <p className="mr-auto hidden text-sm text-muted-foreground min-[700px]:block">Velc blokus aiz roktura, spied uz bloka, lai mainītu tā izskatu.</p>
+    <div className="sticky top-[env(safe-area-inset-top)] z-30 -mx-4 before:absolute before:inset-x-0 before:bottom-full before:h-[env(safe-area-inset-top)] before:bg-background mb-6 flex flex-wrap items-center gap-2 border-b bg-background/95 px-4 py-3 backdrop-blur min-[900px]:-mx-8 min-[900px]:px-8">
+      <p className="mr-auto hidden text-sm text-muted-foreground min-[1000px]:block">Velc blokus aiz roktura, spied uz bloka, lai mainītu tā izskatu.</p>
       <Button onClick={onAdd} aria-label="Pievienot bloku">
         <Plus aria-hidden size={18} /> <span className="max-[479px]:hidden">Pievienot</span>
       </Button>
@@ -23,7 +23,7 @@ export function EditBar({ onAdd, onLayout, onReset, onDone }: { onAdd: () => voi
       <Button variant="icon" aria-label="Atjaunot sākotnējo" title="Atjaunot sākotnējo" onClick={onReset}>
         <RotateCcw aria-hidden size={18} />
       </Button>
-      <Button variant="primary" className="max-[699px]:ml-auto" onClick={onDone}>
+      <Button variant="primary" className="max-[999px]:ml-auto" onClick={onDone}>
         <Check aria-hidden size={18} /> Gatavs
       </Button>
     </div>

@@ -128,7 +128,7 @@ export function MailList({ folder, selectedId, onOpenDraft, pinned, action }: Pr
             placeholder="Meklēt vēstulēs"
             aria-label="Meklēt pēc sūtītāja, tēmas vai teksta"
             enterKeyHint="search"
-            className="h-11 w-full rounded-lg bg-muted pr-3 pl-10 outline-offset-0 placeholder:text-muted-foreground"
+            className="h-11 w-full rounded-lg bg-muted pr-3 pl-10 text-ellipsis outline-offset-0 placeholder:text-muted-foreground"
           />
         </div>
         {action}
@@ -159,7 +159,7 @@ export function MailList({ folder, selectedId, onOpenDraft, pinned, action }: Pr
                   "data-id": m.id,
                   "aria-current": m.id === selectedId ? ("page" as const) : undefined,
                   className: cn(
-                    "relative flex w-full min-w-0 scroll-mt-20 items-start gap-3 rounded-lg py-3 pr-3 pl-3 text-left -outline-offset-2 hover:bg-accent aria-[current]:bg-primary/8",
+                    "relative flex w-full min-w-0 scroll-mt-20 items-start gap-3 rounded-lg py-3 pr-3 pl-3 text-left max-[899px]:pr-1 -outline-offset-2 hover:bg-accent aria-[current]:bg-primary/8",
                     // Highlighter stroke down the margin, like a mark in an exercise book.
                     unread && "before:absolute before:inset-y-3 before:left-0 before:w-1 before:rounded-full before:bg-urgent before:content-['']",
                   ),
@@ -192,7 +192,7 @@ export function MailList({ folder, selectedId, onOpenDraft, pinned, action }: Pr
                   </>
                 );
                 return (
-                  <li key={m.id} className="relative after:absolute after:right-3 after:bottom-0 after:left-16 after:h-px after:bg-border last:after:hidden">
+                  <li key={m.id} className="relative after:absolute after:right-3 max-[899px]:after:right-0 after:bottom-0 after:left-16 after:h-px after:bg-border last:after:hidden">
                     {m.draft ? (
                       <button type="button" {...props} onClick={() => onOpenDraft(m.id)}>
                         {row}

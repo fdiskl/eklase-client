@@ -53,7 +53,7 @@ export default function Attendance() {
           return (
             <>
               {ps.length > 1 && (
-                <div className="-mt-2 mb-8">
+                <div className="mb-8">
                   <Segmented
                     label="Periods"
                     value={period.name}
