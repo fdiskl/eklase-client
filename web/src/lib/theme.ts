@@ -1,7 +1,8 @@
 // Themes and appearance. A theme is a dozen base colours; every token in tokens.css is derived from them here and set
 // inline on <html>, so a theme changes the whole app (Tailwind/shadcn colours point at the same tokens, see app.css).
 // `data-dark` on <html> drives Tailwind's `dark:` variant, so it follows the theme, not the system.
-// Applied before the first render (main.tsx), so there's no flash. Everything lives on this device.
+// Applied before the first render (main.tsx), so there's no flash. The settings follow the account (sync.ts).
+import { fontById, loadFont } from "./fonts";
 import { store } from "./store";
 import { THEMES } from "./themes";
 
@@ -146,13 +147,27 @@ export function tokens(t: Theme): Record<string, string> {
 // ---- Appearance settings ----
 
 export type Radius = "sharp" | "normal" | "round";
+/** How tightly things sit: scales Tailwind's spacing unit, so every gap and padding follows. */
+export type Density = "compact" | "normal" | "airy";
+/** What the page sheet is ruled with. */
+export type Pattern = "none" | "grid" | "lines" | "dots";
 
 export interface Appearance {
-  /** A theme id, "auto" (follow the system with `light`/`dark`), or "custom". */
+  /** A theme id, "auto" (follow the system with `light`/`dark`), or one of `mine`. */
   theme: string;
   light: string;
   dark: string;
-  custom: Theme;
+  /** The user's own themes. */
+  mine: Theme[];
+  /** Accent and highlighter used instead of the theme's (not on the user's own themes, which have theirs). */
+  accent: string | null;
+  hl: string | null;
+  /** A font id (fonts.ts). */
+  font: string;
+  density: Density;
+  pattern: Pattern;
+  /** Off = no transitions, as with the system's reduced motion. */
+  motion: boolean;
   /** Text size, percent of the browser default. */
   scale: number;
   radius: Radius;
@@ -164,27 +179,73 @@ export const DEFAULT_APPEARANCE: Appearance = {
   theme: "auto",
   light: "paper",
   dark: "ink",
-  custom: { id: "custom", name: "Mana tēma", dark: true, c: { bg: "#1b1d24", surface: "#22252e", text: "#e7e9ee", sub: "#9aa0ad", accent: "#f2a65a", hl: "#f2d15a", red: "#f0646e", green: "#5ad19a", blue: "#6aa8f5", yellow: "#f2b45a" } },
+  mine: [],
+  accent: null,
+  hl: null,
+  font: "onest",
+  density: "normal",
+  pattern: "none",
+  motion: true,
   scale: 100,
   radius: "normal",
   themeSubjects: true,
 };
 
-const saved = store<Partial<Appearance>>("ek.appearance", {}, { sync: true });
+/** The one custom theme there was before `mine`, saved as `custom`; still read so it isn't lost. */
+type Saved = Partial<Appearance> & { custom?: unknown };
+const OLD_CUSTOM: ThemeColors = { bg: "#1b1d24", surface: "#22252e", text: "#e7e9ee", sub: "#9aa0ad", accent: "#f2a65a", hl: "#f2d15a", red: "#f0646e", green: "#5ad19a", blue: "#6aa8f5", yellow: "#f2b45a" };
+
+const saved = store<Saved>("ek.appearance", {}, { sync: true });
+const BASE = ["bg", "surface", "text", "sub", "accent", "hl", "red", "green", "blue", "yellow"] as const;
+const hex = (v: unknown) => {
+  const c = parseHex(v);
+  return c && toHex(c);
+};
+const oneOf = <T extends string>(v: unknown, all: readonly T[], f: T): T => (all.includes(v as T) ? (v as T) : f);
+
+export const MAX_MINE = 20;
+const NAME = 40;
+
+/** One of the user's themes made safe; missing colours come from `fallback`, or the theme is refused without one. */
+function cleanTheme(v: unknown, fallback?: ThemeColors): Theme | null {
+  const t = (v && typeof v === "object" ? v : {}) as Partial<Theme>;
+  const c = (t.c && typeof t.c === "object" ? t.c : {}) as Partial<ThemeColors>;
+  const base = BASE.map((k) => [k, hex(c[k]) ?? fallback?.[k]] as const);
+  if (typeof t.id !== "string" || !t.id || base.some(([, x]) => !x)) return null;
+  const surface2 = hex(c.surface2);
+  const subjects = Array.isArray(c.subjects) ? c.subjects.map(hex) : [];
+  const own = subjects.length === 12 && subjects.every((x) => x !== null);
+  return {
+    id: t.id,
+    name: (typeof t.name === "string" && t.name.slice(0, NAME)) || "Mana tēma",
+    dark: typeof t.dark === "boolean" ? t.dark : true,
+    c: { ...(Object.fromEntries(base) as unknown as ThemeColors), ...(surface2 && { surface2 }), ...(own && { subjects: subjects as string[] }) },
+  };
+}
+
 /** Saved settings made safe: anything malformed falls back to the default for that field. */
 function sanitize(v: unknown): Appearance {
-  const a = v && typeof v === "object" && !Array.isArray(v) ? (v as Partial<Appearance>) : {};
+  const a: Saved = v && typeof v === "object" && !Array.isArray(v) ? v : {};
   const d = DEFAULT_APPEARANCE;
   const str = (x: unknown, f: string) => (typeof x === "string" ? x : f);
-  const cc = (a.custom && typeof a.custom === "object" && a.custom.c && typeof a.custom.c === "object" ? a.custom.c : {}) as Partial<ThemeColors>;
-  const colors = Object.fromEntries((Object.keys(d.custom.c) as (keyof ThemeColors)[]).map((k) => [k, parseHex(cc[k]) ? cc[k] : d.custom.c[k]])) as unknown as ThemeColors;
+  const mine = Array.isArray(a.mine)
+    ? a.mine.map((t) => cleanTheme(t)).filter((t) => t !== null)
+    : a.custom || a.theme === "custom"
+      ? [cleanTheme({ ...(a.custom as object), id: "custom" }, OLD_CUSTOM)!]
+      : [];
   return {
     theme: str(a.theme, d.theme),
     light: str(a.light, d.light),
     dark: str(a.dark, d.dark),
-    custom: { ...d.custom, name: str(a.custom?.name, d.custom.name), dark: typeof a.custom?.dark === "boolean" ? a.custom.dark : d.custom.dark, c: colors },
+    mine: mine.slice(0, MAX_MINE),
+    accent: hex(a.accent),
+    hl: hex(a.hl),
+    font: str(a.font, d.font),
+    density: oneOf(a.density, ["compact", "normal", "airy"], d.density),
+    pattern: oneOf(a.pattern, ["none", "grid", "lines", "dots"], d.pattern),
+    motion: a.motion !== false,
     scale: typeof a.scale === "number" && a.scale >= 80 && a.scale <= 140 ? a.scale : d.scale,
-    radius: a.radius === "sharp" || a.radius === "round" ? a.radius : "normal",
+    radius: oneOf(a.radius, ["sharp", "normal", "round"], d.radius),
     themeSubjects: typeof a.themeSubjects === "boolean" ? a.themeSubjects : d.themeSubjects,
   };
 }
@@ -198,24 +259,68 @@ export function setAppearance(patch: Partial<Appearance>) {
   saved.set({ ...saved.get(), ...patch });
   applyAppearance();
 }
+/** Back to the defaults; the user's own themes stay in the gallery. */
 export const resetAppearance = () => {
-  saved.set({});
+  saved.set({ mine: getAppearance().mine });
   applyAppearance();
 };
 
-export const themeById = (id: string): Theme | undefined => THEMES.find((t) => t.id === id);
+export const themeById = (id: string, a = getAppearance()): Theme | undefined => THEMES.find((t) => t.id === id) ?? a.mine.find((t) => t.id === id);
+export const isMine = (t: Theme) => !THEMES.includes(t);
 
 const systemDark = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-color-scheme: dark)").matches;
 
 /** The theme in use right now. */
-const BASE: (keyof ThemeColors)[] = ["bg", "surface", "text", "sub", "accent", "hl", "red", "green", "blue", "yellow"];
-const valid = (t: Theme | undefined): t is Theme => !!t?.c && BASE.every((k) => typeof t.c[k] === "string" && !!parseHex(t.c[k] as string));
-
 export function activeTheme(a = getAppearance()): Theme {
-  if (a.theme === "custom") return valid(a.custom) ? a.custom : THEMES[systemDark() ? 1 : 0];
-  if (a.theme === "auto") return themeById(systemDark() ? a.dark : a.light) ?? THEMES[systemDark() ? 1 : 0];
-  return themeById(a.theme) ?? THEMES[0];
+  if (a.theme === "auto") return themeById(systemDark() ? a.dark : a.light, a) ?? THEMES[systemDark() ? 1 : 0];
+  return themeById(a.theme, a) ?? THEMES[0];
 }
+
+// ---- The user's own themes ----
+
+const newId = () => `my-${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
+
+/** Add a theme to the user's own and switch to it. False when there's no room. */
+export function addMine(t: Pick<Theme, "name" | "dark" | "c">): boolean {
+  const { mine } = getAppearance();
+  if (mine.length >= MAX_MINE) return false;
+  const id = newId();
+  setAppearance({ mine: [...mine, { id, name: t.name.slice(0, NAME), dark: t.dark, c: { ...t.c } }], theme: id });
+  return true;
+}
+export const updateMine = (id: string, patch: Partial<Theme>) => setAppearance({ mine: getAppearance().mine.map((t) => (t.id === id ? { ...t, ...patch } : t)) });
+
+/** A theme as one line of text to send to a friend: NK1.<dark>.<base colours>.<surface2>.<subjects>.<name> */
+export function themeCode(t: Theme): string {
+  const bare = (list: (string | undefined)[]) => list.map((x) => hex(x)?.slice(1) ?? "").join("");
+  return ["NK1", t.dark ? 1 : 0, bare(BASE.map((k) => t.c[k])), bare([t.c.surface2]), bare(t.c.subjects ?? []), encodeURIComponent(t.name)].join(".");
+}
+
+/** The theme in a code, or null when it isn't one. */
+export function parseThemeCode(code: string): Theme | null {
+  const m = /NK1\.([01])\.([0-9a-f]{60})\.([0-9a-f]{6})?\.([0-9a-f]{72})?\.(\S*)/i.exec(code);
+  if (!m) return null;
+  const colors = (s = "") => (s.match(/.{6}/g) ?? []).map((x) => `#${x}`);
+  let name = "";
+  try {
+    name = decodeURIComponent(m[5]);
+  } catch {
+    /* a cut-off name: the default one */
+  }
+  const base = colors(m[2]);
+  return cleanTheme({ id: "code", name, dark: m[1] === "1", c: { ...Object.fromEntries(BASE.map((k, i) => [k, base[i]])), surface2: colors(m[3])[0], subjects: colors(m[4]) } });
+}
+
+/** `t` with the user's accent and highlighter in place of its own (their own themes keep theirs). */
+export function tinted(t: Theme, a: Pick<Appearance, "accent" | "hl">): Theme {
+  if (isMine(t) || (!a.accent && !a.hl)) return t;
+  const exact = { ...t.exact };
+  if (a.accent) (delete exact["accent-ink"], delete exact["accent-soft"]);
+  if (a.hl) (delete exact["hl-ink"], delete exact["hl-soft"]);
+  return { ...t, exact, c: { ...t.c, accent: a.accent ?? t.c.accent, hl: a.hl ?? t.c.hl } };
+}
+
+const SPACING: Record<Density, string | null> = { compact: "0.225rem", normal: null, airy: "0.275rem" };
 
 const RADII: Record<Radius, [number, number, number, number, number]> = {
   sharp: [2, 3, 4, 6, 4],
@@ -234,17 +339,24 @@ export function applyAppearance() {
 }
 
 function apply(a: Appearance) {
-  const t = activeTheme(a);
+  const t = tinted(activeTheme(a), a);
+  const font = fontById(a.font);
+  loadFont(font);
   const root = document.documentElement;
   const vars = tokens(a.themeSubjects ? t : { ...t, c: { ...t.c, subjects: undefined } });
   const [sm, md, lg, xl, r12] = RADII[a.radius] ?? RADII.normal;
   Object.assign(vars, { "r-sm": `${sm}px`, "r-md": `${md}px`, "r-lg": `${lg}px`, "r-xl": `${xl}px`, "r-12": `${r12}px` });
+  vars["font-ui"] = font.family;
+  const spacing = SPACING[a.density];
+  if (spacing) vars.spacing = spacing;
   for (const k of Object.keys(applied)) if (!(k in vars)) root.style.removeProperty(`--${k}`);
   for (const [k, v] of Object.entries(vars)) root.style.setProperty(`--${k}`, v);
   applied = vars;
   root.style.colorScheme = t.dark ? "dark" : "light";
   root.toggleAttribute("data-dark", t.dark);
   root.dataset.theme = t.id;
+  root.dataset.pattern = a.pattern;
+  root.toggleAttribute("data-still", !a.motion);
   root.style.fontSize = a.scale === 100 ? "" : `${a.scale}%`;
   for (const m of document.querySelectorAll('meta[name="theme-color"]')) m.setAttribute("content", t.c.bg);
   window.dispatchEvent(new Event("ek-theme"));

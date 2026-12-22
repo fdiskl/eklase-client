@@ -15,6 +15,10 @@ import { Empty, Query } from "../../ui/States";
 import { BellsSetting } from "./Bells";
 import { AppearanceSetting } from "./Appearance";
 import { ColorsSetting } from "./Colors";
+import { MeSetting } from "./Me";
+import { MenuSetting } from "./Menu";
+import { useMe } from "../../lib/me";
+import { Avatar } from "../../ui/Avatar";
 import { Group, SettingRow, SwitchRow } from "./Settings";
 import { setShowPlainAvg, useShowPlainAvg } from "../grades/prefs";
 import { ShortcutsSetting } from "./Shortcuts";
@@ -58,11 +62,15 @@ export default function Profile() {
             <PinnedLinks />
             <div className="grid items-start gap-x-10 gap-y-8 min-[1100px]:grid-cols-2">
               <div className="grid gap-8">
-                <Group title="Iestatījumi">
+                <Group title="Pielāgošana">
                   <AppearanceSetting {...modal("izskats")} />
+                  <MenuSetting {...modal("izvelne")} />
+                  <ColorsSetting {...modal("krasas")} />
+                  <MeSetting u={u} {...modal("vards")} />
+                </Group>
+                <Group title="Iestatījumi">
                   <YearSetting u={u} {...modal("gads")} />
                   <BellsSetting {...modal("zvani")} />
-                  <ColorsSetting {...modal("krasas")} />
                   <SwitchRow icon={Scale} label="Parastā vidējā" hint="Atzīmēs līdzās svērtajai rādīt arī parasto vidējo (visas atzīmes ar vienādu svaru)." checked={showPlain} onChange={setShowPlainAvg} />
                   {keyboard && <ShortcutsSetting {...modal("isinajumi")} />}
                 </Group>
@@ -83,16 +91,14 @@ export default function Profile() {
 type ModalState = { open: boolean; onOpen: () => void; onClose: () => void };
 
 function Identity({ u }: { u: User }) {
+  const nick = useMe().name.trim();
+  const full = `${u.firstName} ${u.lastName}`;
   return (
     <div className="mb-8 flex items-center gap-4">
-      <span className="grid size-16 shrink-0 place-items-center rounded-full bg-primary/8 text-xl font-bold text-primary" aria-hidden>
-        {u.firstName.charAt(0)}
-        {u.lastName.charAt(0)}
-      </span>
+      <Avatar first={u.firstName} last={u.lastName} className="size-16 bg-primary/8 text-xl font-bold text-primary" emojiClass="text-4xl" />
       <div className="min-w-0">
-        <h2 className="text-xl font-bold">
-          {u.firstName} {u.lastName}
-        </h2>
+        <h2 className="text-xl font-bold wrap-anywhere">{nick || full}</h2>
+        {nick && <p>{full}</p>}
         <p>
           {cap(u.personTypeName)}, {u.class.name}
         </p>

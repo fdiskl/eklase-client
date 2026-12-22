@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import App from "./app/App";
 import { preloadLanding } from "./app/Login";
+import { startPage } from "./app/nav";
 import { preloadChunk } from "./app/preload";
 import { persistOptions } from "./lib/persist";
 import { queryClient } from "./lib/queries";
@@ -33,7 +34,7 @@ initAppearance();
 await initTelegram();
 
 // Download this page's code while App checks the session (/user), instead of after it.
-void preloadChunk(location.pathname);
+void preloadChunk(location.pathname === "/" ? startPage() : location.pathname);
 // Also the landing page shown when signed out (small; saves a flash of the bare form).
 preloadLanding();
 

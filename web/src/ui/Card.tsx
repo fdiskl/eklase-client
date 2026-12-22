@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
-import { subjectStyle } from "../lib/subjects";
+import { subjectIcon, subjectStyle, useSubjectColors } from "../lib/subjects";
 
 interface CardProps {
   title?: ReactNode;
@@ -35,9 +35,24 @@ export function Card({ title, action, children, flush, className, style, id }: C
   );
 }
 
-/** Coloured dot for a subject. */
+/** Coloured dot for a subject, or the emoji the user gave it. */
 export function SubjectDot({ name, size = 10 }: { name: string; size?: number }) {
+  useSubjectColors();
+  const icon = subjectIcon(name);
+  if (icon)
+    return (
+      <span aria-hidden className="inline-grid shrink-0 place-items-center leading-none" style={{ width: size * 1.6, height: size, fontSize: size * 1.4 }}>
+        {icon}
+      </span>
+    );
   return <span aria-hidden className="inline-block shrink-0 rounded-full bg-(--subj)" style={{ ...subjectStyle(name), width: size, height: size }} />;
+}
+
+/** The subject's emoji before its name, where the colour is on the whole block and there's no dot. Nothing without one. */
+export function SubjectIcon({ name }: { name: string }) {
+  useSubjectColors();
+  const icon = subjectIcon(name);
+  return icon && <span aria-hidden>{icon}&nbsp;</span>;
 }
 
 /** Subject name with its colour dot. */
