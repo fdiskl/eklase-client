@@ -6,10 +6,12 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Search } from "lucide-react";
 import { useFolderIds } from "../features/mail/queries";
+import { useHasNews } from "../features/news/data";
 import { ek, setProfile } from "../lib/api";
 import type { ProfilesByYear } from "../features/profile/types";
 import { plural } from "../lib/format";
 import { useUser } from "../lib/queries";
+import { FocusWatcher } from "./FocusWatcher";
 import { icons } from "./icons";
 import { NAV } from "./nav";
 import { intent, preloadRoute } from "./preload";
@@ -51,6 +53,7 @@ export function Shell() {
   const { pathname } = location;
   const unread = useFolderIds("standardType_fmft_unread").data?.length ?? 0;
   const moreActive = !NAV.some((n) => n.tab && (n.to === "/" ? pathname === "/" : pathname.startsWith(n.to)));
+  const hasNews = useHasNews();
   const u = user.data;
   const navigate = useNavigate();
   const [help, setHelp] = useState(false);
@@ -102,7 +105,7 @@ export function Shell() {
           {searchKey && <Keys combo={searchKey} className="[&_kbd]:h-5 [&_kbd]:min-w-5 [&_kbd]:text-[11px]" />}
         </button>
         <ul className="mt-4 grid gap-0.5">
-          {NAV.map((n) => (
+          {NAV.filter((n) => !n.optional || hasNews || pathname.startsWith(n.to)).map((n) => (
             <li key={n.to}>
               <NavLink
                 to={n.to}
@@ -198,6 +201,7 @@ export function Shell() {
         </Suspense>
       )}
       <ShortcutsHelp open={help} onClose={() => setHelp(false)} />
+      <FocusWatcher />
       <FileViewer />
     </div>
   );

@@ -12,6 +12,7 @@ import type { User } from "../../lib/types";
 import { Modal } from "../../ui/Modal";
 import { Page } from "../../ui/Page";
 import { Empty, Query } from "../../ui/States";
+import { InstallSetting } from "./Install";
 import { BellsSetting } from "./Bells";
 import { AppearanceSetting } from "./Appearance";
 import { ColorsSetting } from "./Colors";
@@ -69,6 +70,7 @@ export default function Profile() {
                 <Account u={u} notifications={modal("pazinojumi")} />
               </div>
               <div className="grid gap-8">
+                <InstallSetting {...modal("instalet")} />
                 <LinksGroup {...modal("saites")} />
                 <About />
               </div>

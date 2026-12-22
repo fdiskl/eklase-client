@@ -1,0 +1,22 @@
+{
+  "id": "/",
+  "name": "Noteklase",
+  "short_name": "Noteklase",
+  "description": "Stundas, atzīmes, mājasdarbi un pasts no E-klases.",
+  "lang": "lv",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1c3fd0",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Dienasgrāmata", "url": "/diary" },
+    { "name": "Atzīmes", "url": "/grades" },
+    { "name": "Pasts", "url": "/mail" }
+  ]
+}

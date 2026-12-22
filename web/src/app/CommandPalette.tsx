@@ -1,8 +1,8 @@
 // "Meklēt": one search box over pages, subjects, recent mail, upcoming tests and a few actions. Opened from the shell
 // (Ctrl/Cmd+K, "/", or a button), lazy loaded; its data comes from the queries the pages already use.
 import { useQueryClient } from "@tanstack/react-query";
-import { BellRing, BookOpen, CalendarArrowDown, CalendarArrowUp, ClipboardCheck, Keyboard, Mail, Moon, Sun, SunMoon } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { BellRing, BookCheck, BookOpen, CalendarArrowDown, CalendarArrowUp, ClipboardCheck, Keyboard, Mail, Moon, NotebookText, Search, Sun, SunMoon } from "lucide-react";
+import { useDeferredValue, useMemo, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -10,9 +10,10 @@ import { subjectSlug, useJournals } from "../features/grades/data";
 import { sender, subjectOf } from "../features/mail/format";
 import { useFolderIds, useFolderMessages } from "../features/mail/queries";
 import { useSchedule } from "../features/tests/data";
-import { addDays, isoDate, parseDate, relativeDay, startOfWeek } from "../lib/format";
+import { addDays, dayMonthShort, isoDate, parseDate, relativeDay, startOfWeek } from "../lib/format";
 import { getAppearance, setAppearance } from "../lib/theme";
 import { SubjectDot } from "../ui/Card";
+import { useDiaryIndex, type DiaryHit } from "./diaryIndex";
 import { icons } from "./icons";
 import { NAV } from "./nav";
 import { preloadRoute } from "./preload";
@@ -20,14 +21,20 @@ import { preloadRoute } from "./preload";
 /** Case and diacritics don't matter: "biologija" finds "Bioloģija". */
 const plain = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("lv");
 
-const KIND: Record<string, number> = { page: 0.5, subj: 0.4, act: 0.3, test: 0.2, mail: 0.1 };
+const KIND: Record<string, number> = { page: 0.5, subj: 0.4, act: 0.3, test: 0.2, mail: 0.1, hw: 0.05 };
+
+const wordsOf = (q: string) => plain(q).split(/\s+/).filter(Boolean);
+/** Lessons and homework are searched here, not by cmdk: there can be over a thousand. */
+const DIARY_MAX = 6;
 
 /**
  * Every word typed has to appear in the item's text (cmdk passes its keywords, label first). Hits in the label beat
  * hits in the extra words, and pages and subjects beat actions, tests and mail on a tie.
  */
 const filter = (value: string, search: string, keywords?: string[]) => {
-  const words = plain(search).split(/\s+/).filter(Boolean);
+  // Always offered last, whatever is typed.
+  if (value === "more:mail") return 0.01;
+  const words = wordsOf(search);
   const label = plain(keywords?.[0] ?? "");
   const hay = plain((keywords ?? []).join(" "));
   if (!words.every((w) => hay.includes(w))) return 0;
@@ -35,7 +42,7 @@ const filter = (value: string, search: string, keywords?: string[]) => {
   return 1 + (inLabel ? 2 : 0) + (label.startsWith(words[0]) ? 1 : 0) + (KIND[value.split(":")[0]] ?? 0);
 };
 
-const WORDS: Record<string, string> = { "/diary": "nedēļa stundu saraksts mājasdarbi", "/mail": "vēstules ziņas", "/grades": "vērtējumi", "/tests": "kontroldarbi", "/attendance": "kavētās stundas" };
+const WORDS: Record<string, string> = { "/diary": "nedēļa stundu saraksts mājasdarbi", "/mail": "vēstules ziņas", "/grades": "vērtējumi", "/tests": "kontroldarbi", "/attendance": "kavētās stundas", "/news": "aptaujas videotikšanās jaunumi" };
 
 type Page = { label: string; to: string; icon: ReactNode; words?: string };
 const PAGES: Page[] = NAV.map((n) => ({ label: n.label, to: n.to, icon: icons[n.icon], words: WORDS[n.to] }));
@@ -61,6 +68,19 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
   const mail = useFolderMessages("standardType_fmft_inbox", inbox.data).data?.pages[0] ?? [];
   const today = isoDate(new Date());
   const tests = (useSchedule().data ?? []).filter((t) => t.date >= today);
+
+  // Two letters match nearly everything.
+  const long = q.trim().length >= 3;
+  const diary = useDiaryIndex(long);
+  const indexed = useMemo(() => diary.hits.map((h) => ({ h, hay: plain(`${h.subject} ${h.text}`) })), [diary.hits]);
+  const typed = useDeferredValue(q);
+  const found = useMemo(() => {
+    const words = wordsOf(typed);
+    const out: Record<DiaryHit["kind"], DiaryHit[]> = { homework: [], topic: [] };
+    if (typed.trim().length < 3) return out;
+    for (const { h, hay } of indexed) if (out[h.kind].length < DIARY_MAX && words.every((w) => hay.includes(w))) out[h.kind].push(h);
+    return out;
+  }, [indexed, typed]);
 
   const run = (fn: () => void) => () => {
     onClose();
@@ -97,9 +117,9 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
         className="top-[max(0.75rem,8dvh)] flex max-h-[min(34rem,calc(100dvh-1.5rem))] translate-y-0 flex-col gap-0 overflow-hidden rounded-2xl bg-card p-0 sm:max-w-[600px]"
       >
         <DialogTitle className="sr-only">Meklēt</DialogTitle>
-        <DialogDescription className="sr-only">Lapas, mācību priekšmeti, vēstules, pārbaudes darbi un darbības</DialogDescription>
+        <DialogDescription className="sr-only">Lapas, mācību priekšmeti, vēstules, mājasdarbi, stundu tēmas, pārbaudes darbi un darbības</DialogDescription>
         <Command filter={filter} loop className="min-h-0 bg-card **:data-[slot=command-input-wrapper]:h-14 **:data-[slot=command-input-wrapper]:gap-3 **:data-[slot=command-input-wrapper]:px-4">
-          <CommandInput value={q} onValueChange={setQ} placeholder="Meklēt lapas, priekšmetus, vēstules" className="h-12 text-base" />
+          <CommandInput value={q} onValueChange={setQ} placeholder="Meklēt mājasdarbus, tēmas, vēstules" className="h-12 text-base" />
           <CommandList className="max-h-none flex-1 p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
             <CommandEmpty className="py-10 text-center text-sm text-muted-foreground">Nekas netika atrasts.</CommandEmpty>
 
@@ -127,6 +147,19 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
               </Group>
             )}
 
+            {(["homework", "topic"] as const).map(
+              (kind) =>
+                long &&
+                found[kind].length > 0 && (
+                  <Group key={kind} title={kind === "homework" ? "Mājasdarbi" : "Stundu tēmas"}>
+                    {found[kind].map((h) =>
+                      item(h.key, h.text, go(h.to), kind === "homework" ? <BookCheck aria-hidden /> : <NotebookText aria-hidden />, h.subject, `${dayMonthShort(h.date)}, ${h.subject}`),
+                    )}
+                  </Group>
+                ),
+            )}
+            {long && diary.pending && <p className="px-3 py-3 text-sm text-muted-foreground" role="status">Meklē dienasgrāmatā…</p>}
+
             <Group title="Darbības">
               {item("act:week.next", "Nākamā nedēļa", week(1), <CalendarArrowDown aria-hidden />, "dienasgrāmata")}
               {item("act:week.prev", "Iepriekšējā nedēļa", week(-1), <CalendarArrowUp aria-hidden />, "dienasgrāmata")}
@@ -135,6 +168,7 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
               {item("act:dark", "Tumšā tēma", theme(a.dark), <Moon aria-hidden />, "izskats režīms nakts")}
               {item("act:auto", "Tēma pēc sistēmas", theme("auto"), <SunMoon aria-hidden />, "izskats režīms automātiski")}
             </Group>
+            {long && <Group title="Vairāk">{item("more:mail", `Meklēt „${q.trim()}” visās vēstulēs`, go(`/mail?q=${encodeURIComponent(q.trim())}`), <Search aria-hidden />)}</Group>}
           </CommandList>
         </Command>
       </DialogContent>

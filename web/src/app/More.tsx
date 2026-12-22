@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { defaultPeriod, flatten, usePeriods, useStats } from "../features/attendance/data";
 import { daysFromToday, untilLabel, useSchedule } from "../features/tests/data";
 import { plural } from "../lib/format";
+import { useHasNews } from "../features/news/data";
 import { useUser } from "../lib/queries";
 import { Page } from "../ui/Page";
 import { icons } from "./icons";
@@ -15,6 +16,7 @@ import { intent, preloadRoute } from "./preload";
 export default function More() {
   const qc = useQueryClient();
   const notes = useNotes();
+  const hasNews = useHasNews();
   return (
     <Page title="Vairāk">
       <button
@@ -26,7 +28,7 @@ export default function More() {
         <span>Meklēt</span>
       </button>
       <ul className="overflow-hidden rounded-xl bg-card ring-1 ring-border">
-        {NAV.filter((n) => !n.tab).map((n) => (
+        {NAV.filter((n) => !n.tab && (!n.optional || hasNews)).map((n) => (
           <li key={n.to} className="border-b last:border-b-0">
             <Link to={n.to} {...intent(() => preloadRoute(qc, n.to))} className="flex min-h-16 items-center gap-3.5 px-4 py-2.5 hover:bg-accent focus-visible:-outline-offset-2">
               <span className="text-muted-foreground">{icons[n.icon]}</span>
@@ -64,6 +66,7 @@ function useNotes(): Record<string, string | undefined> {
       (!missed.length
         ? `Kavējumu ${where} nav`
         : `${plural(missed.length, "kavēta stunda", "kavētas stundas")}${unjustified ? `, ${unjustified} ${unjustified % 10 === 1 && unjustified % 100 !== 11 ? "neattaisnota" : "neattaisnotas"}` : ` ${where}`}`),
+    "/news": "Ziņas, aptaujas un videotikšanās",
     "/profile": u && `${u.firstName} ${u.lastName}, ${u.class.name} klase`,
   };
 }

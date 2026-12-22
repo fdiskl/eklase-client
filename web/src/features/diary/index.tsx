@@ -10,9 +10,11 @@ import { Empty, ErrorState, Loading } from "../../ui/States";
 import { GradeSheet } from "../grades/GradeSheet";
 import { hasContent, realLessons, weekdayAbbr, useTestSchedules, usePrefetchAround, useWeek } from "./data";
 import { DayExtras } from "./DayExtras";
+import { DiaryMenu } from "./DiaryMenu";
 import { DayLessons } from "./DayLessons";
+import { parseLessonParam } from "./link";
 import { LessonSheet } from "./LessonSheet";
-import { homeworkByDue, useNow, type DueTask } from "./plan";
+import { homeworkByDue, openRun, useNow, type DueTask } from "./plan";
 import type { DiaryDay, OpenLesson } from "./types";
 import { useMedia } from "@/lib/useMedia";
 import { WeekGrid, type WeekMode } from "./WeekGrid";
@@ -79,6 +81,20 @@ export default function Diary() {
     } else goTo(thisMonday, monday < thisMonday ? "next" : "prev", todayIdx);
   };
 
+  // ?l= (see link.ts): open that lesson once its week is here, then drop it from the address.
+  const wanted = params.get("l");
+  useEffect(() => {
+    if (!wanted || !q.data) return;
+    const w = parseLessonParam(wanted);
+    const day = w && q.data.find((d) => d.date.slice(0, 10) === w.date);
+    const same = day ? realLessons(day).filter((l) => l.lessonNumber === w?.n) : [];
+    const lesson = same.find((l) => l.classJournalName === w?.subject) ?? same[0];
+    if (day) setDayIdx(weekdayIndex(parseDate(day.date)));
+    if (day && lesson) setOpen(openRun([lesson], day.date, schedule, due));
+    setParams((p) => (p.delete("l"), p), { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wanted, q.data]);
+
   const friday = addDays(monday, 4);
   const range =
     monday.getMonth() === friday.getMonth() ? `${monday.getDate()}.–${dayMonth(friday)}` : `${dayMonthShort(monday)} – ${dayMonthShort(friday)}`;
@@ -142,6 +158,7 @@ export default function Diary() {
           <Button variant="icon" className="size-11" aria-label="Nākamā nedēļa" onClick={nextWeek}>
             <Chevron />
           </Button>
+          {desktop && <DiaryMenu monday={monday} days={q.data} schedule={schedule} />}
         </nav>
       }
     >
@@ -152,11 +169,14 @@ export default function Diary() {
             {rangeText}
             <ChevronDown aria-hidden size={16} />
           </WeekPicker>
-          {!onToday && (
-            <Button className="h-9 px-3 pointer-coarse:relative pointer-coarse:after:absolute pointer-coarse:after:-inset-1" onClick={goToday}>
-              Šodien
-            </Button>
-          )}
+          <span className="-mr-3 flex items-center gap-1">
+            {!onToday && (
+              <Button className="h-9 px-3 pointer-coarse:relative pointer-coarse:after:absolute pointer-coarse:after:-inset-1" onClick={goToday}>
+                Šodien
+              </Button>
+            )}
+            <DiaryMenu monday={monday} days={q.data} schedule={schedule} />
+          </span>
         </div>
       )}
       {q.isError ? (

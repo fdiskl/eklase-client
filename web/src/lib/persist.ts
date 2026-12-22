@@ -4,6 +4,7 @@
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
 import type { PersistQueryClientOptions } from "@tanstack/react-query-persist-client";
 import { del, get, set } from "idb-keyval";
+import { forgetChanges } from "./changes";
 
 const KEY = "ek.cache";
 
@@ -27,4 +28,7 @@ export const persistOptions: Omit<PersistQueryClientOptions, "queryClient"> = {
 };
 
 /** Delete the stored cache (logout, expired session). */
-export const forgetCache = () => del(KEY).catch(() => {});
+export const forgetCache = () => {
+  forgetChanges();
+  return del(KEY).catch(() => {});
+};

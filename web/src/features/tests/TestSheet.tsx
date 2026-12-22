@@ -13,6 +13,7 @@ import { gradeClass } from "../grades/shared";
 import { ClassChart } from "../grades/ClassChart";
 import { scaleOf } from "../grades/stats";
 import { TestQuestions, TestResults } from "../grades/TestReportView";
+import { StudyPlan } from "./StudyPlan";
 import type { EvaluationDetail, PastTest, TestReport, UpcomingTest } from "./types";
 
 /** Details of an upcoming or a past test. */
@@ -69,6 +70,7 @@ function UpcomingDetail({ t }: { t: UpcomingTest }) {
   return (
     <>
       <Topic text={t.description} missing="Skolotājs tēmu nav norādījis." />
+      <StudyPlan key={t.key} t={t} />
       {!!facts.length && <Facts items={facts} />}
       {t.lastModification && (
         <p className="text-sm text-muted-foreground">

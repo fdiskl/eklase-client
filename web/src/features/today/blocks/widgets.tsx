@@ -4,6 +4,9 @@ import { ListTodo, Plus, StickyNote, X } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { cn } from "@/lib/utils";
 import { Checkbox } from "@/components/ui/checkbox";
+import { parseDate } from "../../../lib/format";
+import { Mark } from "../../../ui/Controls";
+import { daysFrom, dueLabel } from "../../diary/plan";
 import type { BlockDef, BlockProps } from "../layout/types";
 import { Module } from "../Module";
 import { NOTE_MAX, TODO_TEXT_MAX, useNote, useTodos, type TodoItem } from "../widgets";
@@ -92,6 +95,7 @@ function TodoRow({ item, compact, onToggle, onRename, onRemove }: { item: TodoIt
           onBlur={save}
         />
       )}
+      {item.due && draft === null && <Due day={item.due} done={item.done} />}
       <button
         type="button"
         aria-label={`Dzēst: ${item.text}`}
@@ -104,12 +108,20 @@ function TodoRow({ item, compact, onToggle, onRename, onRemove }: { item: TodoIt
   );
 }
 
+/** When a planned item is for; marked when that's today or already past. */
+function Due({ day, done }: { day: string; done: boolean }) {
+  const date = parseDate(`${day}T00:00:00`);
+  const label = dueLabel(date);
+  return <span className="shrink-0 text-sm text-muted-foreground">{!done && daysFrom(date) <= 0 ? <Mark>{label}</Mark> : label}</span>;
+}
+
 function Todo({ block, opt }: BlockProps) {
   const { items, full, add, toggle, rename, remove, clearDone } = useTodos(block.id);
   const [text, setText] = useState("");
   const compact = block.variant === "compact";
   const hideDone = opt<boolean>("hideDone");
-  const open = items.filter((x) => !x.done);
+  // Planned ones first, by day; the rest as added.
+  const open = items.filter((x) => !x.done).sort((a, b) => (a.due ?? "9").localeCompare(b.due ?? "9"));
   const done = items.filter((x) => x.done);
   // Open ones first; done ones sink to the bottom (or are hidden).
   const shown = hideDone ? open : [...open, ...done];

@@ -10,6 +10,7 @@ import { Rich } from "../../ui/Rich";
 import { Modal } from "../../ui/Modal";
 import type { Attachment } from "../../lib/types";
 import { useGradeParam, useGradePreload } from "../grades/GradeSheet";
+import { Answers } from "./Answers";
 import { eventsOf, eventUrl, isNoLesson } from "./data";
 import { eventSource } from "./LessonCard";
 import { dueLabel } from "./plan";
@@ -150,6 +151,7 @@ function LessonDetail({ lesson: l, date, test, scheduled, homework: hw }: OpenLe
                   <Quiet>
                     Uzdeva {h.authorName}, {stamp(h.timeCreated)}
                   </Quiet>
+                  {h.areAnswersEnabled && <Answers h={h} />}
                 </li>
               );
             })}

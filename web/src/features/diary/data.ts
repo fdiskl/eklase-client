@@ -129,6 +129,12 @@ export const isTestLesson = (l: Lesson, scheduled?: ScheduledTest) =>
   !!l.scheduledTests?.length ||
   (l.evaluations ?? []).some((e) => e.lesson?.isTest);
 
+/** "311. kab.", or a named room as it is ("Sporta zāle"). */
+export const roomLabel = (l: Lesson) => {
+  const r = l.roomNumber?.trim();
+  return r && /^\d+\S*$/.test(r) ? `${r.replace(/\.$/, "")}. kab.` : r || undefined;
+};
+
 /** "pirmdien", "otrdien" … (when-form of the weekday). */
 export function weekdayWhen(d: Date) {
   return ["svētdien", "pirmdien", "otrdien", "trešdien", "ceturtdien", "piektdien", "sestdien"][d.getDay()];

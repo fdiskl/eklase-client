@@ -12,7 +12,7 @@ export interface ShortcutAction {
 }
 
 export const ACTIONS: ShortcutAction[] = [
-  ...NAV.map((n, i) => ({ id: `go:${n.to}`, label: n.label, group: "Lapas", key: String(i + 1) })),
+  ...NAV.map((n, i) => ({ id: `go:${n.to}`, label: n.label, group: "Lapas", key: n.key ?? String(i + 1) })),
   { id: "week.prev", label: "Iepriekšējā nedēļa", group: "Dienasgrāmata", key: "ArrowLeft" },
   { id: "week.next", label: "Nākamā nedēļa", group: "Dienasgrāmata", key: "ArrowRight" },
   { id: "week.today", label: "Šodiena", group: "Dienasgrāmata", key: "t" },

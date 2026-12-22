@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import App from "./app/App";
 import { preloadLanding } from "./app/Login";
 import { preloadChunk } from "./app/preload";
+import "./lib/install";
 import { persistOptions } from "./lib/persist";
 import { queryClient } from "./lib/queries";
 import { initTelegram } from "./lib/telegram";
