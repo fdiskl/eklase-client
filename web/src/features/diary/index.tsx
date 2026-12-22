@@ -232,7 +232,7 @@ function DesktopWeek({ days, schedule, due, onOpen, onNotes, now, mode }: WeekPr
   return shown.some((d) => realLessons(d).length) ? (
     <WeekGrid days={shown} schedule={schedule} due={due} onOpen={onOpen} onNotes={onNotes} now={now} mode={mode} />
   ) : (
-    <Empty title={shown.some((d) => d.isEmptyDay || d.lessons?.length) ? "Šonedēļ ir brīvdienas." : "Šai nedēļai stundas nav ierakstītas."} hint="Pārej uz citu nedēļu ar bultiņām augšā.">
+    <Empty title={shown.some((d) => d.isEmptyDay || d.lessons?.length) ? "Šonedēļ ir brīvdienas." : "Šai nedēļai stundas nav ierakstītas."}>
       {shown.map((d) => (
         <DayExtras key={d.date} day={d} />
       ))}

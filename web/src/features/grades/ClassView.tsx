@@ -45,7 +45,7 @@ export function ClassView({ rows, ratings, pending, scale, setScale, onOpen }: {
             Visi priekšmeti kopā
           </h3>
         )}
-        {plain && <p className="text-xs text-muted-foreground">Salīdzinātas parastās vidējās, ne svērtās.</p>}
+        {plain && <p className="text-xs text-muted-foreground">Pēc parastās vidējās.</p>}
       </div>
       {setScale && (
         <span className="shrink-0">
@@ -104,7 +104,6 @@ export function ClassView({ rows, ratings, pending, scale, setScale, onOpen }: {
               <span aria-hidden className="h-3.5 w-1 rounded-full bg-foreground" />
               klases vidējā
             </span>
-            <span>Labajā pusē: starpība ar klasi un {said("tava", "bērna")} vieta.</span>
           </p>
         </section>
       )}

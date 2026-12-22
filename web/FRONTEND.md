@@ -123,7 +123,8 @@ carry the colour and everything else stays quiet.
   test); under 9rem wide the markers go below a one-line name.
 - Motion only in response to the user (the landing page is the exception: it has entrances on load and on scroll, all
   in the last part of `Landing.module.css`, none with reduced motion). Mobile first (390px), desktop ≥900px with left rail. Touch targets ≥ 44px on touch.
-- Copy is Latvian, plain and specific.
+- Copy is Latvian, plain and specific. No captions that restate the title, the control or the chart; keep a line only when it
+  says something the screen doesn't (limits, privacy, errors, why two numbers differ).
 
 ## Telegram Mini App
 The same build runs inside Telegram (`src/lib/telegram.ts`). A launch from Telegram (`#tgWebApp…` in the URL) loads

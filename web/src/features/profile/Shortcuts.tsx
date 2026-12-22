@@ -49,7 +49,7 @@ export function ShortcutsSetting({ open, onOpen, onClose }: { open: boolean; onO
         open={open}
         onClose={close}
         title="Īsinājumtaustiņi"
-        description="Izvēlies darbību un nospied jauno taustiņu. Backspace to izslēdz, Esc atceļ. Iestatījumi glabājas tikai šajā ierīcē."
+        description="Backspace taustiņu izslēdz, Esc atceļ. Glabājas tikai šajā ierīcē."
         footer={
           changed && (
             <Button variant="ghost" onClick={() => (setRecording(null), resetBindings())}>

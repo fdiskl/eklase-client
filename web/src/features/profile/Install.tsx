@@ -12,7 +12,7 @@ export function InstallSetting({ open, onOpen, onClose }: { open: boolean; onOpe
       <Group title="Lietotne">
         <SettingRow icon={MonitorSmartphone} label="Pievienot sākuma ekrānam" onClick={() => (state === "ready" ? void install() : onOpen())} />
       </Group>
-      <Modal open={open} onClose={onClose} title="Pievienot sākuma ekrānam" description="Noteklase atvērsies kā atsevišķa lietotne, bez pārlūka joslām." size="sm">
+      <Modal open={open} onClose={onClose} title="Pievienot sākuma ekrānam" size="sm">
         {isApple() ? (
           <ol className="grid list-decimal gap-3 pl-5">
             <li>

@@ -57,10 +57,7 @@ export function Calculator({ subject, grades, weights, weightsPending }: { /** D
         <p className="text-muted-foreground">Neizdevās ielādēt atzīmju svarus, tāpēc svērto vidējo nevar aprēķināt. Pamēģini vēlāk vai izvēlies parasto vidējo.</p>
       )}
       <p className="text-sm text-muted-foreground">
-        {mode === "weighted"
-          ? "Svērtā vidējā, kā to rēķina E-klase: katra atzīme skaitās ar savu svaru (svars × atzīme, dalīts ar svaru summu). Atzīmes bez svara un procentu vērtējumi tajā neskaitās."
-          : `Parastā vidējā no atzīmēm, bez procentu vērtējumiem.${hasWeighted ? " Atzīmju svari šeit netiek ņemti vērā." : ""}`}{" "}
-        Skolai nekas netiek nosūtīts.
+        {mode === "weighted" ? "Atzīmes bez svara un procenti neskaitās." : "Procenti neskaitās."}
       </p>
     </div>
   );
@@ -97,10 +94,9 @@ function Body({ mode, known, subject }: { mode: Mode; known: Item[]; /** Null wh
 
       {weighted && (
         <section aria-labelledby="calc-weight">
-          <h3 id="calc-weight" className="mb-1 font-semibold">
+          <h3 id="calc-weight" className="mb-2.5 font-semibold">
             Nākamā darba svars
           </h3>
-          <p className="mb-2.5 text-sm text-muted-foreground">Ar šo svaru tiek pievienotas atzīmes un rēķināts, ko vajag.</p>
           <div className="flex flex-wrap items-center gap-1.5">
             {usedWeights.map((w) => (
               <Button key={w} type="button" variant={w === weight ? "default" : "outline"} size="sm" aria-pressed={w === weight} onClick={() => setWeight(w)} className="tabular-nums pointer-coarse:h-11">
@@ -187,7 +183,6 @@ function Body({ mode, known, subject }: { mode: Mode; known: Item[]; /** Null wh
               </Button>
             ))}
         </div>
-        {saved != null && <p className="mt-2 text-sm text-muted-foreground">Saglabātais mērķis {fmtAvg(saved, "numeric")} redzams arī Atzīmju sarakstā.</p>}
         <Answer items={items} target={goal} w={weighted ? weight : 1} weighted={weighted} />
       </section>
     </>

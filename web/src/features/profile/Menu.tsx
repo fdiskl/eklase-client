@@ -23,7 +23,7 @@ export function MenuSetting({ open, onOpen, onClose }: { open: boolean; onOpen: 
   return (
     <>
       <SettingRow icon={PanelLeft} label="Izvēlne" value={changed ? "Pielāgota" : "Sākotnējā"} onClick={onOpen} />
-      <Modal open={open} onClose={onClose} title="Izvēlne" description="Sakārto sadaļas un paslēp tās, ko nelieto. Telefonā pirmās četras ir joslā apakšā, pārējās zem “Vairāk”." footer={changed && <Button onClick={resetNav}>Atjaunot sākotnējo</Button>}>
+      <Modal open={open} onClose={onClose} title="Izvēlne" footer={changed && <Button onClick={resetNav}>Atjaunot sākotnējo</Button>}>
         <div className="grid gap-6">
           <ul className="-mx-2">
             {all.map((n, i) => {
@@ -64,7 +64,7 @@ export function MenuSetting({ open, onOpen, onClose }: { open: boolean; onOpen: 
             </select>
           </label>
           <div className="max-[899px]:hidden">
-            <Switch checked={compact} onChange={(v) => setNav({ compact: v })} label="Tikai ikonas" hint="Šaura izvēlne bez nosaukumiem, vairāk vietas lapai." />
+            <Switch checked={compact} onChange={(v) => setNav({ compact: v })} label="Tikai ikonas" />
           </div>
         </div>
       </Modal>

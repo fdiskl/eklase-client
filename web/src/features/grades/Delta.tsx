@@ -1,5 +1,3 @@
-import { useState } from "react";
-import { CircleHelp } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Scale } from "./data";
 import { diffOf, fmtAvg, fmtDiff } from "./format";
@@ -18,19 +16,11 @@ export function Delta({ from, to, scale, className }: { from: number; to: number
 }
 
 /** One average with the class next to it. */
-export function Figure({ label, value, scale, klass, change, note, big, fold }: { label: string; value: number; scale: Scale; klass?: number; /** How it moved lately: the earlier value and over how many days. */ change?: { from: number; to: number; days: number }; note?: string; big?: boolean; /** On phones the note opens from a help button by the label. */ fold?: boolean }) {
-  const [open, setOpen] = useState(false);
+export function Figure({ label, value, scale, klass, change, note, big }: { label: string; value: number; scale: Scale; klass?: number; /** How it moved lately: the earlier value and over how many days. */ change?: { from: number; to: number; days: number }; note?: string; big?: boolean }) {
   const line = "mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground max-md:gap-x-1.5 max-md:text-xs";
   return (
     <div className="min-w-0">
-      <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-        {label}
-        {fold && note && (
-          <button type="button" aria-expanded={open} aria-label="Kā to rēķina" onClick={() => setOpen((o) => !o)} className="relative shrink-0 rounded-full after:absolute after:-inset-3.5 md:hidden">
-            <CircleHelp aria-hidden size={16} />
-          </button>
-        )}
-      </p>
+      <p className="text-sm text-muted-foreground">{label}</p>
       <p className={cn("font-bold tracking-tight tabular-nums", big ? "mt-1.5 mb-1 text-[length:min(var(--t-2xl),12vw)] md:text-[length:var(--t-2xl)] leading-none max-md:mt-1" : "text-2xl leading-tight")}>{fmtAvg(value, scale)}</p>
       {klass != null && (
         <p className={line}>
@@ -47,7 +37,7 @@ export function Figure({ label, value, scale, klass, change, note, big, fold }: 
           <Delta from={change.from} to={change.to} scale={scale} />
         </p>
       )}
-      {note && <p className={cn("mt-0.5 text-sm text-muted-foreground max-md:text-xs", fold && !open && "max-md:hidden")}>{note}</p>}
+      {note && <p className="mt-0.5 text-sm text-muted-foreground max-md:text-xs">{note}</p>}
     </div>
   );
 }

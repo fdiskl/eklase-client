@@ -66,7 +66,7 @@ export default function Attendance() {
       {parent && <Applications onOpen={(id) => set("app", String(id))} />}
       <Query q={periods} lines={2}>
         {(ps) => {
-          if (!ps.length) return <Empty title="Mācību gads vēl nav sācies." hint="Kavējumi parādīsies, kad sāksies pirmais semestris." />;
+          if (!ps.length) return <Empty title="Mācību gads vēl nav sācies." />;
           const period = ps.find((p) => p.name === params.get("p")) ?? defaultPeriod(ps)!;
           return (
             <>
@@ -122,7 +122,7 @@ function PeriodView({ period, open }: { period: StudyPeriod; open: Open }) {
         <Section title="Attaisnojumi" count={excuses.data?.length || undefined}>
           <Query q={excuses} lines={2}>
             {(xs) =>
-              xs.length ? <Excuses xs={xs} open={open} /> : <p className="py-3 text-muted-foreground">Šajā periodā nav reģistrētu attaisnojumu. {said("Tos ieraksta vecāki vai klases audzinātājs.", "Tos ieraksta klases audzinātājs, arī pēc tava pieteikuma.")}</p>
+              xs.length ? <Excuses xs={xs} open={open} /> : <p className="py-3 text-muted-foreground">Šajā periodā nav reģistrētu attaisnojumu.</p>
             }
           </Query>
         </Section>
@@ -204,7 +204,6 @@ function Days({ stats, period, open }: { stats: AttendanceStats; period: StudyPe
       <Section title="Pa dienām">
         <div className="pt-3">
           <Calendar period={period} absences={all} onDay={(d) => open.set("day", d)} />
-          <p className="mt-4 text-sm text-muted-foreground">Jo augstāka josla zem datuma, jo vairāk stundu tajā dienā kavētas. Krāsa rāda iemeslu.</p>
         </div>
       </Section>
       <Modal open={items.length > 0} onClose={() => open.set("day", null)} title={open.day && fullDate(open.day)} description={items.length > 0 && `Kavētas ${lessons(items.length)}.`}>

@@ -2,8 +2,8 @@ import type { FolderType } from "./types";
 
 /** URL slug (?f=) ↔ API folder type, with plainer Latvian labels than the API's. */
 export const FOLDERS: { slug: string; type: FolderType; label: string; empty: string; hint?: string }[] = [
-  { slug: "inbox", type: "standardType_fmft_inbox", label: "Iesūtne", empty: "Iesūtne ir tukša.", hint: "Skolotāju un klasesbiedru vēstules parādīsies šeit." },
-  { slug: "unread", type: "standardType_fmft_unread", label: "Nelasītās", empty: "Nav nelasītu vēstuļu.", hint: "Visas vēstules ir izlasītas." },
+  { slug: "inbox", type: "standardType_fmft_inbox", label: "Iesūtne", empty: "Iesūtne ir tukša." },
+  { slug: "unread", type: "standardType_fmft_unread", label: "Nelasītās", empty: "Nav nelasītu vēstuļu." },
   { slug: "important", type: "standardType_fmft_followUp", label: "Svarīgās", empty: "Nav svarīgu vēstuļu.", hint: "Vēstules kā svarīgas var atzīmēt e-klase.lv." },
   { slug: "sent", type: "standardType_fmft_sent", label: "Nosūtītās", empty: "Nav nosūtītu vēstuļu." },
   { slug: "drafts", type: "standardType_fmft_drafts", label: "Melnraksti", empty: "Nav melnrakstu." },

@@ -116,7 +116,6 @@ export function StudyPlan({ t }: { t: UpcomingTest }) {
         </>
       ) : (
         <>
-          <p className="mb-2.5 text-muted-foreground">Sadali mācīšanos pa dienām līdz pārbaudes darbam.</p>
           <Button className="pointer-coarse:h-11" onClick={() => setSteps(suggest(days))}>
             <ListPlus aria-hidden /> Sastādīt plānu
           </Button>
