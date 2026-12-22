@@ -1,9 +1,10 @@
 // Subject colours: every subject gets a stable colour from the palette (--s-0 … --s-11), used on every screen.
-// Users can override a subject's colour in Profile; overrides live in localStorage.
-import { useSyncExternalStore, type CSSProperties } from "react";
+// In Profile a subject can be given another palette colour, any colour at all, and an emoji shown instead of its dot;
+// those choices follow the account (the automatic ones stay on the device).
+import type { CSSProperties } from "react";
+import { store } from "./store";
 
 export const PALETTE_SIZE = 12;
-const KEY = "ek.subjectColors";
 
 /** Normalise subject names so "Matemātika I/II" and "Matemātika I" share a colour, and so do the
  *  diary's classJournalName and the grades' disciplineName. */
@@ -23,26 +24,33 @@ function hash(s: string) {
   return h >>> 0;
 }
 
-type Overrides = Record<string, number>;
-let overrides: Overrides = load();
-const listeners = new Set<() => void>();
+/** Palette index, or a colour of the user's own ("#rrggbb"). */
+export type SubjectColor = number | string;
+const colors = store<Record<string, SubjectColor>>("ek.subjectColors", {}, { sync: true });
+const icons = store<Record<string, string>>("ek.subjectIcons", {}, { sync: true });
 
-// People's avatars used to take slots in these maps (as "person <name>" keys); those entries are dropped on load.
-function read(key: string): Overrides {
-  const all: Overrides = JSON.parse(localStorage.getItem(key) ?? "{}");
+const isColor = (v: unknown): v is SubjectColor => (typeof v === "number" ? Number.isInteger(v) && v >= 0 && v < PALETTE_SIZE : typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v));
+
+/** The user's own choice for a subject, if any. */
+export function subjectOverride(name: string): SubjectColor | undefined {
+  const v = colors.get()?.[subjectKey(name)];
+  return isColor(v) ? v : undefined;
+}
+
+/** The subject's emoji, or "". */
+export function subjectIcon(name: string): string {
+  const v = icons.get()?.[subjectKey(name)];
+  return typeof v === "string" ? v.slice(0, 32) : "";
+}
+
+// People's avatars used to take slots in the automatic map (as "person <name>" keys); those entries are dropped on load.
+function read(key: string): Record<string, number> {
+  const all: Record<string, number> = JSON.parse(localStorage.getItem(key) ?? "{}");
   const kept = Object.entries(all).filter(([k]) => !k.startsWith("person "));
   if (kept.length === Object.keys(all).length) return all;
   const clean = Object.fromEntries(kept);
   localStorage.setItem(key, JSON.stringify(clean));
   return clean;
-}
-
-function load(): Overrides {
-  try {
-    return read(KEY);
-  } catch {
-    return {};
-  }
 }
 
 // Automatic assignments: each new subject gets the least-used colour (starting from its hash), and the
@@ -78,14 +86,14 @@ function autoIndex(k: string): number {
   return best;
 }
 
-/** Palette index for a subject. */
-export function subjectIndex(name: string): number {
-  const k = subjectKey(name);
-  return overrides[k] ?? autoIndex(k);
-}
+/** The colour in use: a palette index, or the user's own colour. */
+export const subjectChoice = (name: string): SubjectColor => subjectOverride(name) ?? autoIndex(subjectKey(name));
 
 /** CSS colour for a subject, e.g. for inline SVG. */
-export const subjectColor = (name: string) => `var(--s-${subjectIndex(name)})`;
+export function subjectColor(name: string): string {
+  const c = subjectChoice(name);
+  return typeof c === "string" ? c : `var(--s-${c})`;
+}
 
 /** Inline style that sets `--subj` for a subtree; CSS uses `var(--subj)` for stripes, dots and tints. */
 export const subjectStyle = (name: string): CSSProperties => ({ "--subj": subjectColor(name) }) as CSSProperties;
@@ -93,19 +101,16 @@ export const subjectStyle = (name: string): CSSProperties => ({ "--subj": subjec
 /** `--subj` for a person: from the name alone, so people never take a subject's place in the automatic colours. */
 export const personStyle = (name: string): CSSProperties => ({ "--subj": `var(--s-${hash(name) % PALETTE_SIZE})` }) as CSSProperties;
 
-export function setSubjectColor(name: string, index: number | null) {
-  const k = subjectKey(name);
-  overrides = { ...overrides };
-  if (index === null) delete overrides[k];
-  else overrides[k] = index;
-  localStorage.setItem(KEY, JSON.stringify(overrides));
-  listeners.forEach((l) => l());
+/** The map with one subject's entry set, or removed (null / ""). */
+function withEntry<T>(map: Record<string, T> | null, name: string, v: T | null): Record<string, T> {
+  const { [subjectKey(name)]: _, ...rest } = map ?? {};
+  return v === null || v === "" ? rest : { ...rest, [subjectKey(name)]: v };
 }
+export const setSubjectColor = (name: string, c: SubjectColor | null) => colors.set(withEntry(colors.get(), name, c));
+export const setSubjectIcon = (name: string, icon: string) => icons.set(withEntry(icons.get(), name, icon));
 
-/** Re-render when colours change (use in any component that shows subject colours via subjectStyle). */
+/** Re-render when colours or icons change (use in any component that shows subject colours via subjectStyle). */
 export function useSubjectColors() {
-  return useSyncExternalStore(
-    (l) => (listeners.add(l), () => listeners.delete(l)),
-    () => overrides,
-  );
+  colors.use();
+  icons.use();
 }

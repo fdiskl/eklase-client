@@ -2,6 +2,7 @@ import { cn } from "@/lib/utils";
 import { parseDate, sameDay } from "../../lib/format";
 import { useBells, useHomeworkDone } from "../../lib/local";
 import { subjectStyle, useSubjectColors } from "../../lib/subjects";
+import { SubjectDot, SubjectIcon } from "../../ui/Card";
 import { Mark } from "../../ui/Controls";
 import { Markers } from "../diary/Markers";
 import { dayTitle, dueKey, duration, minOf, openRun, orderedLessons, runState, runTimes, singles, tintOf, toMin, type DueTask, type LessonState } from "../diary/plan";
@@ -67,7 +68,7 @@ export function NowNext({ day, schedule, due, onOpen, now, variant = "cards" }: 
           <button key={label} type="button" style={subjectStyle(l.classJournalName)} className="-mx-2 flex min-h-12 w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-accent" onClick={() => onOpen(o)}>
             <span className="w-20 shrink-0 text-sm font-semibold text-muted-foreground">{label}</span>
             <span aria-hidden className="h-5 w-1 shrink-0 rounded-full bg-(--subj)" />
-            <span className="min-w-0 flex-1 truncate font-semibold">{l.classJournalName}</span>
+            <span className="min-w-0 flex-1 truncate font-semibold"><SubjectIcon name={l.classJournalName} />{l.classJournalName}</span>
             {room && <span className="shrink-0 text-sm text-muted-foreground">kab. {room}</span>}
             {when && <span className="shrink-0 text-sm tabular-nums">{urgent ? <Mark>{when}</Mark> : <span className="text-muted-foreground">{when}</span>}</span>}
           </button>
@@ -85,7 +86,7 @@ export function NowNext({ day, schedule, due, onOpen, now, variant = "cards" }: 
             {first.when && <span className="text-lg font-semibold tabular-nums">{first.urgent ? <Mark>{first.when}</Mark> : first.when}</span>}
           </span>
           <span className="flex items-start gap-3">
-            <span className="min-w-0 flex-1 text-[1.75rem] leading-tight font-bold wrap-anywhere min-[600px]:text-[2.25rem]">{first.l.classJournalName}</span>
+            <span className="min-w-0 flex-1 text-[1.75rem] leading-tight font-bold wrap-anywhere min-[600px]:text-[2.25rem]"><SubjectIcon name={first.l.classJournalName} />{first.l.classJournalName}</span>
             <Markers subject={first.l.classJournalName} homework={first.homework} test={first.o.test} evaluations={[]} />
           </span>
           {first.meta && <span className="text-muted-foreground tabular-nums">{first.meta}</span>}
@@ -98,7 +99,7 @@ export function NowNext({ day, schedule, due, onOpen, now, variant = "cards" }: 
         {rest.map(({ label, when, o, l, meta }) => (
           <button key={label} type="button" style={subjectStyle(l.classJournalName)} className="flex items-center gap-3 rounded-xl px-5 py-3 text-left ring-1 ring-border hover:bg-accent" onClick={() => onOpen(o)}>
             <span className="text-sm font-semibold text-muted-foreground">{label}</span>
-            <span aria-hidden className="size-2.5 shrink-0 rounded-full bg-(--subj)" />
+            <SubjectDot name={l.classJournalName} />
             <span className="min-w-0 flex-1 truncate font-semibold">{l.classJournalName}</span>
             <span className="shrink-0 text-sm text-muted-foreground tabular-nums">{when ?? meta}</span>
           </button>
@@ -116,7 +117,7 @@ export function NowNext({ day, schedule, due, onOpen, now, variant = "cards" }: 
             {when && (urgent ? <Mark>{when}</Mark> : <span className="text-muted-foreground tabular-nums">{when}</span>)}
           </span>
           <span className="flex items-start gap-2">
-            <span className="line-clamp-2 min-w-0 flex-1 text-[1.0625rem] leading-snug font-semibold wrap-anywhere">{l.classJournalName}</span>
+            <span className="line-clamp-2 min-w-0 flex-1 text-[1.0625rem] leading-snug font-semibold wrap-anywhere"><SubjectIcon name={l.classJournalName} />{l.classJournalName}</span>
             <Markers subject={l.classJournalName} homework={homework} test={o.test} evaluations={[]} />
           </span>
           {meta && <span className="text-sm text-muted-foreground tabular-nums">{meta}</span>}

@@ -1,19 +1,20 @@
 import { FileViewer } from "../ui/FileViewer";
 import { useQueryClient } from "@tanstack/react-query";
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { NavLink, Outlet, ScrollRestoration, useLocation, useNavigate, type Location } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Search } from "lucide-react";
 import { useFolderIds } from "../features/mail/queries";
-import { useHasNews } from "../features/news/data";
 import { ek, setProfile } from "../lib/api";
 import type { ProfilesByYear } from "../features/profile/types";
 import { plural } from "../lib/format";
+import { useMe } from "../lib/me";
 import { useUser } from "../lib/queries";
 import { FocusWatcher } from "./FocusWatcher";
+import { Avatar } from "../ui/Avatar";
 import { icons } from "./icons";
-import { NAV } from "./nav";
+import { isAt, NAV, splitTabs, useNav } from "./nav";
 import { intent, preloadRoute } from "./preload";
 import { bindings, useShortcutOverrides, useShortcuts } from "./shortcuts";
 import { Keys, ShortcutsHelp } from "./ShortcutsHelp";
@@ -30,7 +31,7 @@ function toTop(to: string, l: Location) {
   return (e: React.MouseEvent) => {
     if (l.pathname !== to || l.search || l.hash || window.scrollY === 0) return;
     e.preventDefault();
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches || "still" in document.documentElement.dataset;
     window.scrollTo({ top: 0, behavior: still ? "auto" : "smooth" });
   };
 }
@@ -52,15 +53,21 @@ export function Shell() {
   const location = useLocation();
   const { pathname } = location;
   const unread = useFolderIds("standardType_fmft_unread").data?.length ?? 0;
-  const moreActive = !NAV.some((n) => n.tab && (n.to === "/" ? pathname === "/" : pathname.startsWith(n.to)));
-  const hasNews = useHasNews();
+  const { visible, compact } = useNav();
+  const { tabs, more } = splitTabs(visible);
+  const moreActive = more.length > 0 && !tabs.some((n) => isAt(n, pathname));
+  const me = useMe();
+  const appName = me.app.trim() || APP_NAME;
+  useEffect(() => {
+    document.title = appName;
+    return () => void (document.title = APP_NAME);
+  }, [appName]);
   const u = user.data;
   const navigate = useNavigate();
   const [help, setHelp] = useState(false);
-  const tabs = NAV.filter((n) => n.tab);
-  const tabIndex = moreActive ? tabs.length : tabs.findIndex((n) => (n.to === "/" ? pathname === "/" : pathname.startsWith(n.to)));
+  const tabIndex = moreActive ? tabs.length : tabs.findIndex((n) => isAt(n, pathname));
   const tabbar = useRef<HTMLElement>(null);
-  const slider = useTabSlider(tabbar, tabIndex);
+  const slider = useTabSlider(tabbar, tabIndex, tabs.map((n) => n.to).join());
   const [search, setSearch] = useState(false);
   const searchKey = bindings(useShortcutOverrides()).search;
   useEffect(() => {
@@ -84,7 +91,7 @@ export function Shell() {
   });
 
   return (
-    <div className="flow-root min-h-dvh">
+    <div className="flow-root min-h-dvh" style={compact ? ({ "--nav-w": "4.5rem" } as CSSProperties) : undefined}>
       <ScrollRestoration getKey={scrollKey} />
       <TelegramBack />
       <a href="#main" className="absolute top-2 -left-[999px] z-100 rounded-md bg-foreground px-3 py-2 text-background focus:left-2">
@@ -92,44 +99,43 @@ export function Shell() {
       </a>
       <nav className="fixed inset-y-0 left-0 z-20 hidden w-(--nav-w) flex-col overflow-y-auto bg-desk px-3 py-6 min-[900px]:flex" aria-label="Galvenā navigācija">
         <div className="flex items-center gap-2.5 px-3 text-lg font-bold tracking-[-0.02em]">
-          <BrandMark />
-          <span>{APP_NAME}</span>
+          <BrandMark letter={appName === APP_NAME ? undefined : appName.charAt(0)} className={cn("shrink-0", compact && "-mx-1")} />
+          <span className={cn("min-w-0 truncate", compact && "sr-only")}>{appName}</span>
         </div>
         <button
           type="button"
           onClick={() => setSearch(true)}
-          className="mt-6 flex min-h-10 items-center gap-3 rounded-md border bg-background px-3 text-[0.9375rem] text-muted-foreground hover:bg-accent hover:text-foreground pointer-coarse:min-h-11"
+          title={compact ? "Meklēt" : undefined}
+          className={cn("mt-6 flex min-h-10 items-center gap-3 rounded-lg border bg-background px-3 text-[0.9375rem] text-muted-foreground hover:bg-accent hover:text-foreground pointer-coarse:min-h-11", compact && "justify-center")}
         >
           <Search aria-hidden size={18} />
-          <span className="flex-1 text-left">Meklēt</span>
-          {searchKey && <Keys combo={searchKey} className="[&_kbd]:h-5 [&_kbd]:min-w-5 [&_kbd]:text-[11px]" />}
+          <span className={compact ? "sr-only" : "flex-1 text-left"}>Meklēt</span>
+          {searchKey && !compact && <Keys combo={searchKey} className="[&_kbd]:h-5 [&_kbd]:min-w-5 [&_kbd]:text-[11px]" />}
         </button>
         <ul className="mt-4 grid gap-0.5">
-          {NAV.filter((n) => !n.optional || hasNews || pathname.startsWith(n.to)).map((n) => (
+          {visible.map((n) => (
             <li key={n.to}>
               <NavLink
                 to={n.to}
                 end={n.to === "/"}
                 {...intent(() => preloadRoute(qc, n.to))}
                 onClick={toTop(n.to, location)}
-                className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-[0.9375rem] font-medium text-muted-foreground hover:bg-foreground/5 hover:text-foreground aria-[current=page]:bg-background aria-[current=page]:font-semibold aria-[current=page]:text-foreground aria-[current=page]:shadow-[0_1px_2px_rgb(0_0_0/0.06)] aria-[current=page]:ring-1 aria-[current=page]:ring-border aria-[current=page]:[&_svg]:text-primary pointer-coarse:min-h-11"
+                title={compact ? n.label : undefined}
+                className="relative flex min-h-10 items-center gap-3 rounded-lg px-3 text-[0.9375rem] font-medium text-muted-foreground hover:bg-foreground/5 hover:text-foreground aria-[current=page]:bg-background aria-[current=page]:font-semibold aria-[current=page]:text-foreground aria-[current=page]:shadow-[0_1px_2px_rgb(0_0_0/0.06)] aria-[current=page]:ring-1 aria-[current=page]:ring-border aria-[current=page]:[&_svg]:text-primary pointer-coarse:min-h-11"
               >
                 {icons[n.icon]}
-                <span className="flex-1">{n.label}</span>
-                {n.icon === "mail" && <Unread n={unread} />}
+                <span className={compact ? "sr-only" : "flex-1"}>{n.label}</span>
+                {n.icon === "mail" && <Unread n={unread} className={cn(compact && "absolute top-0 right-0")} />}
               </NavLink>
             </li>
           ))}
         </ul>
         {u && (
-          <NavLink to="/profile" {...intent(() => preloadRoute(qc, "/profile"))} className="mt-auto flex items-center gap-3 rounded-lg px-3 py-2.5 hover:bg-foreground/5">
-            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-background text-sm font-semibold text-muted-foreground ring-1 ring-border" aria-hidden>
-              {u.firstName.charAt(0)}
-              {u.lastName.charAt(0)}
-            </span>
-            <span className="grid min-w-0 leading-tight">
+          <NavLink to="/profile" {...intent(() => preloadRoute(qc, "/profile"))} title={compact ? "Profils" : undefined} className={cn("mt-auto flex items-center gap-3 rounded-lg px-3 py-2.5 hover:bg-foreground/5", compact && "px-1.5")}>
+            <Avatar first={u.firstName} last={u.lastName} className="size-9 bg-background text-sm font-semibold text-muted-foreground ring-1 ring-border" emojiClass="text-xl" />
+            <span className={compact ? "sr-only" : "grid min-w-0 leading-tight"}>
               <span className="truncate text-sm font-semibold">
-                {u.firstName} {u.lastName}
+                {me.name.trim() || `${u.firstName} ${u.lastName}`}
               </span>
               <span className="truncate text-xs text-muted-foreground">
                 {u.class.name} klase
@@ -140,7 +146,7 @@ export function Shell() {
       </nav>
 
       {/* The page: on desktop a sheet lying on the desk, inset from the rail and the window edges. */}
-      <div className="bg-background pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[calc(var(--tabbar-h)+var(--tabbar-gap)+env(safe-area-inset-bottom)+8px)] pl-[env(safe-area-inset-left)] min-[900px]:my-2 min-[900px]:mr-2 min-[900px]:ml-(--nav-w) min-[900px]:min-h-[calc(100dvh-16px)] min-[900px]:overflow-clip min-[900px]:rounded-(--r-xl) min-[900px]:pb-0 min-[900px]:shadow-[0_1px_3px_rgb(0_0_0/0.05)] min-[900px]:ring-1 min-[900px]:ring-border">
+      <div className="page-sheet min-h-dvh bg-background pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[calc(var(--tabbar-h)+var(--tabbar-gap)+env(safe-area-inset-bottom)+8px)] pl-[env(safe-area-inset-left)] min-[900px]:my-2 min-[900px]:mr-2 min-[900px]:ml-(--nav-w) min-[900px]:min-h-[calc(100dvh-16px)] min-[900px]:overflow-clip min-[900px]:rounded-(--r-xl) min-[900px]:pb-0 min-[900px]:shadow-[0_1px_3px_rgb(0_0_0/0.05)] min-[900px]:ring-1 min-[900px]:ring-border">
         {u?.isArchived && (
           <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-urgent px-4 py-2 text-sm text-urgent-foreground min-[900px]:px-8" role="status">
             <span>
@@ -176,9 +182,10 @@ export function Shell() {
       </div>
 
       <nav
-        className="fixed inset-x-[max(10px,env(safe-area-inset-left))] bottom-[calc(var(--tabbar-gap)+env(safe-area-inset-bottom))] z-20 mx-auto grid h-(--tabbar-h) max-w-[520px] grid-cols-5 gap-1 rounded-[24px] bg-card/85 p-1 shadow-(--shadow-pop) ring-1 ring-border backdrop-blur-xl backdrop-saturate-150 min-[900px]:hidden"
+        className="fixed inset-x-[max(10px,env(safe-area-inset-left))] bottom-[calc(var(--tabbar-gap)+env(safe-area-inset-bottom))] z-20 mx-auto grid h-(--tabbar-h) max-w-[520px] gap-1 rounded-[24px] bg-card/85 p-1 shadow-(--shadow-pop) ring-1 ring-border backdrop-blur-xl backdrop-saturate-150 min-[900px]:hidden"
         aria-label="Galvenā navigācija"
         ref={tabbar}
+        style={{ gridTemplateColumns: `repeat(${tabs.length + (more.length ? 1 : 0)}, minmax(0, 1fr))` }}
       >
         <span ref={slider} aria-hidden className="pointer-events-none absolute top-0 left-0 h-7 w-12 rounded-full bg-primary/12 opacity-0 transition-transform duration-300 ease-[cubic-bezier(0.3,0.9,0.3,1)] motion-reduce:transition-none" />
         {tabs.map((n) => (
@@ -190,10 +197,10 @@ export function Shell() {
             <span>{n.short ?? n.label}</span>
           </NavLink>
         ))}
-        <NavLink to="/more" {...intent(() => preloadRoute(qc, "/more"))} onClick={toTop("/more", location)} className={cn(tab, moreActive && "font-semibold text-foreground")}>
+        {more.length > 0 && <NavLink to="/more" {...intent(() => preloadRoute(qc, "/more"))} onClick={toTop("/more", location)} className={cn(tab, moreActive && "font-semibold text-foreground")}>
           <span className={cn(tabPill, moreActive && "bg-transparent text-primary [&_svg]:stroke-[2.3]")} data-tab-pill>{icons.more}</span>
           <span>Vairāk</span>
-        </NavLink>
+        </NavLink>}
       </nav>
       {search && (
         <Suspense fallback={null}>
@@ -211,7 +218,7 @@ export function Shell() {
  * The phone tab bar's highlight is one pill that slides from the old tab to the new one. It jumps into place on
  * first paint and on resize, and only glides on a tab change. Returns the ref for the pill element.
  */
-function useTabSlider(bar: React.RefObject<HTMLElement | null>, index: number) {
+function useTabSlider(bar: React.RefObject<HTMLElement | null>, index: number, order: string) {
   const pill = useRef<HTMLSpanElement>(null);
   const placed = useRef(false);
   useLayoutEffect(() => {
@@ -232,17 +239,17 @@ function useTabSlider(bar: React.RefObject<HTMLElement | null>, index: number) {
     const ro = new ResizeObserver(() => place(false));
     if (bar.current) ro.observe(bar.current);
     return () => ro.disconnect();
-  }, [bar, index]);
+  }, [bar, index, order]);
   return pill;
 }
 
 /** The app's own name. Not "E-klase": this is an unofficial client for it. Also in index.html's <title>. */
 export const APP_NAME = "Noteklase";
 
-export function BrandMark({ className }: { className?: string }) {
+export function BrandMark({ className, letter = "n" }: { className?: string; letter?: string }) {
   return (
     <span className={cn("grid size-8 place-items-center rounded-[9px] bg-primary text-lg leading-none font-extrabold text-primary-foreground", className)} aria-hidden>
-      n
+      {letter}
     </span>
   );
 }

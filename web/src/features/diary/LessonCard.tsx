@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { parseDate, sameDay, time } from "../../lib/format";
 import { subjectStyle } from "../../lib/subjects";
+import { SubjectIcon } from "../../ui/Card";
 import { Mark } from "../../ui/Controls";
 import { eventsOf, plainText, topicText } from "./data";
 import { Markers } from "./Markers";
@@ -135,7 +136,7 @@ export function LessonCard({ o, times, state, showTime, onOpen, now, className, 
         {/* Where the markers would leave the name no room they go under it (in a fixed-height card, under one line of it). */}
         <span className={cn("flex items-start gap-2", fit ? "@max-[9rem]:flex-col @max-[9rem]:items-stretch @max-[9rem]:gap-0.5" : "flex-wrap gap-y-1 [&>:last-child:not(:first-child)]:ml-auto")}>
           <span className={cn("grid min-w-0 flex-1 gap-0.5", fit ? "@max-[9rem]:flex-none" : "min-w-[min(100%,6.5rem)]")}>
-            <span data-fit={fit ? "text" : undefined} className={cn("text-[1.0625rem] leading-snug font-semibold text-balance wrap-anywhere", fit && "line-clamp-2 text-base leading-tight @max-[9rem]:text-sm @max-[9rem]:leading-tight", fit && marked && "@max-[9rem]:line-clamp-1 @max-[9rem]:break-all", clamp && "line-clamp-3", state === "past" && "text-muted-foreground")}>{l.classJournalName}</span>
+            <span data-fit={fit ? "text" : undefined} className={cn("text-[1.0625rem] leading-snug font-semibold text-balance wrap-anywhere", fit && "line-clamp-2 text-base leading-tight @max-[9rem]:text-sm @max-[9rem]:leading-tight", fit && marked && "@max-[9rem]:line-clamp-1 @max-[9rem]:break-all", clamp && "line-clamp-3", state === "past" && "text-muted-foreground")}><SubjectIcon name={l.classJournalName} />{l.classJournalName}</span>
             {meta && <span data-fit={fit ? "line" : undefined} className={cn("text-sm text-muted-foreground tabular-nums", fit && "truncate", fit && marked && "@max-[9rem]:hidden")}>{meta}</span>}
           </span>
           <Markers subject={l.classJournalName} homework={0} test={o.test} files={files} evaluations={l.evaluations ?? []} compact={fit} />

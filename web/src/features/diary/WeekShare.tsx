@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { saveBlob } from "../../lib/api";
 import { dayMonth, isoDate, parseDate, weekday } from "../../lib/format";
 import { useBells, type BellSchedule } from "../../lib/local";
-import { subjectIndex } from "../../lib/subjects";
+import { subjectChoice } from "../../lib/subjects";
 import { inTelegram } from "../../lib/telegram";
 import { Button, Switch } from "../../ui/Controls";
 import { Modal } from "../../ui/Modal";
@@ -105,7 +105,8 @@ async function draw(days: DiaryDay[], bells: BellSchedule, schedule: TestSchedul
   }
 
   function cell(l: Lesson, d: DiaryDay, x: number, y: number, w: number, h: number) {
-    const color = css.getPropertyValue(`--s-${subjectIndex(l.classJournalName)}`).trim() || SOFT;
+    const choice = subjectChoice(l.classJournalName);
+    const color = (typeof choice === "string" ? choice : css.getPropertyValue(`--s-${choice}`).trim()) || SOFT;
     c!.fillStyle = color;
     c!.globalAlpha = 0.14;
     c!.beginPath();
