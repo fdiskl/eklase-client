@@ -33,15 +33,15 @@ interface Props {
   onPick?: (id: number) => void;
   height?: number;
   label: string;
-  /** The line is the plain average while a weighted one is shown nearby: name it so. */
-  plain?: boolean;
+  /** Which average the lines are, where both exist: names them so. */
+  kind?: "weighted" | "plain";
 }
 
 /**
  * Your running average as a solid line, the class average as a dashed one, both named at their right end. Grades, if
  * given, are dots: tests solid, other work hollow. Pointer or arrow keys move a crosshair; Enter or click opens a grade.
  */
-export function LineChart({ scale, from, to, avg, classAvg, grades, onPick, height: H = 200, label, plain }: Props) {
+export function LineChart({ scale, from, to, avg, classAvg, grades, onPick, height: H = 200, label, kind }: Props) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [active, setActive] = useState<number | null>(null);
   // The right margin holds the two end names, clear of every point and line.
@@ -70,7 +70,7 @@ export function LineChart({ scale, from, to, avg, classAvg, grades, onPick, heig
 
   // What the crosshair snaps to: single grades if shown, the average's days otherwise.
   const stops = grades
-    ? grades.map((g) => ({ cx: x(ts(g.date)), cy: y(g.n!), g, value: g.value, date: g.date, avg: avg.find((p) => p.date === g.date.slice(0, 10))?.value }))
+    ? grades.map((g) => ({ cx: x(ts(g.date)), cy: y(g.n!), g, value: g.value, date: g.date, avg: avg.filter((p) => p.date <= g.date.slice(0, 10)).pop()?.value }))
     : avg.map((p) => ({ cx: x(ts(p.date)), cy: y(p.value), g: null, value: fmtAvg(p.value, scale), date: p.date, avg: undefined }));
   const at = active != null ? stops[active] : undefined;
 
@@ -108,7 +108,8 @@ export function LineChart({ scale, from, to, avg, classAvg, grades, onPick, heig
     ends[0].at = mid - GAP / 2;
     ends[1].at = mid + GAP / 2;
   }
-  const mine = plain ? "Tava parastā vidējā" : "Tava vidējā";
+  const name = kind === "weighted" ? "svērtā vidējā" : kind === "plain" ? "parastā vidējā" : "vidējā";
+  const mine = `Tava ${name}`;
 
   return (
     <figure>
@@ -118,7 +119,7 @@ export function LineChart({ scale, from, to, avg, classAvg, grades, onPick, heig
         style={{ height: H }}
         tabIndex={stops.length ? 0 : undefined}
         role="group"
-        aria-label={`${label}. ${last ? `${mine} ${fmtAvg(last.value, scale)}. ` : ""}${classAvg != null ? `Klases vidējā ${fmtAvg(classAvg, scale)}. ` : ""}Ar bultiņām vari apskatīt katru punktu.`}
+        aria-label={`${label}. ${last ? `${mine} ${fmtAvg(last.value, scale)}. ` : ""}${classAvg != null ? `Klases ${name} ${fmtAvg(classAvg, scale)}. ` : ""}Ar bultiņām vari apskatīt katru punktu.`}
         onPointerMove={nearest}
         onPointerDown={nearest}
         onPointerLeave={() => setActive(null)}
@@ -184,7 +185,7 @@ export function LineChart({ scale, from, to, avg, classAvg, grades, onPick, heig
               {dayMonthShort(at.date)}
               {at.g && `, ${at.g.lessonType.toLocaleLowerCase("lv")}`}
             </p>
-            {at.avg != null && <p className="text-muted-foreground">vidējā pēc tās {fmtAvg(at.avg, scale)}</p>}
+            {at.avg != null && <p className="text-muted-foreground">{name} pēc tās {fmtAvg(at.avg, scale)}</p>}
           </div>
         )}
       </div>
@@ -200,7 +201,7 @@ export function LineChart({ scale, from, to, avg, classAvg, grades, onPick, heig
             <svg aria-hidden width="20" height="8">
               <line x1="1" x2="19" y1="4" y2="4" stroke="var(--pencil)" strokeWidth={2} strokeDasharray="2 5" strokeLinecap="round" />
             </svg>
-            {plain ? "klases parastā vidējā tagad" : "klases vidējā tagad"}
+            klases {name} tagad
           </span>
         )}
         {grades && (

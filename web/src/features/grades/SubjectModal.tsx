@@ -69,6 +69,7 @@ function Body({ journal }: { journal: Journal }) {
   const weightSum = wItems?.reduce((a, x) => a + x.w, 0) ?? 0;
   const cmp = ratingsByDiscipline(ratings.data).get(journal.journalId.disciplineId);
   const hasWeighted = weighted != null || !!cmp?.weighted;
+  const weightedKlass = cmp?.weighted?.klass ?? report.data.charts?.weightedChartData?.averageClassEvaluation?.value;
   // Wait for ratings before falling back to the journal's chart, so class numbers don't jump.
   const compare = (s: Scored) => (ratings.isPending ? undefined : compareOn(s, cmp, report.data));
   const ranked = SCALES.filter((s) => compare(s)?.values);
@@ -91,7 +92,7 @@ function Body({ journal }: { journal: Journal }) {
             <div className="grid gap-3">
               <div className="flex flex-wrap gap-x-12 gap-y-4">
                 {weighted != null ? (
-                  <Figure label="Svērtā vidējā" value={weighted} scale="numeric" klass={cmp?.weighted?.klass ?? report.data.charts?.weightedChartData?.averageClassEvaluation?.value} note={`Darbi ar svaru kopā ${fmtWeight(weightSum)} no gala vērtējuma`} />
+                  <Figure label="Svērtā vidējā" value={weighted} scale="numeric" klass={weightedKlass} note={`Darbi ar svaru kopā ${fmtWeight(weightSum)} no gala vērtējuma`} />
                 ) : (
                   cmp?.weighted && <Figure label="Svērtā vidējā" value={cmp.weighted.student} scale="numeric" klass={cmp.weighted.klass} />
                 )}
@@ -110,12 +111,16 @@ function Body({ journal }: { journal: Journal }) {
               const gs = grades.filter((g) => g.scale === s);
               if (!gs.length) return null;
               const title = s === "numeric" ? "Atzīmes laika gaitā" : "Procenti laika gaitā";
-              const plain = s === "numeric" && hasWeighted;
+              // The weighted line once all the weights are known; the plain one, named so, until then.
+              const kind = s !== "numeric" || !hasWeighted ? undefined : weighted != null ? "weighted" : "plain";
+              const line = kind === "weighted" ? trend([gs], s, weights.map) : trend([gs], s);
+              const klass = kind === "weighted" ? weightedKlass : compare(s)?.klass;
               return (
                 <section key={s}>
                   <h3 className="mb-1">{title}</h3>
-                  {plain && <p className="mb-1 text-sm text-muted-foreground">Līnija ir parastā vidējā (visas atzīmes ar vienādu svaru), tāpēc tā atšķiras no svērtās.</p>}
-                  <LineChart plain={plain} label={title} scale={s} from={p.from} to={p.to} avg={trend([gs], s)} classAvg={compare(s)?.klass} grades={gs} onPick={openGrade} />
+                  {kind === "weighted" && gs.some((g) => !g.isWeighted) && <p className="mb-1 text-sm text-muted-foreground">Līnija ir svērtā vidējā, tajā skaitās tikai atzīmes ar svaru.</p>}
+                  {kind === "plain" && <p className="mb-1 text-sm text-muted-foreground">Līnija ir parastā vidējā (visas atzīmes ar vienādu svaru), tāpēc tā atšķiras no svērtās.</p>}
+                  <LineChart kind={kind} label={title} scale={s} from={p.from} to={p.to} avg={line} classAvg={klass} grades={gs} onPick={openGrade} />
                 </section>
               );
             })}

@@ -78,7 +78,8 @@ carry the colour and everything else stays quiet.
   Shortcuts are skipped while typing or while a dialog is open; `?` lists them.
 - **Local data** (`src/lib/local.ts`): own bell schedule and homework done state.
 - **No homework**: `homeworkByDue` skips entries whose whole text only says nothing was set ("Nav uzdots.") and that have no files.
-- **Charts on Atzīmes** draw the plain average and say so ("parastā vidējā"), the headline is the weighted one. On phones the overview chart is folded.
+- **Charts on Atzīmes** draw the weighted average where there is one (`trend(..., weights)`), else the plain one; the legend names
+  which. The overview shows the grade and the percentage chart together on every screen, never folded or behind a switch.
 - **Lessons are never merged**: the diary and Today show each period on its own (`singles()`), with topic and homework in full.
 - Type: Onest only. Sentence case, no all-caps labels, no decorative gradients, no middle-dot meta strings, no "→" in links.
 - **Sheet on a desk** (Shell): on desktop the page is one rounded sheet (`bg-background`, `--r-xl`) inset on the
