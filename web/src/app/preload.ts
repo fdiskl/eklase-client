@@ -14,6 +14,7 @@ const attendance = () => import("../features/attendance/data");
 const diary = () => import("../features/diary/data");
 const grades = () => import("../features/grades/data");
 const mail = () => import("../features/mail/queries");
+const news = () => import("../features/news/data");
 const tests = () => import("../features/tests/data");
 
 interface Route {
@@ -37,12 +38,13 @@ export const ROUTES: Record<string, Route> = {
   "/mail": { chunk: () => import("../features/mail"), data: async (qc) => (await mail()).prefetchMail(qc) },
   "/tests": { chunk: () => import("../features/tests"), data: async (qc) => (await tests()).prefetchTests(qc) },
   "/attendance": { chunk: () => import("../features/attendance"), data: async (qc) => (await attendance()).prefetchAttendance(qc) },
+  "/news": { chunk: () => import("../features/news"), data: async (qc) => (await news()).prefetchNews(qc) },
   "/profile": { chunk: () => import("../features/profile") },
   "/more": { chunk: () => import("./More") },
 };
 
 /** Order the idle warm-up goes in: most visited first. */
-const WARM_ORDER = ["/", "/grades", "/mail", "/diary", "/tests", "/attendance"];
+const WARM_ORDER = ["/", "/grades", "/mail", "/diary", "/tests", "/attendance", "/news"];
 
 function routeOf(path: string): Route | undefined {
   if (path === "/" || path === "") return ROUTES["/"];

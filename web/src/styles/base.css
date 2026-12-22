@@ -126,6 +126,29 @@ img {
   }
 }
 
+/* Printing the week's picture (diary/WeekShare.tsx): only the picture, on a sideways page. */
+.print-only {
+  display: none;
+}
+@media print {
+  body:has(> .print-only) > *:not(.print-only) {
+    display: none !important;
+  }
+  body:has(> .print-only) {
+    background: #fff;
+  }
+  .print-only {
+    display: block;
+    width: 100%;
+    max-height: 100vh;
+    object-fit: contain;
+  }
+  @page {
+    size: landscape;
+    margin: 10mm;
+  }
+}
+
 /* The same, chosen in the app (Izskats › Lapa). */
 [data-still] *,
 [data-still] *::before,

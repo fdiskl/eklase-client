@@ -1,4 +1,5 @@
 // The app's sections, and how the user arranged them (Profils › Izvēlne; follows the account).
+import { useHasNews } from "../features/news/data";
 import { store } from "../lib/store";
 import { icons } from "./icons";
 
@@ -7,6 +8,10 @@ export interface NavItem {
   label: string;
   short?: string;
   icon: keyof typeof icons;
+  /** Shown in the menus only when the school has put something there. */
+  optional?: boolean;
+  /** Default shortcut, when it isn't the place in this list. */
+  key?: string;
 }
 
 /** Every section, in the default order. */
@@ -17,7 +22,8 @@ export const NAV: NavItem[] = [
   { to: "/mail", label: "Pasts", icon: "mail" },
   { to: "/tests", label: "Pārbaudes darbi", short: "Pārbaudes", icon: "tests" },
   { to: "/attendance", label: "Kavējumi", icon: "attendance" },
-  { to: "/profile", label: "Profils", icon: "profile" },
+  { to: "/news", label: "Skolas ziņas", icon: "news", optional: true, key: "8" },
+  { to: "/profile", label: "Profils", icon: "profile", key: "7" },
 ];
 
 /** Can't be hidden: the settings live there. */
@@ -43,13 +49,15 @@ const startOf = (p: Partial<NavPrefs> | null) => (NAV.some((n) => n.to === p?.st
 /** The saved arrangement made safe: unknown sections are ignored, ones missing from it (added later) go last. */
 export function useNav() {
   const p = saved.use();
+  const hasNews = useHasNews();
+  const start = startOf(p);
+  const sections = NAV.filter((n) => !n.optional || hasNews || n.to === start);
   const order = list(p?.order);
   const at = (n: NavItem) => (order.includes(n.to) ? order.indexOf(n.to) : order.length + NAV.indexOf(n));
-  const all = [...NAV].sort((a, b) => at(a) - at(b));
+  const all = [...sections].sort((a, b) => at(a) - at(b));
   const hidden = new Set(NAV.map((n) => n.to).filter((to) => to !== PINNED && list(p?.hidden).includes(to)));
-  const start = startOf(p);
   const compact = p?.compact === true;
-  return { all, visible: all.filter((n) => !hidden.has(n.to)), hidden, start, compact, changed: compact || start !== "/" || hidden.size > 0 || all.some((n, i) => n !== NAV[i]) };
+  return { all, visible: all.filter((n) => !hidden.has(n.to)), hidden, start, compact, changed: compact || start !== "/" || hidden.size > 0 || all.some((n, i) => n !== sections[i]) };
 }
 
 /** Phone tab bar: the first four, the rest under "Vairāk"; five fit without it. */

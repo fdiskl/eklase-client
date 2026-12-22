@@ -13,6 +13,10 @@ export interface TodoItem {
   t: number;
   /** Sort key: when it was added. */
   o: number;
+  /** The day it's planned for (YYYY-MM-DD), for steps of a study plan. */
+  due?: string;
+  /** What made it: the test's key, for steps of a study plan. */
+  src?: string;
   /** Deleted (kept so the deletion reaches other devices). */
   del?: true;
 }
@@ -96,6 +100,14 @@ export function useTodos(id: string) {
       if (!clean || items.length >= TODO_MAX) return;
       const now = Date.now();
       update(id, (w) => ({ ...w, todo: [...(w.todo ?? []), { id: uid(), text: clean, done: false, t: now, o: now }] }));
+    },
+    /** Put ready-made items in a list, maybe one created just now. Returns how many fitted. */
+    addTo(listId: string, xs: { text: string; due?: string; src?: string }[]): number {
+      const now = Date.now();
+      const have = (widgets.get()[listId]?.todo ?? []).filter((x) => !x.del).length;
+      const fit = xs.slice(0, Math.max(0, TODO_MAX - have));
+      update(listId, (w) => ({ ...w, todo: [...(w.todo ?? []), ...fit.map((x, i) => ({ ...x, text: x.text.slice(0, TODO_TEXT_MAX), id: uid(), done: false, t: now, o: now + i }))] }));
+      return fit.length;
     },
     toggle: (itemId: string, done: boolean) => change(itemId, { done }),
     rename(itemId: string, text: string) {

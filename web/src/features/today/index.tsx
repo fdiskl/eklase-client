@@ -1,8 +1,10 @@
 import { SlidersHorizontal } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { addDays, fullDate, parseDate, sameDay, startOfDay, startOfWeek } from "../../lib/format";
+import { recordWeeks } from "../../lib/changes";
+import { addDays, fullDate, isoDate, parseDate, sameDay, startOfDay, startOfWeek } from "../../lib/format";
 import { useBells } from "../../lib/local";
+import { useUser } from "../../lib/queries";
 import { Button } from "../../ui/Controls";
 import { Page } from "../../ui/Page";
 import { ErrorState, Loading } from "../../ui/States";
@@ -24,7 +26,8 @@ export default function Today() {
   const now = useNow();
   const bells = useBells();
   const monday = startOfWeek(now);
-  const lastWeek = useWeek(addDays(monday, -7)).data;
+  const lastWeekQuery = useWeek(addDays(monday, -7));
+  const lastWeek = lastWeekQuery.data;
   const thisWeek = useWeek(monday);
   const nextWeek = useWeek(addDays(monday, 7));
   const schedule = useTestSchedules().data;
@@ -33,6 +36,18 @@ export default function Today() {
   const [editing, setEditing] = useState(false);
   const [settings, setSettings] = useState<string | null>(null);
   const [panel, setPanel] = useState<"add" | "layout" | null>(null);
+
+  // Keep track of what changes in these weeks, for "Kas mainījies". Not for past years: nothing happens there.
+  const user = useUser().data;
+  const who = user && !user.isArchived ? `${user.userPublicId}-${user.class.id}` : null;
+  const key = isoDate(monday);
+  const loaded = [lastWeekQuery, thisWeek, nextWeek];
+  useEffect(() => {
+    if (!who) return;
+    const first = parseDate(`${key}T00:00:00`);
+    recordWeeks(who, loaded.flatMap((q, i) => (q.data ? [{ monday: isoDate(addDays(first, (i - 1) * 7)), days: q.data, t: q.dataUpdatedAt }] : [])));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [who, key, ...loaded.map((q) => q.dataUpdatedAt)]);
 
   const days = useMemo(() => [...(thisWeek.data ?? []), ...(nextWeek.data ?? [])], [thisWeek.data, nextWeek.data]);
   const due = useMemo(() => homeworkByDue(days), [days]);

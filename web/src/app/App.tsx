@@ -22,6 +22,7 @@ const Tests = page$("/tests");
 const Attendance = page$("/attendance");
 const Mail = page$("/mail");
 const Profile = page$("/profile");
+const News = page$("/news");
 const More = page$("/more");
 
 const page = (el: React.ReactNode) => <Suspense fallback={<div style={{ padding: 24 }}><Loading /></div>}>{el}</Suspense>;
@@ -44,6 +45,7 @@ const router = createBrowserRouter([
       { path: "/attendance/*", element: page(<Attendance />) },
       { path: "/mail/*", element: page(<Mail />) },
       { path: "/profile/*", element: page(<Profile />) },
+      { path: "/news", element: page(<News />) },
       { path: "/more", element: page(<More />) },
       { path: "*", element: <Navigate to="/" replace /> },
     ],

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Minus, Plus, X } from "lucide-react";
+import { Minus, Plus, Target, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { plural } from "../../lib/format";
@@ -10,7 +10,8 @@ import { Loading } from "../../ui/States";
 import type { GradeEntry } from "./data";
 import { Delta } from "./Delta";
 import { fmtAvg } from "./format";
-import { bestNeeded, isReached, lowestNeeded, plainItems, valuesOn, weightedItems, weightedMean, type Item } from "./stats";
+import { setGoal, useGoals } from "./goals";
+import { bestNeeded, isReached, likelyWeight, lowestNeeded, plainItems, valuesOn, weightedItems, weightedMean, type Item } from "./stats";
 
 const GRADES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 const STEP = 0.5;
@@ -22,21 +23,12 @@ type Mode = "weighted" | "plain";
 /** First step strictly above the average (8,50 → 9,00). */
 const firstTarget = (avg: number | null) => (avg == null ? MAX - STEP * 2 : Math.min(MAX, Math.floor(avg / STEP + 1e-9) * STEP + STEP));
 
-/** The weight the next work most likely has: the most common one so far, the latest on a tie. */
-function likelyWeight(items: Item[]): number | null {
-  const counts = new Map<number, number>();
-  for (const x of items) counts.set(x.w, (counts.get(x.w) ?? 0) + 1);
-  let best: number | null = null;
-  for (const x of items) if (best == null || counts.get(x.w)! >= counts.get(best)!) best = x.w;
-  return best;
-}
-
 /**
  * "Ko man vajag?": try out grades you might still get. In a subject with weighted grades it works on the weighted
  * average (each grade counts by its weight, as E-klase's "Svērtā"), with a switch to the plain one. Percentages are
  * left out. Nothing leaves this device.
  */
-export function Calculator({ grades, weights, weightsPending }: { grades: GradeEntry[]; weights: Map<number, number>; weightsPending: boolean }) {
+export function Calculator({ subject, grades, weights, weightsPending }: { /** Discipline id, for the saved goal. */ subject: number; grades: GradeEntry[]; weights: Map<number, number>; weightsPending: boolean }) {
   const hasWeighted = grades.some((g) => g.isWeighted && g.scale === "numeric" && g.n != null);
   const [picked, setMode] = useState<Mode>("weighted");
   const mode: Mode = hasWeighted ? picked : "plain";
@@ -58,7 +50,7 @@ export function Calculator({ grades, weights, weightsPending }: { grades: GradeE
         </div>
       )}
       {known ? (
-        <Body key={mode} mode={mode} known={known} />
+        <Body key={mode} mode={mode} known={known} subject={mode === "plain" && hasWeighted ? null : subject} />
       ) : weightsPending ? (
         <Loading lines={5} />
       ) : (
@@ -68,13 +60,13 @@ export function Calculator({ grades, weights, weightsPending }: { grades: GradeE
         {mode === "weighted"
           ? "Svērtā vidējā, kā to rēķina E-klase: katra atzīme skaitās ar savu svaru (svars × atzīme, dalīts ar svaru summu). Atzīmes bez svara un procentu vērtējumi tajā neskaitās."
           : `Parastā vidējā no atzīmēm, bez procentu vērtējumiem.${hasWeighted ? " Atzīmju svari šeit netiek ņemti vērā." : ""}`}{" "}
-        Nekas netiek nosūtīts.
+        Skolai nekas netiek nosūtīts.
       </p>
     </div>
   );
 }
 
-function Body({ mode, known }: { mode: Mode; known: Item[] }) {
+function Body({ mode, known, subject }: { mode: Mode; known: Item[]; /** Null where the average isn't the subject's main one, so no goal can be saved for it. */ subject: number | null }) {
   const weighted = mode === "weighted";
   const [extra, setExtra] = useState<Item[]>([]);
   const [target, setTarget] = useState<number | null>(null);
@@ -83,7 +75,9 @@ function Body({ mode, known }: { mode: Mode; known: Item[] }) {
   const items = [...known, ...extra];
   const now = weightedMean(known);
   const next = weightedMean(items);
-  const goal = target ?? firstTarget(now);
+  const goals = useGoals();
+  const saved = subject == null ? undefined : goals[subject];
+  const goal = target ?? saved ?? firstTarget(now);
   const step = (d: number) => setTarget(Math.min(MAX, Math.max(MIN, goal + d * STEP)));
   const total = items.reduce((a, x) => a + x.w, 0);
   const usedWeights = [...new Set(known.map((x) => x.w))].sort((a, b) => a - b);
@@ -182,7 +176,19 @@ function Body({ mode, known }: { mode: Mode; known: Item[] }) {
           <Button type="button" variant="outline" size="icon" onClick={() => step(1)} disabled={goal >= MAX} aria-label="Palielināt mērķi" className="pointer-coarse:size-11">
             <Plus aria-hidden />
           </Button>
+          {subject != null &&
+            (saved === goal ? (
+              <Button type="button" variant="ghost" className="ml-2 pointer-coarse:h-11" onClick={() => (setTarget(goal), setGoal(subject, null))}>
+                Noņemt mērķi
+              </Button>
+            ) : (
+              <Button type="button" variant="outline" className="ml-2 pointer-coarse:h-11" onClick={() => setGoal(subject, goal)}>
+                <Target aria-hidden />
+                Saglabāt
+              </Button>
+            ))}
         </div>
+        {saved != null && <p className="mt-2 text-sm text-muted-foreground">Saglabātais mērķis {fmtAvg(saved, "numeric")} redzams arī Atzīmju sarakstā.</p>}
         <Answer items={items} target={goal} w={weighted ? weight : 1} weighted={weighted} />
       </section>
     </>

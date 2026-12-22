@@ -1,10 +1,15 @@
+import { CalendarPlus } from "lucide-react";
 import { useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { dayMonthShort, fullDate, parseDate, plural, stripHtml, weekdayShort } from "../../lib/format";
+import { saveIcs } from "../../lib/ics";
+import { useBells } from "../../lib/local";
+import { inTelegram } from "../../lib/telegram";
 import { useSubjectColors } from "../../lib/subjects";
 import { SubjectDot } from "../../ui/Card";
-import { Segmented } from "../../ui/Controls";
+import { Button, Segmented } from "../../ui/Controls";
 import { Grade, WeightBadge } from "../../ui/Grade";
 import { HEADING_RULE, Page } from "../../ui/Page";
 import { Empty, Query } from "../../ui/States";
@@ -42,7 +47,7 @@ export default function Tests() {
   const list = { openKey: open, onOpen: (k: string) => update({ test: k }), onClose: () => update({ test: null }, true) };
 
   return (
-    <Page title="Pārbaudes darbi">
+    <Page title="Pārbaudes darbi" actions={view === "upcoming" && !inTelegram() ? <ToCalendar /> : undefined}>
       <div className="mb-6">
         <Segmented<View>
           label="Kurus darbus rādīt"
@@ -56,6 +61,32 @@ export default function Tests() {
       </div>
       {view === "upcoming" ? <Upcoming {...list} /> : <Past {...list} />}
     </Page>
+  );
+}
+
+/** Upcoming tests as a calendar file, at their lesson's time, with a reminder the day before. */
+function ToCalendar() {
+  const tests = (useSchedule().data ?? []).filter((t) => daysFromToday(t.date) >= 0);
+  const bells = useBells();
+  if (!tests.length) return null;
+  const save = () => {
+    saveIcs(
+      tests.map((t) => ({
+        key: `test|${t.key}`,
+        title: `${t.subject}: pārbaudes darbs`,
+        date: t.date,
+        times: t.lessonNumber ? bells[t.lessonNumber] : null,
+        notes: stripHtml(t.description?.text) || undefined,
+        remind: 24,
+      })),
+      "parbaudes-darbi.ics",
+    );
+    toast.success(`Failā ir ${plural(tests.length, "darbs", "darbi")}`, { description: "Atver to, lai pievienotu savam kalendāram." });
+  };
+  return (
+    <Button className="pointer-coarse:h-11" onClick={save} title="Lejupielādēt kalendāra failu (.ics)">
+      <CalendarPlus aria-hidden /> Kalendāram
+    </Button>
   );
 }
 

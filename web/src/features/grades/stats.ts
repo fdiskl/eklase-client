@@ -130,6 +130,15 @@ export function weightedItems(grades: (Value & { id: number; isWeighted: boolean
 
 // ---------------------------------------------------------------- "Ko man vajag?"
 
+/** The weight the next work most likely has: the most common one so far, the latest on a tie. */
+export function likelyWeight(items: Item[]): number | null {
+  const counts = new Map<number, number>();
+  for (const x of items) counts.set(x.w, (counts.get(x.w) ?? 0) + 1);
+  let best: number | null = null;
+  for (const x of items) if (best == null || counts.get(x.w)! >= counts.get(best)!) best = x.w;
+  return best;
+}
+
 const sums = (items: Item[]) => items.reduce((a, x) => ({ s: a.s + x.n * x.w, w: a.w + x.w }), { s: 0, w: 0 });
 
 /** Does this weighted sum show as at least `target`? */

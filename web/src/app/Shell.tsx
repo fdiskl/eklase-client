@@ -1,21 +1,23 @@
 import { FileViewer } from "../ui/FileViewer";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { NavLink, Outlet, ScrollRestoration, useLocation, useNavigate, type Location } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { Search } from "lucide-react";
 import { useFolderIds } from "../features/mail/queries";
 import { ek, setProfile } from "../lib/api";
 import type { ProfilesByYear } from "../features/profile/types";
 import { plural } from "../lib/format";
 import { useMe } from "../lib/me";
 import { useUser } from "../lib/queries";
+import { FocusWatcher } from "./FocusWatcher";
 import { Avatar } from "../ui/Avatar";
 import { icons } from "./icons";
 import { isAt, NAV, splitTabs, useNav } from "./nav";
 import { intent, preloadRoute } from "./preload";
-import { useShortcuts } from "./shortcuts";
-import { ShortcutsHelp } from "./ShortcutsHelp";
+import { bindings, useShortcutOverrides, useShortcuts } from "./shortcuts";
+import { Keys, ShortcutsHelp } from "./ShortcutsHelp";
 import { TelegramBack } from "./TelegramBack";
 
 /**
@@ -33,6 +35,11 @@ function toTop(to: string, l: Location) {
     window.scrollTo({ top: 0, behavior: still ? "auto" : "smooth" });
   };
 }
+
+const CommandPalette = lazy(() => import("./CommandPalette"));
+
+/** Opens the palette from anywhere (Shell listens). */
+export const openSearch = () => window.dispatchEvent(new Event("ek-search"));
 
 /** A phone tab: the icon sits in a pill that fills in when the tab is the current page. */
 const tab =
@@ -61,6 +68,13 @@ export function Shell() {
   const tabIndex = moreActive ? tabs.length : tabs.findIndex((n) => isAt(n, pathname));
   const tabbar = useRef<HTMLElement>(null);
   const slider = useTabSlider(tabbar, tabIndex, tabs.map((n) => n.to).join());
+  const [search, setSearch] = useState(false);
+  const searchKey = bindings(useShortcutOverrides()).search;
+  useEffect(() => {
+    const open = () => setSearch(true);
+    window.addEventListener("ek-search", open);
+    return () => window.removeEventListener("ek-search", open);
+  }, []);
   useShortcuts({
     ...Object.fromEntries(
       NAV.map((n) => [
@@ -72,6 +86,8 @@ export function Shell() {
       ]),
     ),
     help: () => setHelp(true),
+    search: () => setSearch(true),
+    "search.alt": () => setSearch(true),
   });
 
   return (
@@ -86,7 +102,17 @@ export function Shell() {
           <BrandMark letter={appName === APP_NAME ? undefined : appName.charAt(0)} className={cn("shrink-0", compact && "-mx-1")} />
           <span className={cn("min-w-0 truncate", compact && "sr-only")}>{appName}</span>
         </div>
-        <ul className="mt-7 grid gap-0.5">
+        <button
+          type="button"
+          onClick={() => setSearch(true)}
+          title={compact ? "Meklēt" : undefined}
+          className={cn("mt-6 flex min-h-10 items-center gap-3 rounded-lg border bg-background px-3 text-[0.9375rem] text-muted-foreground hover:bg-accent hover:text-foreground pointer-coarse:min-h-11", compact && "justify-center")}
+        >
+          <Search aria-hidden size={18} />
+          <span className={compact ? "sr-only" : "flex-1 text-left"}>Meklēt</span>
+          {searchKey && !compact && <Keys combo={searchKey} className="[&_kbd]:h-5 [&_kbd]:min-w-5 [&_kbd]:text-[11px]" />}
+        </button>
+        <ul className="mt-4 grid gap-0.5">
           {visible.map((n) => (
             <li key={n.to}>
               <NavLink
@@ -176,7 +202,13 @@ export function Shell() {
           <span>Vairāk</span>
         </NavLink>}
       </nav>
+      {search && (
+        <Suspense fallback={null}>
+          <CommandPalette onClose={() => setSearch(false)} />
+        </Suspense>
+      )}
       <ShortcutsHelp open={help} onClose={() => setHelp(false)} />
+      <FocusWatcher />
       <FileViewer />
     </div>
   );

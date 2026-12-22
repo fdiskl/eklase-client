@@ -10,6 +10,7 @@ const KEYS = new Map([
   ["ek.todayLayout", 32 * 1024],
   ["ek.widgets", 256 * 1024],
   ["ek.plainAvg", 16],
+  ["ek.goals", 4 * 1024],
   ["ek.nav", 2 * 1024],
   ["ek.me", 1024],
   ["ek.subjectColors", 8 * 1024],

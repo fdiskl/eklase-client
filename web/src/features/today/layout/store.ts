@@ -19,7 +19,7 @@ export const PRESETS: Preset[] = [
     id: "classic",
     name: "Klasisks",
     description: "Kas tagad, uzdevumi un atzīmes blakus, visa diena apakšā.",
-    make: () => ({ columns: 0, density: "normal", blocks: [b("now", "cards", 0, { show: "phone" }), b("homework", "list", 1), b("grades", "list", 1), b("tests", "list", 1), b("notices", "list", 1), b("day", "table", 0)] }),
+    make: () => ({ columns: 0, density: "normal", blocks: [b("now", "cards", 0, { show: "phone" }), b("homework", "list", 1), b("grades", "list", 1), b("tests", "list", 1), b("notices", "list", 1), b("changes", "list", 1), b("day", "table", 0)] }),
   },
   {
     id: "focus",

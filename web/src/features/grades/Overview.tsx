@@ -35,12 +35,13 @@ import {
 } from "./data";
 import { Delta, Figure } from "./Delta";
 import { fmtAvg } from "./format";
+import { goalNote, useGoals } from "./goals";
 import { GradeSheet, useGradeParam, useGradePreload } from "./GradeSheet";
 import { useShowPlainAvg } from "./prefs";
 import { LineChart } from "./LineChart";
 import { useViewParam } from "./params";
 import { SharedHelpButton } from "./SharedHelp";
-import { averages, mean, sortValue, trend, weightedItems, weightedMean, type Averages, type Scored, type TrendPoint } from "./stats";
+import { averages, mean, plainItems, sortValue, valuesOn, trend, weightedItems, weightedMean, type Averages, type Item, type Scored, type TrendPoint } from "./stats";
 import { GradeList, SubjectModal, useSubjectParam } from "./SubjectModal";
 import type { Journal, JournalReport, RatingsEntry } from "./types";
 
@@ -66,6 +67,8 @@ export interface RowData {
   avg: Averages;
   /** The weighted 1–10 average ("Svērtā"), when the subject has weighted grades and all their weights are known. */
   weighted: number | null;
+  /** The grades behind the subject's main 1–10 average; null when there are none (or their weights aren't known yet). */
+  items: Item[] | null;
 }
 
 /**
@@ -103,7 +106,9 @@ export default function Overview() {
     const r = reports[i];
     const grades = gradesOf(r?.data);
     const w = weightedItems(grades, weights.map);
-    return { j, pending: !r || r.isPending, error: r?.isError ? r.error : null, retry: () => void r?.refetch(), report: r?.data, grades, avg: averages(grades), weighted: w ? weightedMean(w) : null };
+    const plain = plainItems(valuesOn(grades, "numeric"));
+    const items = w ?? (plain.length && !grades.some((g) => g.isWeighted && g.scale === "numeric" && g.n != null) ? plain : null);
+    return { j, pending: !r || r.isPending, error: r?.isError ? r.error : null, retry: () => void r?.refetch(), report: r?.data, grades, avg: averages(grades), weighted: w ? weightedMean(w) : null, items };
   });
   const loaded = rows.filter((x) => !x.pending && !x.error);
   const withGrades = sortRows(
@@ -332,6 +337,7 @@ function useUnseenGrades() {
 function SubjectRow({ row, fresh, cmp, ratingsPending, scale, onOpen, onGrade }: { row: RowData; /** How many of its grades are new. */ fresh: number; cmp?: SubjectComparison; ratingsPending: boolean; /** The scale phones show; a subject with none of it shows nothing there. */ scale: Scored; onOpen: () => void; onGrade: (id: number) => void }) {
   const { j, grades, avg, pending, error, report, retry } = row;
   const showPlain = useShowPlainAvg();
+  const goal = useGoals()[j.journalId.disciplineId];
   const preload = useGradePreload();
   // 28px pills make percentages hard to read where there is room for bigger ones.
   const roomy = useMedia("(min-width: 768px)");
@@ -347,7 +353,15 @@ function SubjectRow({ row, fresh, cmp, ratingsPending, scale, onOpen, onGrade }:
     <li className={cn(ROW, "relative isolate items-center gap-y-1.5 py-2.5 before:absolute before:inset-x-0 before:inset-y-0.5 before:-z-10 before:rounded-lg hover:before:bg-accent sm:px-2")}>
       <button type="button" onClick={onOpen} className="flex min-h-8 min-w-0 items-center gap-2.5 text-left font-medium after:absolute after:inset-0">
         <SubjectDot name={j.name} />
-        <span className="line-clamp-2 leading-snug">{j.name}</span>
+        <span className="grid min-w-0">
+          <span className="line-clamp-2 leading-snug">{j.name}</span>
+          {goal != null && (
+            <span className="text-xs leading-snug font-normal text-muted-foreground">
+              Mērķis {fmtAvg(goal, "numeric")}
+              {row.items && `: ${goalNote(row.items, goal)}`}
+            </span>
+          )}
+        </span>
         {fresh > 0 && (
           <span className="shrink-0 text-sm">
             <Mark>{plural(fresh, "jauna", "jaunas")}</Mark>

@@ -68,6 +68,19 @@ carry the colour and everything else stays quiet.
 - **Sync** (`src/lib/sync.ts`, `functions/api/prefs.ts`, D1): stores made with `store(key, v, { sync: true })` follow
   the account; add the key to `KEYS` in `prefs.ts` with a size cap. Pulls at login, on returning to the app and every
   minute while visible; pending uploads flush when the page is hidden. Give `merge` to stores two devices may edit at once.
+- **"Kas mainījies"** (`src/lib/changes.ts`): Today hands each freshly fetched diary week to `recordWeeks`, which compares it with
+  the last snapshot on this device and logs what differs. Compared by fetch time, so an older cached copy never counts;
+  wiped with the cache on logout. Blocks added with it: `countdown` (dates in `src/lib/holidays.ts`, add each new school year)
+  and `focus` (state in `today/focusTimer.ts`; `FocusWatcher` in the shell says when time is up).
+- **Study plan** (`tests/StudyPlan.tsx`): steps are to-do items with `due` and `src` (the test's key) in the first to-do block on
+  Today; one is added when there is none.
+- **Goals** (`grades/goals.ts`, synced `ek.goals`): one target average per discipline id, always for the subject's main average.
+- **Links to a lesson**: `lessonLink()` (`diary/link.ts`) gives `/diary?week=…&l=…`, which opens that lesson.
+- **Calendar files** (`src/lib/ics.ts`) and the week's picture (`diary/WeekShare.tsx`, canvas; printing shows only it through
+  `.print-only`). Telegram can't save generated files, so both are hidden there.
+- **Skolas ziņas** (`features/news`): news, surveys, meetings, read only. The menus list it only when the school has something there
+  (`optional` in `NAV`). Shapes are unverified: no real answer has been seen yet. The same goes for homework answers (`diary/Answers.tsx`).
+- **Installing**: `public/manifest.webmanifest`, icons in `public/icons` (made from `favicon.svg`), `src/lib/install.ts`.
 - **Modals, not side panels**: all detail views open in `<Modal>` (`src/ui/Modal.tsx`). Toasts: `toast()` from `sonner`. Open state lives in the URL where it
   should be shareable (`?g=` grade, `/profile#zvani`). Pages that show `LessonSheet` also mount `<GradeSheet />`.
 - **Wrappers** in `src/ui`: `Page` (`wide` = full window; the title row is 44px on every page so titles never jump, actions stay beside it), `Card`, `Row/Ruled`, `Segmented`, `Button`, `Mark`, `Tag`, `Grade`, `Query`.
@@ -88,6 +101,11 @@ carry the colour and everything else stays quiet.
 - **Keyboard shortcuts** (`src/app/shortcuts.ts`): actions live in `ACTIONS` with a default key; users rebind them in
   Profile (`#isinajumi`, stored on this device). A page runs its handlers with `useShortcuts({ "week.prev": fn })`.
   Shortcuts are skipped while typing or while a dialog is open; `?` lists them.
+- **Search / command palette** (`src/app/CommandPalette.tsx`, lazy, mounted by Shell only while open): Ctrl/Cmd+K and `/`
+  (actions `search`, `search.alt`), a rail button on desktop, a row on the phone "Vairāk" page; `openSearch()` opens it from
+  anywhere. It reads queries the pages already use (journals, test schedule, inbox), plus the school year's
+  diary once three letters are typed (`diaryIndex.ts`: homework and topics), and matches without diacritics.
+  A new page, profile section or action goes in its `PAGES`/`SECTIONS`/"Darbības" lists.
 - **Local data** (`src/lib/local.ts`): own bell schedule and homework done state.
 - **No homework**: `homeworkByDue` skips entries whose whole text only says nothing was set ("Nav uzdots.") and that have no files.
 - **Charts on Atzīmes** draw the weighted average where there is one (`trend(..., weights)`), else the plain one; the legend names

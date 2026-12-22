@@ -9,10 +9,11 @@ import { routes as files } from "./endpoints/files";
 import { routes as grades } from "./endpoints/grades";
 import { routes as mail } from "./endpoints/mail";
 import { routes as misc } from "./endpoints/misc";
+import { routes as news } from "./endpoints/news";
 import { routes as user } from "./endpoints/user";
 import { dispatch, type Route } from "./router";
 
-const ROUTES: Route[] = [...user, ...diary, ...grades, ...attendance, ...mail, ...files, ...misc];
+const ROUTES: Route[] = [...user, ...diary, ...grades, ...attendance, ...mail, ...files, ...news, ...misc];
 const isApi = (url: string) => new URL(url, location.origin).pathname.startsWith("/api/");
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const latency = () => 40 + Math.random() * 120;

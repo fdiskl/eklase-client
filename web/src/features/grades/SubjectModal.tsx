@@ -147,7 +147,7 @@ function Body({ journal }: { journal: Journal }) {
       )}
 
       <TabsContent value="kalkulators">
-        <Calculator key={p.key} grades={grades} weights={weights.map} weightsPending={weights.pending} />
+        <Calculator key={p.key} subject={journal.journalId.disciplineId} grades={grades} weights={weights.map} weightsPending={weights.pending} />
       </TabsContent>
     </Tabs>
   );
