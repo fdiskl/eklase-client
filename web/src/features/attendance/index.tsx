@@ -3,6 +3,8 @@ import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { dayMonth, fmtNum, fullDate, isoDate, parseDate, plural, sameDay } from "../../lib/format";
+import { isParentUser, said } from "../../lib/children";
+import { useUser } from "../../lib/queries";
 import { useSubjectColors } from "../../lib/subjects";
 import { Subject } from "../../ui/Card";
 import { Button, Chevron, Segmented, Tag } from "../../ui/Controls";
@@ -10,6 +12,8 @@ import { Row, Ruled } from "../../ui/List";
 import { Modal } from "../../ui/Modal";
 import { Page, Section } from "../../ui/Page";
 import { Empty, Query } from "../../ui/States";
+import { ApplicationModal, Applications, ApplyModal } from "./Applications";
+import { useApplications, isUnavailable } from "./applicationData";
 import { Calendar } from "./Calendar";
 import { bySubject, defaultPeriod, DISCIPLINE_TYPE, EXCUSE_TYPE, FILL, flatten, REASON, useExcuses, usePeriods, useStats, type SubjectTally } from "./data";
 import type { AbsenceExcuse, AttendanceStats, StudyPeriod } from "./types";
@@ -28,6 +32,10 @@ export default function Attendance() {
   const [params, setParams] = useSearchParams();
   const periods = usePeriods();
   const [help, setHelp] = useState(false);
+  const u = useUser().data;
+  const parent = isParentUser(u);
+  const canApply = parent && !u?.isArchived;
+  const closed = isUnavailable(useApplications().error);
 
   const set = (k: string, v: string | null, replace = false) => {
     const next = new URLSearchParams(params);
@@ -41,11 +49,21 @@ export default function Attendance() {
     <Page
       title="Kavējumi"
       actions={
-        <Button variant="icon" aria-label="Ko nozīmē apzīmējumi?" title="Ko nozīmē apzīmējumi?" onClick={() => setHelp(true)}>
-          <CircleHelp aria-hidden className="size-5" />
-        </Button>
+        <>
+          {canApply && !closed && (
+            <Button variant="primary" onClick={() => set("apply", "1")}>
+              <span>
+                Pieteikt<span className="max-[359px]:sr-only"> kavējumu</span>
+              </span>
+            </Button>
+          )}
+          <Button variant="icon" aria-label="Ko nozīmē apzīmējumi?" title="Ko nozīmē apzīmējumi?" onClick={() => setHelp(true)}>
+            <CircleHelp aria-hidden className="size-5" />
+          </Button>
+        </>
       }
     >
+      {parent && <Applications onOpen={(id) => set("app", String(id))} />}
       <Query q={periods} lines={2}>
         {(ps) => {
           if (!ps.length) return <Empty title="Mācību gads vēl nav sācies." hint="Kavējumi parādīsies, kad sāksies pirmais semestris." />;
@@ -70,6 +88,20 @@ export default function Attendance() {
       <Modal open={help} onClose={() => setHelp(false)} title="Ko nozīmē apzīmējumi?">
         <Codes />
       </Modal>
+      {canApply && (
+        <ApplyModal
+          u={u!}
+          open={params.has("apply")}
+          onClose={() => set("apply", null, true)}
+          onDone={(a) => {
+            const next = new URLSearchParams(params);
+            next.delete("apply");
+            if (a?.id) next.set("app", String(a.id));
+            setParams(next, { replace: true });
+          }}
+        />
+      )}
+      {parent && <ApplicationModal id={Number(params.get("app")) || null} onClose={() => set("app", null, true)} readOnly={!canApply} />}
     </Page>
   );
 }
@@ -90,7 +122,7 @@ function PeriodView({ period, open }: { period: StudyPeriod; open: Open }) {
         <Section title="Attaisnojumi" count={excuses.data?.length || undefined}>
           <Query q={excuses} lines={2}>
             {(xs) =>
-              xs.length ? <Excuses xs={xs} open={open} /> : <p className="py-3 text-muted-foreground">Šajā periodā nav reģistrētu attaisnojumu. Tos ieraksta vecāki vai klases audzinātājs.</p>
+              xs.length ? <Excuses xs={xs} open={open} /> : <p className="py-3 text-muted-foreground">Šajā periodā nav reģistrētu attaisnojumu. {said("Tos ieraksta vecāki vai klases audzinātājs.", "Tos ieraksta klases audzinātājs, arī pēc tava pieteikuma.")}</p>
             }
           </Query>
         </Section>
@@ -289,7 +321,7 @@ function Codes() {
     [<Tag key="n">n</Tag>, "Nebija stundā. Tā kavējumu ieraksta žurnālā."],
     [<Label key="s" k="sickness" />, "Kavējums attaisnots slimības dēļ."],
     [<Label key="o" k="other" />, "Attaisnots cita iemesla dēļ, piemēram, ārsta apmeklējums vai sacensības."],
-    [<Label key="u" k="unjustified" />, "Skola nav saņēmusi attaisnojumu. Vecāki to var iesniegt klases audzinātājam."],
+    [<Label key="u" k="unjustified" />, `Skola nav saņēmusi attaisnojumu. ${said("Vecāki to var", "To vari")} iesniegt klases audzinātājam.`],
   ];
   return (
     <dl className="grid gap-5">

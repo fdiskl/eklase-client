@@ -1,5 +1,5 @@
 import { isEmbedded, login, LoginError, sessionCookies, withCookies } from "../_eklase";
-import { type PrefsEnv, UID_COOKIE, UID_MAX_AGE, uidCookieValue } from "../_prefs";
+import { accountId, type PrefsEnv, UID_COOKIE, UID_MAX_AGE, uidCookieValue } from "../_prefs";
 
 export const onRequestPost: PagesFunction<PrefsEnv> = async ({ request, env }) => {
   const { username, password } = (await request.json()) as { username?: string; password?: string };
@@ -11,7 +11,7 @@ export const onRequestPost: PagesFunction<PrefsEnv> = async ({ request, env }) =
     // Settings identity: derived from the account, never the password (see _prefs.ts).
     const uid = await uidCookieValue(env, tokens, username).catch(() => null);
     if (uid) cookies.push(`${UID_COOKIE}=${uid}; Path=/api; HttpOnly; Secure; ${embedded ? "SameSite=None; Partitioned" : "SameSite=Strict"}; Max-Age=${UID_MAX_AGE}`);
-    return withCookies(Response.json({ ok: true }), cookies);
+    return withCookies(Response.json({ ok: true, account: uid ? accountId(uid) : null }), cookies);
   } catch (e) {
     const status = e instanceof LoginError ? 401 : 502;
     return Response.json({ error: (e as Error).message }, { status });

@@ -1,15 +1,21 @@
-// The average the student aims for in each subject, by discipline id. Follows the account.
+// The average the student aims for in each subject, by discipline id (a parent's are per child, who may share one).
+// Follows the account.
 import { plural } from "../../lib/format";
+import { childScope } from "../../lib/children";
 import { store } from "../../lib/store";
 import { bestNeeded, isReached, likelyWeight, lowestNeeded, type Item } from "./stats";
 
 const goals = store<Record<string, number>>("ek.goals", {}, { sync: true });
-export const useGoals = goals.use;
+const keyOf = (disciplineId: number | string) => (childScope() ? `${childScope()}:${disciplineId}` : String(disciplineId));
+export const useGoal = (disciplineId: number | string | null | undefined): number | undefined => {
+  const all = goals.use();
+  return disciplineId == null ? undefined : all[keyOf(disciplineId)];
+};
 
 export function setGoal(disciplineId: number | string, goal: number | null) {
   const next = { ...goals.get() };
-  if (goal == null) delete next[disciplineId];
-  else next[disciplineId] = goal;
+  if (goal == null) delete next[keyOf(disciplineId)];
+  else next[keyOf(disciplineId)] = goal;
   goals.set(next);
 }
 

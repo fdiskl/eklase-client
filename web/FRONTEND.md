@@ -1,7 +1,7 @@
 # Frontend guide
 
 React 19 + TS + Vite, react-router, TanStack Query. Cloudflare Pages Functions in `functions/` do login and proxy
-`/api/ek/<path>` (GET, plus an allowlist of mail writes) → `https://my.e-klase.lv/family/api/<path>` (with automatic token refresh).
+`/api/ek/<path>` (GET, plus an allowlist of mail and absence-application writes) → `https://my.e-klase.lv/family/api/<path>` (with automatic token refresh).
 API reference: `../docs/API.md`. Sample responses (personal data, git-ignored) live only in the main checkout:
 `/home/mmss/eklase/explore/samples/*.json`.
 
@@ -156,9 +156,31 @@ Telegram's SDK before rendering; the plain website never downloads it. Check wit
   (`placeMine`), so the "Klasē" views work unchanged; the grades page has a help button (`SharedHelp.tsx`) saying so.
 - A grade or test whose class results hold only the student (`gradeClass` in `shared.ts`, usually only they are marked
   yet) shows just their own result, for every account: no "1. vieta no 1", no class average equal to theirs.
-- Read-only, except mail: the proxy (`functions/api/ek`) forwards only draft create/update/send, attachment upload and
-  `PATCH /mail/messages/read` (an unread message is marked read when opened, `useMarkRead`);
+- Read-only, except mail and a parent's absence applications: the proxy (`functions/api/ek`, `WRITES`) forwards only draft
+  create/update/send, attachment upload, `PATCH /mail/messages/read` (an unread message is marked read when opened,
+  `useMarkRead`), and create/cancel/resend-meal-refusal under `/non-attendance-applications`;
   every other write is refused. Use `ekWrite`/`ekUpload`, never retry a send, and send only on an explicit click (`isUncertain()` = may have gone through).
+
+## Accounts on one device
+- `src/lib/account.ts`: everything in localStorage is stored as `<key>@<account>`, so people sharing a device never see,
+  or upload, each other's notes and settings. `store()` does this by itself; raw localStorage must go through `keyFor()`.
+- Signing in as someone else and signing out reload the page, so no module keeps the previous account's values.
+  `/api/prefs` names the account and refuses a write meant for another one.
+
+## Parents
+- A parent has one E-klase profile per child and school. `src/lib/children.ts` lists the children (`useChildren`) and
+  switches (`switchProfile`); the switch is only the `x-profile-id`/`x-class-id` headers. Without them E-klase answers for
+  an arbitrary old profile, so `ChooseChild` asks first when nothing is stored.
+- `/user` carries the child's name with the parent's role: check `isParentUser`, and use `said(student, parent)` for copy
+  that says "tavs"/"tu" about the student.
+- Anything a parent writes or keeps about a child (notes, to-dos, homework ticks, pinned links, bells, goals, change log,
+  query cache) is stored per child: use `childScope()`. Looks, menu and block layout are the parent's own, for all children.
+- Each tab keeps its own child (`getProfile` is in memory), so switching in one never redirects another.
+- Absence applications: `features/attendance/applicationData.ts` and `Applications.tsx`. 403 = this school doesn't take
+  them. The write calls follow the official app's code (`docs/API.md`, section 7) but have never been tried for real:
+  don't test them on a real account, because the school and the caterer see them.
+- Demo: `npm run dev:mock`, then `/?mock=parent` (or log in as `vecaks`). Three children: with catering, without catering,
+  and a school that takes no applications. A reason containing `kļūda` makes the meal refusal fail.
 
 ## Checking your work
 `npm run build` must pass (tsc strict). When several builds run in parallel (worktrees sharing node_modules), use `npx tsc -p tsconfig.app.json --noEmit && npx vite build` instead. Run locally: `npx wrangler pages dev dist --port <yourPort>`, then

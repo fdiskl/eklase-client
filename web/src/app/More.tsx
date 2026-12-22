@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { defaultPeriod, flatten, usePeriods, useStats } from "../features/attendance/data";
 import { daysFromToday, untilLabel, useSchedule } from "../features/tests/data";
 import { plural } from "../lib/format";
+import { isParentUser } from "../lib/children";
 import { useUser } from "../lib/queries";
 import { Page } from "../ui/Page";
 import { icons } from "./icons";
@@ -66,6 +67,6 @@ function useNotes(): Record<string, string | undefined> {
         ? `Kavējumu ${where} nav`
         : `${plural(missed.length, "kavēta stunda", "kavētas stundas")}${unjustified ? `, ${unjustified} ${unjustified % 10 === 1 && unjustified % 100 !== 11 ? "neattaisnota" : "neattaisnotas"}` : ` ${where}`}`),
     "/news": "Ziņas, aptaujas un videotikšanās",
-    "/profile": u && `${u.firstName} ${u.lastName}, ${u.class.name} klase`,
+    "/profile": isParentUser(u) ? "Bērni, izskats un iestatījumi" : u && `${u.firstName} ${u.lastName}, ${u.class.name} klase`,
   };
 }

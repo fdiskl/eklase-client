@@ -3,6 +3,7 @@
 import type { Ctx } from "../model/profiles";
 import { attachment, LONG_URL, LONG_WORD } from "../model/text";
 import { hash, rng } from "../rand";
+import { role } from "../role";
 import { ErrRes, type Req, type Route } from "../router";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -54,27 +55,32 @@ interface Store {
 /** Zone-less local timestamp, like the API sends. */
 const local = (ms: number) => new Date(ms - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 23);
 const stores = new Map<string, Store>();
+/** How a letter names this user: a parent goes by the child's name. */
+const me = (ctx: Ctx) => `${ctx.profile.lastName} ${ctx.profile.firstName} (${role() === "parent" ? "tēvs" : "skolēns"})`;
+const myId = (ctx: Ctx) => (role() === "parent" ? Number(ctx.profile.profileId) : 7_100_000);
 
 function storeFor(ctx: Ctx): Store {
-  const hit = stores.get(ctx.key);
+  const hit = stores.get(ctx.profile.profileId);
   if (hit) return hit;
-  const r = rng("mail", ctx.key);
-  const s: Store = { messages: new Map(), folder: new Map(), nextId: 190_100_000 };
+  const block = ctx.idBlock * 10_000_000;
+  const r = rng("mail", ctx.profile.profileId);
+  const s: Store = { messages: new Map(), folder: new Map(), nextId: 190_100_000 + block };
   const now = new Date();
   const add = (m: Msg, f: Store["folder"] extends Map<number, infer F> ? F : never) => {
     s.messages.set(m.id, m);
     s.folder.set(m.id, f);
   };
   let t = now.getTime() - 3_600_000;
-  for (let i = 0; i < 64; i++) {
+  const { count, unreadRate = 0.12 } = ctx.profile.inbox ?? { count: 64 };
+  for (let i = 0; i < count; i++) {
     t -= r.int(1, 36) * 3_600_000 * (i < 6 ? 1 : 2);
     const a = r.pick(AUTHORS);
     const size = r.pick(["s", "s", "m", "m", "l"] as const);
     const subject = i === 3 ? SUBJECTS[8] : r.pick(SUBJECTS);
-    const id = 190_000_000 + (64 - i) * 37;
+    const id = 190_000_000 + block + (count - i) * 37;
     let b = body(r, size);
     if (subject.startsWith("Re:")) b += quote({ authorName: "Kalējs Imants (darbinieks)", timeCreated: "pirms nedēļas", subject: subject.replace("Re: ", ""), body: body(r, "s") });
-    const status = i < 5 || r.chance(0.12) ? "unread" : r.chance(0.1) ? "replied" : r.chance(0.05) ? "forwarded" : "read";
+    const status = i < 5 || r.chance(unreadRate) ? "unread" : r.chance(0.1) ? "replied" : r.chance(0.05) ? "forwarded" : "read";
     add({
       id, subject, body: b, timeCreated: local(t),
       authorName: a.name, authorUserId: a.id,
@@ -85,27 +91,30 @@ function storeFor(ctx: Ctx): Store {
   }
   for (let i = 0; i < 24; i++) {
     t = now.getTime() - (i + 1) * 31 * 3_600_000;
-    const id = 189_000_000 + (24 - i) * 29;
+    const id = 189_000_000 + block + (24 - i) * 29;
     const rec = r.shuffle(AUTHORS.slice(0, 8)).slice(0, r.int(1, 4)).map((x) => ({ id: x.id, name: x.name, status: r.pick(["read", "unread", "read"] as const) }));
     add({
       id, subject: i === 2 ? SUBJECTS[8] : r.pick(["Re: " + SUBJECTS[0], "Jautājums", "Slimības lapa", "Paldies!", "Mājasdarbs"]), body: body(r, r.pick(["s", "m"] as const)),
-      timeCreated: local(t), authorName: `${ctx.profile.lastName} ${ctx.profile.firstName} (skolēns), ${ctx.profile.className}`, authorUserId: 7_100_000,
+      timeCreated: local(t), authorName: `${me(ctx)}, ${ctx.profile.className}`, authorUserId: myId(ctx),
       recipientsData: { hideRecipients: false, loadRecipientsSeparately: false, recipients: rec }, attachments: r.chance(0.2) ? [attachment(r, hash(id))] : [], isNew: false,
     }, "sent");
   }
   for (let i = 0; i < 2; i++) {
-    const id = 191_000_000 + i;
+    const id = 191_000_000 + block + i;
     add({
       id, subject: i ? null : "Melnraksts: jautājums skolotājai", body: i ? "" : "<p>Labdien! Es gribēju pajautāt par</p>", timeCreated: local(now.getTime() - (i + 1) * 7_200_000),
-      authorUserId: 7_100_000, attachments: [], isNew: false,
+      authorUserId: myId(ctx), attachments: [], isNew: false,
       draft: { messageType: "mdt_new", recipients: JSON.stringify([{ id: AUTHORS[0].id, name: AUTHORS[0].name, groupId: 1, description: "Skolotājs" }]) },
     }, "drafts");
   }
-  stores.set(ctx.key, s);
+  stores.set(ctx.profile.profileId, s);
   return s;
 }
 
 const inFolder = (s: Store, f: string) => [...s.messages.values()].filter((m) => s.folder.get(m.id) === f).sort((a, b) => b.id - a.id);
+
+/** Unread letters in the inbox, for the notification counts. */
+export const unreadCount = (ctx: Ctx) => ids(storeFor(ctx), "standardType_fmft_unread").length;
 
 function ids(s: Store, type: string): number[] {
   switch (type) {
@@ -154,7 +163,7 @@ export const routes: Route[] = [
     const msg = storeFor(ctx).messages.get(Number(m[1]));
     if (!msg) return new ErrRes(404, "Message not found", "NotFound");
     if (msg.recipientsData?.hideRecipients) return new ErrRes(403, "Recipients are hidden", "Forbidden");
-    return [{ id: 7_100_000, name: `${ctx.profile.lastName} ${ctx.profile.firstName} (skolēns)`, status: "read" }, { id: AUTHORS[2].id, name: AUTHORS[2].name, status: "unread" }, ...AUTHORS.slice(3, 7).map((a) => ({ id: a.id, name: a.name, status: "read" }))];
+    return [{ id: myId(ctx), name: me(ctx), status: "read" }, { id: AUTHORS[2].id, name: AUTHORS[2].name, status: "unread" }, ...AUTHORS.slice(3, 7).map((a) => ({ id: a.id, name: a.name, status: "read" }))];
   }],
 
   ["GET", /^\/mail\/recipient-groups$/, () => GROUPS],
@@ -177,7 +186,7 @@ export const routes: Route[] = [
   ["POST", /^\/mail\/messages$/, ({ body, ctx }) => {
     const s = storeFor(ctx);
     const id = ++s.nextId;
-    const m: Msg = { id, timeCreated: nowStamp(), authorUserId: 7_100_000, attachments: [], isNew: false };
+    const m: Msg = { id, timeCreated: nowStamp(), authorUserId: myId(ctx), attachments: [], isNew: false };
     applyLetter(m, body ?? {});
     s.messages.set(id, m);
     s.folder.set(id, "drafts");
@@ -198,7 +207,7 @@ export const routes: Route[] = [
     if (!msg) return new ErrRes(404, "Draft not found", "NotFound");
     applyLetter(msg, body ?? {});
     delete msg.draft;
-    msg.authorName = `${ctx.profile.lastName} ${ctx.profile.firstName} (skolēns), ${ctx.profile.className}`;
+    msg.authorName = `${me(ctx)}, ${ctx.profile.className}`;
     msg.timeCreated = nowStamp();
     msg.recipientsData = { hideRecipients: false, loadRecipientsSeparately: false, recipients: (body?.recipients ?? []).map((x: Msg) => ({ id: x.id, name: x.name, status: "unread" })) };
     s.folder.set(msg.id, "sent");

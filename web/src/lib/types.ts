@@ -13,11 +13,11 @@ export interface StudyYear {
   datePeriod: DatePeriod;
 }
 
-/** GET /user */
+/** GET /user. For a parent the name, school and class are the selected child's; only `personType` is the parent's. */
 export interface User {
   firstName: string;
   lastName: string;
-  personType: string;
+  personType: "Student" | "Mother" | "Father" | "OtherResponsiblePerson" | (string & {});
   personTypeName: string;
   school: { id: number; name: string };
   class: { id: number; name: string; level: number; isCurrent: boolean };
@@ -25,7 +25,8 @@ export interface User {
   studyYear: StudyYear;
   activeStudyYears: StudyYear[];
   userPublicId: string;
-  username: string;
+  /** Absent for a parent's children. */
+  username?: string;
   emailAddress?: string;
   phoneNumber?: string;
   isArchived: boolean;

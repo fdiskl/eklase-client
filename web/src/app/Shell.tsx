@@ -2,15 +2,16 @@ import { FileViewer } from "../ui/FileViewer";
 import { useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { NavLink, Outlet, ScrollRestoration, useLocation, useNavigate, type Location } from "react-router-dom";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Search } from "lucide-react";
 import { useFolderIds } from "../features/mail/queries";
-import { ek, setProfile } from "../lib/api";
-import type { ProfilesByYear } from "../features/profile/types";
+import { currentChildren, isChild, isParentUser, profileKey, profilesQuery } from "../lib/children";
 import { plural } from "../lib/format";
 import { useMe } from "../lib/me";
 import { useUser } from "../lib/queries";
+import { ChildBar, RailChild, useSwitchProfile } from "./ChildMenu";
 import { FocusWatcher } from "./FocusWatcher";
 import { Avatar } from "../ui/Avatar";
 import { icons } from "./icons";
@@ -63,6 +64,8 @@ export function Shell() {
     return () => void (document.title = APP_NAME);
   }, [appName]);
   const u = user.data;
+  const parent = isParentUser(u);
+  const { go: switchTo, busy: switching } = useSwitchProfile();
   const navigate = useNavigate();
   const [help, setHelp] = useState(false);
   const tabIndex = moreActive ? tabs.length : tabs.findIndex((n) => isAt(n, pathname));
@@ -102,11 +105,12 @@ export function Shell() {
           <BrandMark letter={appName === APP_NAME ? undefined : appName.charAt(0)} className={cn("shrink-0", compact && "-mx-1")} />
           <span className={cn("min-w-0 truncate", compact && "sr-only")}>{appName}</span>
         </div>
+        <RailChild compact={compact} />
         <button
           type="button"
           onClick={() => setSearch(true)}
           title={compact ? "Meklēt" : undefined}
-          className={cn("mt-6 flex min-h-10 items-center gap-3 rounded-lg border bg-background px-3 text-[0.9375rem] text-muted-foreground hover:bg-accent hover:text-foreground pointer-coarse:min-h-11", compact && "justify-center")}
+          className={cn("mt-6 flex min-h-10 items-center gap-3 rounded-lg border bg-background px-3 text-[0.9375rem] text-muted-foreground hover:bg-accent hover:text-foreground pointer-coarse:min-h-11", compact && "justify-center", parent && "mt-3")}
         >
           <Search aria-hidden size={18} />
           <span className={compact ? "sr-only" : "flex-1 text-left"}>Meklēt</span>
@@ -130,7 +134,8 @@ export function Shell() {
             </li>
           ))}
         </ul>
-        {u && (
+        {/* A parent's children are at the top instead; the name here would be a child's. */}
+        {u && !parent && (
           <NavLink to="/profile" {...intent(() => preloadRoute(qc, "/profile"))} title={compact ? "Profils" : undefined} className={cn("mt-auto flex items-center gap-3 rounded-lg px-3 py-2.5 hover:bg-foreground/5", compact && "px-1.5")}>
             <Avatar first={u.firstName} last={u.lastName} className="size-9 bg-background text-sm font-semibold text-muted-foreground ring-1 ring-border" emojiClass="text-xl" />
             <span className={compact ? "sr-only" : "grid min-w-0 leading-tight"}>
@@ -147,27 +152,26 @@ export function Shell() {
 
       {/* The page: on desktop a sheet lying on the desk, inset from the rail and the window edges. */}
       <div className="page-sheet min-h-dvh bg-background pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[calc(var(--tabbar-h)+var(--tabbar-gap)+env(safe-area-inset-bottom)+8px)] pl-[env(safe-area-inset-left)] min-[900px]:my-2 min-[900px]:mr-2 min-[900px]:ml-(--nav-w) min-[900px]:min-h-[calc(100dvh-16px)] min-[900px]:overflow-clip min-[900px]:rounded-(--r-xl) min-[900px]:pb-0 min-[900px]:shadow-[0_1px_3px_rgb(0_0_0/0.05)] min-[900px]:ring-1 min-[900px]:ring-border">
+        <ChildBar />
         {u?.isArchived && (
           <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-urgent px-4 py-2 text-sm text-urgent-foreground min-[900px]:px-8" role="status">
             <span>
-              Tu skaties <b>{u.studyYear.name}</b> mācību gadu ({u.class.name}).
+              {parent && `${u.firstName}: `}
+              {parent ? "tu" : "Tu"} skaties <b>{u.studyYear.name}</b> mācību gadu ({u.class.name}).
             </span>
             <Button
               size="sm"
               variant="ghost"
+              disabled={switching}
               className="border border-current hover:bg-urgent-foreground/10 hover:text-urgent-foreground dark:hover:bg-urgent-foreground/10 pointer-coarse:h-11"
               onClick={() => {
-                // Back to the current year; with several active schools, stay at the same school.
+                // Back to the current year of the same child; with several active schools, stay at the same one.
                 void (async () => {
-                  try {
-                    const all = await qc.fetchQuery({ queryKey: ["profile", "by-year"], queryFn: () => ek<ProfilesByYear>("/user/profiles/by-year"), staleTime: 10 * 60_000 });
-                    const cur = (all.studyYears ?? []).filter((y) => y.isCurrent).flatMap((y) => y.profiles ?? []);
-                    const same = cur.find((p) => (p.user.schoolName ?? "").trim() === u.school.name.trim());
-                    setProfile((same ?? cur[0])?.identity ?? null);
-                  } catch {
-                    setProfile(null);
-                  }
-                  qc.resetQueries();
+                  const all = await qc.fetchQuery(profilesQuery).catch(() => undefined);
+                  const cur = currentChildren(all).filter((p) => isChild(p, u));
+                  const back = cur.find((p) => (p.user.schoolName ?? "").trim() === u.school.name.trim()) ?? cur[0];
+                  if (back) await switchTo(back.identity);
+                  else toast.error("Neizdevās atrast šī gada profilu.");
                 })();
               }}
             >
@@ -177,7 +181,7 @@ export function Shell() {
         )}
         {/* Focusable so "Pāriet uz saturu" moves keyboard focus here, not just the scroll position. */}
         <main id="main" tabIndex={-1} className="outline-none">
-          <Outlet />
+          <Outlet key={u && profileKey(u)} />
         </main>
       </div>
 

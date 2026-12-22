@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { said } from "../../lib/children";
 import { num } from "../../lib/format";
 import { Chevron } from "../../ui/Controls";
 import { ClassChart } from "./ClassChart";
@@ -65,7 +66,7 @@ export function TestResults({ r }: { r: ReportShape }) {
   return (
     <>
       <div className={cn("grid gap-3", !r.noClass && "sm:grid-cols-2")}>
-        {card("Tu", r.studentEvaluation, t?.pointsOfStudent, r.studentPointPercentage, true)}
+        {card(said("Tu", "Bērns"), r.studentEvaluation, t?.pointsOfStudent, r.studentPointPercentage, true)}
         {!r.noClass && card("Klasē vidēji", r.averageClassEvaluation, t?.averageClassPoints, r.averageClassPointPercentage, false)}
       </div>
       {next && (

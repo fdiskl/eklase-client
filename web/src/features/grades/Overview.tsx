@@ -6,9 +6,11 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { useMedia } from "@/lib/useMedia";
+import { said } from "../../lib/children";
 import { download, ek, getProfile } from "../../lib/api";
 import type { ProfilesByYear } from "../profile/types";
 import { addDays, dayMonthShort, isoDate, plural } from "../../lib/format";
+import { keyFor } from "../../lib/account";
 import { useGradesSeen } from "../../lib/local";
 import { useWeights } from "../../lib/weights";
 import { useSubjectColors } from "../../lib/subjects";
@@ -35,7 +37,7 @@ import {
 } from "./data";
 import { Delta, Figure } from "./Delta";
 import { fmtAvg } from "./format";
-import { goalNote, useGoals } from "./goals";
+import { goalNote, useGoal } from "./goals";
 import { GradeSheet, useGradeParam, useGradePreload } from "./GradeSheet";
 import { useShowPlainAvg } from "./prefs";
 import { LineChart } from "./LineChart";
@@ -50,7 +52,7 @@ type SortKey = "abc" | "avg" | "low" | "new";
 const SORT_KEY = "ek.grades.sort";
 function loadSort(): SortKey {
   try {
-    const v = localStorage.getItem(SORT_KEY);
+    const v = localStorage.getItem(keyFor(SORT_KEY));
     return v === "avg" || v === "low" || v === "new" ? v : "abc";
   } catch {
     return "abc";
@@ -94,7 +96,7 @@ export default function Overview() {
   const setSort = (k: SortKey) => {
     setSortState(k);
     try {
-      localStorage.setItem(SORT_KEY, k);
+      localStorage.setItem(keyFor(SORT_KEY), k);
     } catch {
       /* private mode: keep it for this visit only */
     }
@@ -150,7 +152,7 @@ export default function Overview() {
       ) : journals.isError ? (
         <ErrorState error={journals.error} retry={() => journals.refetch()} />
       ) : !list.length ? (
-        <Empty title="Nav neviena priekšmeta žurnāla." hint="Kad skola pievienos tevi priekšmetu žurnāliem, atzīmes parādīsies šeit." />
+        <Empty title="Nav neviena priekšmeta žurnāla." hint={`Kad skola pievienos ${said("tevi", "bērnu")} priekšmetu žurnāliem, atzīmes parādīsies šeit.`} />
       ) : settled && !loaded.length ? (
         <ErrorState error={rows[0].error} retry={() => rows.forEach((r) => r.retry())} />
       ) : empty ? (
@@ -337,7 +339,7 @@ function useUnseenGrades() {
 function SubjectRow({ row, fresh, cmp, ratingsPending, scale, onOpen, onGrade }: { row: RowData; /** How many of its grades are new. */ fresh: number; cmp?: SubjectComparison; ratingsPending: boolean; /** The scale phones show; a subject with none of it shows nothing there. */ scale: Scored; onOpen: () => void; onGrade: (id: number) => void }) {
   const { j, grades, avg, pending, error, report, retry } = row;
   const showPlain = useShowPlainAvg();
-  const goal = useGoals()[j.journalId.disciplineId];
+  const goal = useGoal(j.journalId.disciplineId);
   const preload = useGradePreload();
   // 28px pills make percentages hard to read where there is room for bigger ones.
   const roomy = useMedia("(min-width: 768px)");

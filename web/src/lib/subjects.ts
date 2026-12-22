@@ -2,6 +2,7 @@
 // In Profile a subject can be given another palette colour, any colour at all, and an emoji shown instead of its dot;
 // those choices follow the account (the automatic ones stay on the device).
 import type { CSSProperties } from "react";
+import { keyFor } from "./account";
 import { store } from "./store";
 
 export const PALETTE_SIZE = 12;
@@ -45,11 +46,11 @@ export function subjectIcon(name: string): string {
 
 // People's avatars used to take slots in the automatic map (as "person <name>" keys); those entries are dropped on load.
 function read(key: string): Record<string, number> {
-  const all: Record<string, number> = JSON.parse(localStorage.getItem(key) ?? "{}");
+  const all: Record<string, number> = JSON.parse(localStorage.getItem(keyFor(key)) ?? "{}");
   const kept = Object.entries(all).filter(([k]) => !k.startsWith("person "));
   if (kept.length === Object.keys(all).length) return all;
   const clean = Object.fromEntries(kept);
-  localStorage.setItem(key, JSON.stringify(clean));
+  localStorage.setItem(keyFor(key), JSON.stringify(clean));
   return clean;
 }
 
@@ -80,7 +81,7 @@ function autoIndex(k: string): number {
     autoSaveQueued = true;
     queueMicrotask(() => {
       autoSaveQueued = false;
-      localStorage.setItem(AUTO_KEY, JSON.stringify(auto));
+      localStorage.setItem(keyFor(AUTO_KEY), JSON.stringify(auto));
     });
   }
   return best;

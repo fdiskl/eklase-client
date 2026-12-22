@@ -1,3 +1,4 @@
+import { said } from "../../lib/children";
 import { SubjectDot } from "../../ui/Card";
 import { Segmented } from "../../ui/Controls";
 import { Empty, Loading } from "../../ui/States";
@@ -70,7 +71,7 @@ export function ClassView({ rows, ratings, pending, scale, setScale, onOpen }: {
       {list.length > 0 && (
         <section aria-labelledby="rank-subj">
           <h3 id="rank-subj" className="mb-1 text-sm font-medium text-muted-foreground">
-            Tu un klase katrā priekšmetā
+            {said("Tu un klase", "Bērns un klase")} katrā priekšmetā
           </h3>
           <ul className="divide-y">
             {list.map(({ r, c }) => (
@@ -97,13 +98,13 @@ export function ClassView({ rows, ratings, pending, scale, setScale, onOpen }: {
           <p className="mt-3 flex flex-wrap gap-x-4 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
               <span aria-hidden className="h-2.5 w-4 rounded-r-[4px] bg-primary" />
-              tava vidējā
+              {said("tava vidējā", "bērna vidējā")}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span aria-hidden className="h-3.5 w-1 rounded-full bg-foreground" />
               klases vidējā
             </span>
-            <span>Labajā pusē: starpība ar klasi un tava vieta.</span>
+            <span>Labajā pusē: starpība ar klasi un {said("tava", "bērna")} vieta.</span>
           </p>
         </section>
       )}

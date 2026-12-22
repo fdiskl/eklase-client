@@ -1,5 +1,5 @@
 // Proxy: /api/ek/<path>?<query>  ->  https://my.e-klase.lv/family/api/<path>?<query>
-// GET is open; writes are limited to the few calls mail needs (WRITES). Transparently refreshes the access token
+// GET is open; writes are limited to the few calls mail and a parent's absence applications need (WRITES). Transparently refreshes the access token
 // when it is missing/expired or rejected upstream.
 import { API, clearCookies, getCookie, isEmbedded, refresh, REFRESH_COOKIE, sessionCookies, TOKEN_COOKIE, withCookies } from "../../_eklase";
 import { capture, type StatsEnv } from "../../_classStats";
@@ -11,13 +11,19 @@ const SHARED = /^(journal-reports|evaluation-ratings)$/;
 const JSON_TYPE = /^application\/json\b/i;
 const FORM_TYPE = /^multipart\/form-data\b/i;
 
-/** Every write the proxy forwards: method, exact path, required content type. Anything else is refused. */
-const WRITES: { method: string; path: RegExp; type: RegExp }[] = [
+/**
+ * Every write the proxy forwards: method, exact path, required content type (null: no body, and none is passed on).
+ * Anything else is refused. `once`: must carry an attempt id, and each id is let through once (see firstAttempt).
+ */
+const WRITES: { method: string; path: RegExp; type: RegExp | null; once?: true }[] = [
   { method: "POST", path: /^mail\/messages$/, type: JSON_TYPE }, // create a draft
   { method: "PUT", path: /^mail\/messages\/\d+$/, type: JSON_TYPE }, // update a draft
-  { method: "PUT", path: /^mail\/messages\/\d+\/send$/, type: JSON_TYPE }, // send a draft
+  { method: "PUT", path: /^mail\/messages\/\d+\/send$/, type: JSON_TYPE, once: true }, // send a draft
   { method: "POST", path: /^attachments$/, type: FORM_TYPE }, // upload one mail attachment
   { method: "PATCH", path: /^mail\/messages\/read$/, type: JSON_TYPE }, // mark opened messages as read
+  { method: "POST", path: /^non-attendance-applications$/, type: JSON_TYPE, once: true }, // a parent applies for an absence
+  { method: "DELETE", path: /^non-attendance-applications\/\d+$/, type: null }, // cancel an application
+  { method: "PUT", path: /^non-attendance-applications\/\d+\/catering$/, type: null }, // send a failed meal refusal again
 ];
 
 /** E-klase accepts files up to 30 MB; leave room for the multipart envelope. */
@@ -27,13 +33,14 @@ const FILE_PATH = /^(evaluation-reports(\/|$)|attachments\/)/;
 
 const refuse = (status: number, message: string, type: string) => Response.json({ message, type }, { status });
 
-const SEND = /^mail\/messages\/\d+\/send$/;
+const writeRule = (method: string, path: string) => WRITES.find((w) => w.method === method && w.path.test(path));
 const ATTEMPT = /^[0-9a-f-]{36}$/;
 const attempts = new Set<string>();
 
 /**
  * Browsers silently repeat a request when a reused connection drops before the answer arrives, whatever the method,
- * which could send a letter twice. Every press of "Nosūtīt" carries its own id and each id is let through once.
+ * which could send a letter twice. Every press of "Nosūtīt" (or "Pieteikt") carries its own id and each id is let
+ * through once.
  * Memory covers this isolate, the cache the rest of the data centre.
  */
 async function firstAttempt(origin: string, id: string): Promise<boolean> {
@@ -53,15 +60,16 @@ async function firstAttempt(origin: string, id: string): Promise<boolean> {
 
 /** Null if the write may go ahead. */
 function checkWrite(request: Request, path: string): Response | null {
-  if (!WRITES.some((w) => w.method === request.method && w.path.test(path))) return refuse(405, "Not allowed", "MethodNotAllowed");
+  const rule = writeRule(request.method, path);
+  if (!rule) return refuse(405, "Not allowed", "MethodNotAllowed");
   const url = new URL(request.url);
-  // Cookies are SameSite=Strict already; browsers always send Origin with POST, PUT and PATCH.
+  // Cookies are SameSite=Strict already; browsers always send Origin with POST, PUT, PATCH and DELETE.
   if (request.headers.get("Origin") !== url.origin) return refuse(403, "Wrong origin", "BadOrigin");
   if (url.search) return refuse(400, "Query not allowed", "BadRequest");
   const type = request.headers.get("Content-Type") ?? "";
-  if (!WRITES.some((w) => w.method === request.method && w.path.test(path) && w.type.test(type))) return refuse(415, "Wrong content type", "BadContentType");
+  if (rule.type && !rule.type.test(type)) return refuse(415, "Wrong content type", "BadContentType");
   if (Number(request.headers.get("Content-Length") ?? 0) > MAX_BODY) return refuse(413, "Too large", "FileIsTooLarge");
-  if (SEND.test(path) && !ATTEMPT.test(request.headers.get("x-attempt-id") ?? "")) return refuse(400, "Attempt id missing", "BadRequest");
+  if (rule.once && !ATTEMPT.test(request.headers.get("x-attempt-id") ?? "")) return refuse(400, "Attempt id missing", "BadRequest");
   return null;
 }
 
@@ -69,6 +77,7 @@ export const onRequest: PagesFunction<LinkEnv & StatsEnv> = async ({ request, pa
   const path = ([] as string[]).concat(params.path ?? []).map(encodeURIComponent).join("/");
   const isGet = request.method === "GET";
   const refused = isGet ? null : checkWrite(request, path);
+  const rule = isGet ? undefined : writeRule(request.method, path);
   if (refused) return refused;
   const embedded = isEmbedded(request);
   // `x-link: 1` (GET only): instead of the file, answer with a short-lived link to it, for Telegram to download.
@@ -79,16 +88,16 @@ export const onRequest: PagesFunction<LinkEnv & StatsEnv> = async ({ request, pa
   // Forward the profile/study-year selection headers used by the official app.
   // File endpoints (PDF reports, attachments) must not be asked for JSON first: E-klase then answers with an error.
   const base: Record<string, string> = { Accept: FILE_PATH.test(path) ? "*/*" : "application/json, */*" };
-  for (const h of ["x-profile-id", "x-class-id", ...(isGet ? [] : ["content-type"])]) {
+  for (const h of ["x-profile-id", "x-class-id", ...(rule?.type ? ["content-type"] : [])]) {
     const v = request.headers.get(h);
     if (v) base[h] = v;
   }
   // A request body can be read only once, so buffer it: it may have to be sent again after a token refresh.
-  const body = isGet ? undefined : await request.arrayBuffer();
+  const body = !rule?.type ? undefined : await request.arrayBuffer();
   if (body && body.byteLength > MAX_BODY) return refuse(413, "Too large", "FileIsTooLarge");
   let used = "";
   const call = (token: string) => (used = token, fetch(url, { method: request.method, body, redirect: isGet ? "follow" : "manual", headers: { ...base, Authorization: `Bearer ${token}` } }));
-  if (!isGet && SEND.test(path) && !(await firstAttempt(new URL(request.url).origin, request.headers.get("x-attempt-id")!)))
+  if (rule?.once && !(await firstAttempt(new URL(request.url).origin, request.headers.get("x-attempt-id")!)))
     return refuse(409, "Already being sent", "DuplicateAttempt");
 
   let token = getCookie(request, TOKEN_COOKIE);

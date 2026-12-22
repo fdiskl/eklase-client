@@ -4,7 +4,7 @@
 // - grades already opened (no longer "new")
 import { useQuery } from "@tanstack/react-query";
 import { ek } from "./api";
-
+import { childScope } from "./children";
 import { store } from "./store";
 export { store };
 
@@ -28,8 +28,22 @@ export const DEFAULT_BELLS: BellSchedule = {
 };
 
 /** The user's own schedule from Settings; empty = automatic. */
-export const bells = store<BellSchedule>("ek.bells", {});
-export const useSavedBells = bells.use;
+const bells = store<BellSchedule>("ek.bells", {});
+/** A parent's: one schedule per child, whose schools ring differently. */
+const childBells = store<Record<string, BellSchedule>>("ek.bellsByChild", {});
+const NO_BELLS: BellSchedule = {};
+
+export function useSavedBells(): BellSchedule {
+  const own = bells.use();
+  const byChild = childBells.use();
+  const child = childScope();
+  return child ? (byChild[child] ?? NO_BELLS) : own;
+}
+export function setBells(b: BellSchedule) {
+  const child = childScope();
+  if (child) childBells.set({ ...childBells.get(), [child]: b });
+  else bells.set(b);
+}
 
 interface LessonTime {
   name?: string | null;
@@ -38,19 +52,29 @@ interface LessonTime {
 }
 
 const hhmm = (v: string | null | undefined) => {
-  const m = /(\d{1,2}):(\d{2})/.exec(v ?? "");
+  const m = /(\d{1,2})[:.](\d{2})/.exec(v ?? "");
   return m ? `${m[1].padStart(2, "0")}:${m[2]}` : null;
 };
 
-/** /lesson-times ({name, from, to}[]) as a schedule; null when the school hasn't filled it in. */
+const fromMin = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+
+/**
+ * /lesson-times ({name, from, to}[], typed by the school) as a schedule; null when it hasn't filled it in. Some give one
+ * row to a pair of lessons ("1.-2.st", 8.45 to 10.05): each gets an equal part of it.
+ */
 export function parseLessonTimes(list: LessonTime[] | null | undefined): BellSchedule | null {
   const out: BellSchedule = {};
   (list ?? []).forEach((t, i) => {
     const from = hhmm(t.from);
     const to = hhmm(t.to);
     if (!from || !to || from >= to) return;
-    const n = Number(/\d+/.exec(t.name ?? "")?.[0] ?? i + 1);
-    out[n] = [from, to];
+    const name = t.name ?? "";
+    const n = Number(/\d+/.exec(name)?.[0] ?? i + 1);
+    const pair = /^\s*(\d{1,2})\D{0,3}[-–]\s*(\d{1,2})(?!\d*[:.]\d)/.exec(name);
+    const count = pair ? Number(pair[2]) - n + 1 : 1;
+    if (count < 2 || count > 4) return void (out[n] = [from, to]);
+    const part = (toMin(to) - toMin(from)) / count;
+    for (let k = 0; k < count; k++) out[n + k] = [fromMin(Math.round(toMin(from) + k * part)), fromMin(Math.round(toMin(from) + (k + 1) * part))];
   });
   return Object.keys(out).length ? out : null;
 }
@@ -121,8 +145,8 @@ export function lessonNow(b: BellSchedule, now = new Date()): { current: number 
 
 const done = store<Record<string, true>>("ek.homeworkDone", {});
 
-/** Stable id for a homework item (prefer the API id). */
-export const homeworkKey = (id: number | string) => String(id);
+/** Stable id for a homework item (prefer the API id). Per child for a parent: twins in one class share homework. */
+export const homeworkKey = (id: number | string) => (childScope() ? `${childScope()}:${id}` : String(id));
 
 export function useHomeworkDone() {
   const map = done.use();

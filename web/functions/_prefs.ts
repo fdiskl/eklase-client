@@ -48,6 +48,9 @@ export async function uidCookieValue(env: PrefsEnv, tokens: Tokens, username: st
   return `${uid}.${(await hmac(env.PREFS_SECRET, `cookie:${uid}`)).slice(0, 32)}`;
 }
 
+/** What the browser is told: tells accounts on one device apart, useless without the signed cookie. */
+export const accountId = (uid: string) => uid.slice(0, 16);
+
 /** The user id from a request's cookie, or null if absent/forged. */
 export async function userId(env: PrefsEnv, cookie: string | undefined): Promise<string | null> {
   if (!env.PREFS_SECRET || !cookie) return null;

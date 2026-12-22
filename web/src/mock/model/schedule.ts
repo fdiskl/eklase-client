@@ -1,9 +1,9 @@
 // The generated school timetable and everything that hangs off a lesson (topic, homework, grade, absence, test).
 // One source of truth: the diary, journals, grade summary, tests and attendance are all derived from `dayOf()`.
 import { hash, rng, type Rng } from "../rand";
-import { addDays, dayNumber, iso, stamp, stampAt, today, weekday, type Year } from "../time";
-import type { Ctx } from "./profiles";
-import { SUBJECTS, teacherName, type Subject } from "./subjects";
+import { addDays, dayNumber, fromDayNumber, iso, stamp, stampAt, today, weekday, type Year } from "../time";
+import { subjectsOf, type Ctx } from "./profiles";
+import { teacherName, type Subject } from "./subjects";
 import { attachment, homework, topic, type FileKind } from "./text";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -36,15 +36,17 @@ function timetable(ctx: Ctx): Subject[][] {
   let t = timetableCache.get(ctx.profile.child);
   if (t) return t;
   const r = rng("timetable", ctx.profile.child);
-  const total = DAY_LESSONS.reduce((a, b) => a + b, 0);
-  const bag = [...SUBJECTS, ...SUBJECTS.slice(0, 15)];
-  while (bag.length < total) bag.push(r.pick(SUBJECTS));
+  const subjects = subjectsOf(ctx);
+  const dayLessons = ctx.profile.dayLessons ?? DAY_LESSONS;
+  const total = dayLessons.reduce((a, b) => a + b, 0);
+  const bag = [...subjects, ...subjects.slice(0, 15)];
+  while (bag.length < total) bag.push(r.pick(subjects));
   const shuffled = r.shuffle(bag).slice(0, total);
   // Make a few double periods so lessons merge in the UI.
   for (const i of [1, 12, 20]) shuffled[i + 1] = shuffled[i];
   t = [];
   let at = 0;
-  for (const n of DAY_LESSONS) {
+  for (const n of dayLessons) {
     t.push(shuffled.slice(at, at + n));
     at += n;
   }
@@ -94,8 +96,11 @@ function gradeValue(r: Rng, s: Subject, test: boolean): string {
   }
 }
 
-export const evalId = (date: Date, n: number) => 1_000_000_000 + (dayNumber(date) % 100_000) * 100 + n;
-export const homeworkId = (date: Date, n: number) => 120_000_000 + (dayNumber(date) % 100_000) * 100 + n;
+// Ids carry the day and the lesson, plus the profile's own block, so siblings never share one.
+export const evalId = (ctx: Ctx, date: Date, n: number) => 1_000_000_000 + ctx.idBlock * 10_000_000 + (dayNumber(date) % 100_000) * 100 + n;
+export const homeworkId = (ctx: Ctx, date: Date, n: number) => 120_000_000 + ctx.idBlock * 10_000_000 + (dayNumber(date) % 100_000) * 100 + n;
+/** The day an evaluation or homework id belongs to. */
+export const dayOfId = (id: number) => fromDayNumber(Math.floor((id % 10_000_000) / 100));
 
 const THIRD_PARTY = ["Uzdevumu komplekss: atkārtošana", "Tests tiešsaistē (15 min)", "Interaktīvā darba lapa"];
 const BEHAVIOUR_POS = ["Palīdzēja klasesbiedram izprast uzdevumu un parādīja iniciatīvu.", "Teicami uzstājās klases priekšā."];
@@ -127,16 +132,17 @@ function build(ctx: Ctx, date: Date): Day {
 
   const past = date < t;
   const isToday = date.getTime() === t.getTime();
-  const sickDay = past && dr.chance(0.05);
+  const sickDay = past && dr.chance(ctx.profile.sickRate ?? 0.05);
   const forcedTestDay = iso(date) === iso(firstSchoolDayFrom(addDays(t, 1))) && ctx.year.isCurrent;
   const subjects = timetable(ctx)[wd];
+  const all = subjectsOf(ctx);
   const entries: Entry[] = [];
 
   subjects.forEach((s, i) => {
-    const n = FIRST_LESSON[wd] + i;
+    const n = (ctx.profile.firstLesson ?? FIRST_LESSON)[wd] + i;
     const r = rng("lesson", ctx.key, iso(date), n);
-    const isTest = (forcedTestDay && i === 2) || (n > 1 && s.disciplineId !== 80016 && r.chance(0.06));
-    const absent: "s" | "c" | null = sickDay ? "s" : past && r.chance(0.025) ? "c" : null;
+    const isTest = (forcedTestDay && i === 2) || (n > 1 && s.name !== "Klases stunda" && r.chance(0.06));
+    const absent: "s" | "c" | null = sickDay ? "s" : past && r.chance(ctx.profile.skipRate ?? 0.025) ? "c" : null;
     const gradeable = past || isToday;
     const teacher = teacherName(s);
     const authorTime = stampAt(addDays(date, -r.int(1, 6)), r.int(8, 19), r.int(0, 59), r.int(0, 59));
@@ -156,7 +162,7 @@ function build(ctx: Ctx, date: Date): Day {
       const atts: Rich["attachments"] = [];
       if (r.chance(0.3)) for (let k = r.int(1, 3); k > 0; k--) atts.push(attachment(r, hash(ctx.key, iso(date), n, "h", k)));
       homeTasks.push({
-        id: homeworkId(date, n), task: { text: homework(r, n + dayNumber(date)), attachments: atts },
+        id: homeworkId(ctx, date, n), task: { text: homework(r, n + dayNumber(date)), attachments: atts },
         lessonDate: stamp(date), lessonNumberInDiary: n, journalName: s.name, authorName: teacher, timeCreated: authorTime,
         lastModification: { authorName: teacher, timeModified: authorTime }, areAnswersEnabled: r.chance(0.1), hasStudentAnswer: false,
       });
@@ -166,7 +172,7 @@ function build(ctx: Ctx, date: Date): Day {
     let evaluation: any = null;
     let weight: number | null = null;
     if (gradeable) {
-      const id = evalId(date, n);
+      const id = evalId(ctx, date, n);
       const typeFor = isTest
         ? { name: "Pārbaudes darbs", abbreviation: "p.d.", lessonTypeId: "ltid_Test" }
         : { name: "Mācību stunda", lessonTypeId: "ltid_Lesson" };
@@ -198,12 +204,14 @@ function build(ctx: Ctx, date: Date): Day {
     entries.push({ date, n, subject: s, isTest, absent, lesson, evaluation, weight });
   });
 
-  const notes = dr.chance(0.07) ? [{ teacherName: "Priede Vilnis", text: "Atgādinu: rīt ekskursija uz muzeju. Jābūt līdzi pusdienu pakai un siltam apģērbam. Izbraukšana plkst. 8:30 no skolas pagalma.", timeCreated: stampAt(addDays(date, -1), 15, 20) }] : [];
-  const behaviour = past && dr.chance(0.06) ? [dr.chance(0.5) ? { authorName: "Liepiņa Zane", disciplineName: SUBJECTS[0].name, recordText: dr.pick(BEHAVIOUR_POS), type: "positive", timeCreated: stampAt(date, 11, 30) } : { authorName: "Krūmiņš Raitis", disciplineName: SUBJECTS[4].name, recordText: dr.pick(BEHAVIOUR_NEG), type: "negative", timeCreated: stampAt(date, 12, 40) }] : [];
+  const notes = dr.chance(0.07) ? [{ teacherName: teacherName(all[all.length - 1]), text: "Atgādinu: rīt ekskursija uz muzeju. Jābūt līdzi pusdienu pakai un siltam apģērbam. Izbraukšana plkst. 8:30 no skolas pagalma.", timeCreated: stampAt(addDays(date, -1), 15, 20) }] : [];
+  const behaviour = past && dr.chance(ctx.profile.behaviourRate ?? 0.06) ? [dr.chance(0.5) ? { authorName: teacherName(all[0]), disciplineName: all[0].name, recordText: dr.pick(BEHAVIOUR_POS), type: "positive", timeCreated: stampAt(date, 11, 30) } : { authorName: teacherName(all[4]), disciplineName: all[4].name, recordText: dr.pick(BEHAVIOUR_NEG), type: "negative", timeCreated: stampAt(date, 12, 40) }] : [];
+  const lessons = entries.map((e) => e.lesson);
+  if (ctx.profile.club && wd === 2) lessons.push({ classJournalName: ctx.profile.club, lessonSubjects: [], homeTasks: [], evaluations: [], isOnlyForCurrentWeek: false, thirdPartyEvents: [], scheduledTests: [], videoMeetings: [] });
   return {
     ...base,
     entries,
-    diary: { date: stamp(date), isEmptyDay: false, lessons: entries.map((e) => e.lesson), diaryNotes: notes, behaviourEntries: behaviour, videoMeetings: [] },
+    diary: { date: stamp(date), isEmptyDay: false, lessons, diaryNotes: notes, behaviourEntries: behaviour, videoMeetings: [] },
   };
 }
 

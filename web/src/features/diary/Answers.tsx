@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
+import { said } from "../../lib/children";
 import { ek } from "../../lib/api";
 import { dayMonth, time } from "../../lib/format";
 import type { RichText } from "../../lib/types";
@@ -35,9 +36,9 @@ export function Answers({ h }: { h: HomeTask }) {
         )
       )}
       <p className="text-sm text-muted-foreground">
-        {h.hasStudentAnswer ? "Atbilde ir iesniegta. " : "Skolotājs gaida atbildi. "}
+        {h.hasStudentAnswer ? "Atbilde ir iesniegta. " : said("Skolotājs gaida atbildi. ", "Skolotājs gaida bērna atbildi. To var iesniegt tikai no bērna konta. ")}
         <a href="https://family.e-klase.lv/" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-primary hover:underline">
-          {h.hasStudentAnswer ? "Atvērt E-klasē" : "Iesniegt E-klasē"}
+          {h.hasStudentAnswer ? "Atvērt E-klasē" : said("Iesniegt E-klasē", "Atvērt E-klasē")}
           <ExternalLink aria-hidden size={14} />
         </a>
       </p>

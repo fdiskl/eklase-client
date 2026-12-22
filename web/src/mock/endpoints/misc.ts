@@ -1,14 +1,24 @@
 // The non-/api/ek endpoints the app talks to: /api/login, /api/logout, /api/prefs, /api/file, /api/telegram
+import { login, logout, role } from "../role";
 import { ErrRes, type Route } from "../router";
 
-const prefs: Record<string, { v: string; t: number }> = {};
+/** Per account, kept over reloads like the real ones. */
+const prefsKey = () => `ek.mock.prefs.${role()}`;
+const prefs = (): Record<string, { v: string; t: number }> => JSON.parse(localStorage.getItem(prefsKey()) ?? "{}");
 
 export const routes: Route[] = [
-  ["POST", /^\/api\/login$/, () => ({ ok: true })],
-  ["POST", /^\/api\/logout$/, () => ({ ok: true })],
-  ["GET", /^\/api\/prefs$/, () => ({ prefs })],
+  ["POST", /^\/api\/login$/, ({ body }) => {
+    login(String(body?.username ?? ""));
+    return { ok: true, account: role() };
+  }],
+  ["POST", /^\/api\/logout$/, () => {
+    logout();
+    return { ok: true };
+  }],
+  ["GET", /^\/api\/prefs$/, () => ({ account: role(), prefs: prefs() })],
   ["PUT", /^\/api\/prefs$/, ({ body }) => {
-    if (body?.key) prefs[body.key] = { v: body.v, t: body.t };
+    if (body?.account !== role()) return new ErrRes(409, "Another account is signed in", "OtherAccount");
+    localStorage.setItem(prefsKey(), JSON.stringify({ ...prefs(), [body.key]: { v: body.v, t: body.t } }));
     return { ok: true };
   }],
   // Telegram-only helpers: the demo is never opened inside Telegram, but answer politely if asked.

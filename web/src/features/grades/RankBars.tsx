@@ -1,3 +1,4 @@
+import { said } from "../../lib/children";
 import { useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -29,14 +30,14 @@ export function RankBars({ c, scale }: { c: Comparison; scale: Scored }) {
           {c.place}. vieta no {values.length}
         </p>
         <p role="status" className="text-sm text-muted-foreground tabular-nums">
-          {i === c.mine ? "Tava vidējā" : `${placeOf(values, values[i])}. vieta`} <b className="font-semibold text-foreground">{fmtAvg(values[i], scale)}</b>
+          {i === c.mine ? said("Tava vidējā", "Bērna vidējā") : `${placeOf(values, values[i])}. vieta`} <b className="font-semibold text-foreground">{fmtAvg(values[i], scale)}</b>
         </p>
       </div>
       <div
         className={cn("relative mr-24 ml-9 h-44 rounded-sm max-sm:mr-0", numbers ? "mt-12" : "mt-4")}
         tabIndex={0}
         role="group"
-        aria-label={`Klases vidējie, ${values.length} skolēni. Tu esi ${c.place}. vietā ar ${fmtAvg(values[c.mine], scale)}, klases vidējā ${fmtAvg(c.klass, scale)}. Ar bultiņām vari apskatīt katru.`}
+        aria-label={`Klases vidējie, ${values.length} skolēni. ${said("Tu esi", "Bērns ir")} ${c.place}. vietā ar ${fmtAvg(values[c.mine], scale)}, klases vidējā ${fmtAvg(c.klass, scale)}. Ar bultiņām vari apskatīt katru.`}
         onKeyDown={onKey}
         onBlur={() => setActive(null)}
         onPointerLeave={() => setActive(null)}
@@ -76,13 +77,13 @@ export function RankBars({ c, scale }: { c: Comparison; scale: Scored }) {
       </div>
       <div aria-hidden className="relative mr-24 ml-9 h-6 max-sm:mr-0">
         <span className="absolute top-1 -translate-x-1/2 text-xs font-semibold" style={{ left: `${((c.mine + 0.5) / values.length) * 100}%` }}>
-          tu
+          {said("tu", "bērns")}
         </span>
       </div>
       <figcaption className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
           <span aria-hidden className="size-2.5 rounded-sm bg-primary" />
-          tava vidējā
+          {said("tava vidējā", "bērna vidējā")}
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span aria-hidden className="size-2.5 rounded-sm bg-(--rule-strong)" />
@@ -101,7 +102,7 @@ export function RankBars({ c, scale }: { c: Comparison; scale: Scored }) {
           {values.map((v, j) => (
             <li key={j}>
               {placeOf(values, v)}. vieta, {fmtAvg(v, scale)}
-              {j === c.mine && ", tu"}
+              {j === c.mine && `, ${said("tu", "bērns")}`}
             </li>
           ))}
         </ol>
