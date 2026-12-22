@@ -7,17 +7,18 @@ import { plural } from "../lib/format";
 import { useUser } from "../lib/queries";
 import { Page } from "../ui/Page";
 import { icons } from "./icons";
-import { NAV } from "./nav";
+import { splitTabs, useNav } from "./nav";
 import { intent, preloadRoute } from "./preload";
 
 /** Phone-only overflow menu for sections not in the tab bar. */
 export default function More() {
   const qc = useQueryClient();
   const notes = useNotes();
+  const { more } = splitTabs(useNav().visible);
   return (
     <Page title="Vairāk">
       <ul className="overflow-hidden rounded-xl bg-card ring-1 ring-border">
-        {NAV.filter((n) => !n.tab).map((n) => (
+        {more.map((n) => (
           <li key={n.to} className="border-b last:border-b-0">
             <Link to={n.to} {...intent(() => preloadRoute(qc, n.to))} className="flex min-h-16 items-center gap-3.5 px-4 py-2.5 hover:bg-accent focus-visible:-outline-offset-2">
               <span className="text-muted-foreground">{icons[n.icon]}</span>

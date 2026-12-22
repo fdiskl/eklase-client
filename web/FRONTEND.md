@@ -44,9 +44,17 @@ carry the colour and everything else stays quiet.
 - **Themes** (`src/lib/theme.ts`, list in `src/lib/themes.ts`): a theme is ~10 base colours (bg, surface, text, sub,
   accent, hl, red/green/blue/yellow, optional 12 subject colours); `tokens()` derives every token in `tokens.css` and
   `applyAppearance()` sets them inline on `<html>` before the first render (`initAppearance()` in main.tsx). Profile ›
-  Izskats (`#izskats`, `profile/Appearance.tsx`) picks a theme, "Automātiski" (light/dark pair by system), a custom
-  theme, text size and corner radius; stored on this device (`ek.appearance`). New themes must pass the contrast check
+  Izskats (`#izskats`, `profile/Appearance.tsx`) picks a theme, "Automātiski" (light/dark pair by system) or one of the
+  user's own (`mine`, up to 20; shared as an `NK1.…` code, `themeCode`/`parseThemeCode`), plus an accent and highlighter
+  over any ready theme (`tinted()`), font (`src/lib/fonts.ts`, downloaded when picked), text size, corners, spacing
+  (`--spacing`, so size things in Tailwind units, not px), page pattern (`data-pattern`, on `.page-sheet`) and motion
+  (`data-still` = reduced motion). Synced (`ek.appearance`). New themes must pass the contrast check
   (text ≥ 7 on bg/surface, sub ≥ 4.5, accent and grade colours ≥ 3). Telegram's header follows via the `ek-theme` event.
+- **Menu** (`src/app/nav.ts`, Profils `#izvelne`): `useNav()` gives the sections in the user's order without the hidden
+  ones; `splitTabs()` says which are phone tabs and which go under "Vairāk". `NAV` is only the full default list. The
+  start page redirects only when the app is opened at "/" (`Home` in App.tsx). Synced (`ek.nav`).
+- **Name and avatar** (`src/lib/me.ts`, Profils `#vards`): nickname, emoji (`<Avatar>`) and the app's title. Synced (`ek.me`).
+- **No undo toasts from a dialog**: the overlay covers the toast's button. Offer undo inside the dialog (see Izskats).
 - **Today board** (`src/features/today/layout/`): Today is a list of blocks the user arranges (Pielāgot button:
   drag, add, per-block variant/title/frame/width/visibility/options, columns, spacing, presets), stored on this device
   (`ek.todayLayout`). Block types are `BlockDef`s (`layout/types.ts`) registered in `layout/registry.ts`
@@ -64,7 +72,8 @@ carry the colour and everything else stays quiet.
   should be shareable (`?g=` grade, `/profile#zvani`). Pages that show `LessonSheet` also mount `<GradeSheet />`.
 - **Wrappers** in `src/ui`: `Page` (`wide` = full window; the title row is 44px on every page so titles never jump, actions stay beside it), `Card`, `Row/Ruled`, `Segmented`, `Button`, `Mark`, `Tag`, `Grade`, `Query`.
 - **Subject colours** (`src/lib/subjects.ts`): `subjectStyle(name)` sets `--subj`; `subjectColor(name)` for SVG; `<SubjectDot>`/`<Subject>`.
-  Call `useSubjectColors()` in components that render colours.
+  Call `useSubjectColors()` in components that render colours. A subject may have any colour and an emoji (Profils
+  `#krasas`, synced): `<SubjectDot>` shows the emoji itself; where there is no dot put `<SubjectIcon>` before the name.
 - **Grades** (`<Grade>`): coloured by value (9–10 green, 7–8 blue, 5–6 amber, 1–4 red, grey for n/AP/ns). Tests are solid.
   Percentages and 1–10 are separate averages, never mixed; the one combined figure is labelled as our estimate (see `grades/stats.ts`).
   Grades URL params: `?s=` subject modal, `?t=` its tab, `?v=` view, `?p=` period.

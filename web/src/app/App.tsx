@@ -1,12 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect } from "react";
-import { createBrowserRouter, Navigate, RouterProvider } from "react-router-dom";
+import { createBrowserRouter, Navigate, RouterProvider, useLocation } from "react-router-dom";
 import { AuthError } from "../lib/api";
 import { forgetCache } from "../lib/persist";
 import { useUser } from "../lib/queries";
 import { stopSync, syncPrefs } from "../lib/sync";
 import { ErrorState, Loading } from "../ui/States";
 import { Login } from "./Login";
+import { startPage } from "./nav";
 import { ROUTES, warmUp } from "./preload";
 import { Shell } from "./Shell";
 
@@ -25,11 +26,18 @@ const More = page$("/more");
 
 const page = (el: React.ReactNode) => <Suspense fallback={<div style={{ padding: 24 }}><Loading /></div>}>{el}</Suspense>;
 
+/** "/" is Today, except when the app is opened there and the user chose another first page (only then is the key "default"). */
+function Home() {
+  const { key, search, hash } = useLocation();
+  const start = startPage();
+  return key === "default" && !search && !hash && start !== "/" ? <Navigate to={start} replace /> : <Today />;
+}
+
 const router = createBrowserRouter([
   {
     element: <Shell />,
     children: [
-      { path: "/", element: page(<Today />) },
+      { path: "/", element: page(<Home />) },
       { path: "/diary/*", element: page(<Diary />) },
       { path: "/grades/*", element: page(<Grades />) },
       { path: "/tests/*", element: page(<Tests />) },

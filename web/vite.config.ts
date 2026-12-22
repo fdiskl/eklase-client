@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 
 /** Big, rarely used files the service worker keeps only once they're used instead of downloading on install. */
-const LAZY = [/^\/assets\/FilePreview-/, /^\/assets\/pdf\.worker/];
+const LAZY = [/^\/assets\/FilePreview-/, /^\/assets\/pdf\.worker/, /^\/assets\/(nunito|atkinson|literata|jetbrains|playpen)-/];
 
 /** Writes dist/sw.js from sw/sw.js with this build's file list (production builds only). */
 function serviceWorker(): Plugin {

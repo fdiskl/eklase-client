@@ -353,7 +353,7 @@ export function Grades({ now, variant = "list", max = MAX_GRADES }: { now: Date;
                   <li key={e.id}>
                     <button type="button" style={subjectStyle(e.disciplineName ?? "")} title={`${e.disciplineName}, ${dayMonthShort(e.timeCreated)}`} className={cn("flex min-h-11 items-center gap-2 rounded-xl py-1.5 pr-3 pl-1.5 ring-1 ring-border hover:bg-accent", e.isNew && "ring-2 ring-urgent")} onClick={() => openGrade(e.id)} {...preload(e.id)}>
                       <Grade value={e.value} test={e.lesson.isTest} label={e.disciplineName} size="sm" id={e.id} weighted={e.isWeighted} />
-                      <span aria-hidden className="size-2 shrink-0 rounded-full bg-(--subj)" />
+                      <SubjectDot name={e.disciplineName ?? ""} size={8} />
                       <span className="max-w-32 truncate text-sm font-medium">{e.disciplineName}</span>
                     </button>
                   </li>
@@ -416,7 +416,7 @@ function CompactDay({ day, schedule, due, onOpen, now }: Plan & { day: DiaryDay 
             <button type="button" style={subjectStyle(l.classJournalName)} className={cn("-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 text-left tabular-nums hover:bg-accent", state === "current" && "bg-[color-mix(in_srgb,var(--subj)_16%,var(--sheet))] outline-2 -outline-offset-2 outline-foreground", state === "past" && "text-muted-foreground")} onClick={() => onOpen(o)}>
               <span className="w-6 shrink-0 text-right font-bold">{runNumbers(run)}</span>
               <span className="w-12 shrink-0 text-sm text-muted-foreground">{times?.[0]}</span>
-              <span aria-hidden className="size-2.5 shrink-0 rounded-full bg-(--subj)" />
+              <SubjectDot name={l.classJournalName} />
               <span className={cn("min-w-0 flex-1 truncate", state !== "past" && "font-semibold")}>{l.classJournalName}</span>
               {o.test && <TestMark />}
               {state === "current" && <Mark>tagad</Mark>}
