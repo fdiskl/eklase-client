@@ -109,20 +109,6 @@ button[aria-pressed="true"] > .book {
   }
 }
 
-/* ---- Grade calculator ---- */
-
-.answer {
-  display: grid;
-  place-items: center;
-  border-radius: 22%;
-  aspect-ratio: 1;
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: -0.05em;
-  color: var(--chip-ink);
-  background: var(--chip);
-}
-
 /* ---- Theme change: the new colours spread from the click (Landing.tsx, repaint) ---- */
 
 :global(html[data-repaint])::view-transition-old(root),
@@ -179,14 +165,6 @@ button[aria-pressed="true"] > .book {
     animation: write 900ms cubic-bezier(0.5, 0, 0.3, 1) 80ms backwards;
   }
 
-  /* Calculator: a new answer is stamped, an added grade pops in. */
-  .answer {
-    animation: stamp 380ms cubic-bezier(0.3, 1.5, 0.5, 1) calc(var(--i, 0) * 70ms) backwards;
-  }
-  .added {
-    animation: stamp 260ms cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
-  }
-
   /* Once, when scrolled to (useSeen): books are put on the shelf, the page gets its ruled lines. */
   .shelf:not([data-seen]) > li,
   .lines:not([data-seen]) > div > * {
@@ -219,9 +197,6 @@ button[aria-pressed="true"] > .book {
 }
 @keyframes pop {
   from { opacity: 0; transform: translateY(8px) scale(0.96); }
-}
-@keyframes stamp {
-  from { opacity: 0; transform: scale(0.7) rotate(-6deg); }
 }
 @keyframes shelve {
   from { opacity: 0; transform: translateY(-28px) rotate(-4deg); }

@@ -1,14 +1,12 @@
-import { Check, Minus, Plus, X } from "lucide-react";
+import { Check } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { cn } from "@/lib/utils";
-import { isReached, lowestNeeded, mean, plainItems, round2 } from "../features/grades/stats";
-import { fmtNum } from "../lib/format";
 import { setAppearance, tokens, useAppearance, type Theme } from "../lib/theme";
 import { THEMES } from "../lib/themes";
 import { useMedia } from "../lib/useMedia";
 import { Mark, Segmented } from "../ui/Controls";
-import { Grade, gradeBand } from "../ui/Grade";
+import { Grade } from "../ui/Grade";
 import AppWindow, { Dot, PHONE, subjectName, type SubjectKey } from "./LandingDemo";
 import { LOGIN_FIELD } from "./Login";
 import { APP_NAME } from "./Shell";
@@ -46,12 +44,11 @@ export default function Landing({ form }: { form: ReactNode }) {
       </div>
 
       <div className={cn(s.cover, s.straddle)}>
-        <div className={cn(WRAP, "text-foreground")}>
+        <div className={cn(WRAP, "pb-28 text-foreground max-[899px]:pb-16")}>
           <AppWindow />
         </div>
       </div>
 
-      <Calculator />
       <Themes />
       <Board />
       <More />
@@ -106,109 +103,6 @@ function Intro({ title, children }: { title: string; children: ReactNode }) {
       <h2 className={s.h2}>{title}</h2>
       <p className="mt-5 max-w-[36rem] text-lg text-muted-foreground">{children}</p>
     </>
-  );
-}
-
-// ---- Calculator: which grade is needed, with the app's own maths ----
-
-const MOST_WORKS = 6;
-
-/** The fewest works that reach the target, and the lowest grade that does it in each of them. */
-function needed(grades: number[], target: number) {
-  const items = plainItems(grades);
-  for (let count = 1; count <= MOST_WORKS; count++) {
-    const grade = lowestNeeded(items, target, count, "numeric");
-    if (grade !== null) return { count, grade };
-  }
-  return null;
-}
-
-function Calculator() {
-  const [grades, setGrades] = useState([7, 8, 7, 9]);
-  const [target, setTarget] = useState(8);
-  const avg = mean(grades);
-  const reached = isReached(plainItems(grades), target);
-  const need = needed(grades, target);
-  const answer = !need
-    ? `Ar ${MOST_WORKS} darbiem vēl nepietiek, pat ja visos ir 10.`
-    : need.count === 1
-      ? need.grade === 1
-        ? "Derēs jebkura atzīme."
-        : reached
-          ? `Vidējā jau ir sasniegta. Lai to noturētu, nākamajā darbā vajag vismaz ${need.grade}.`
-          : `Nākamajā darbā vajag ${need.grade === 10 ? "10" : `vismaz ${need.grade}`}.`
-      : `Ar vienu darbu nepietiek. Vajag ${need.count} darbus, katrā ${need.grade === 10 ? "10" : `vismaz ${need.grade}`}.`;
-
-  return (
-    <section className={cn(WRAP, "grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-12 py-32 max-[899px]:py-20 max-[699px]:grid-cols-1 max-[699px]:gap-8 min-[1180px]:gap-24")}>
-      <div>
-        <Intro title="Kāda atzīme vajadzīga?">
-          Saliec savas atzīmes, izvēlies vidējo un uzreiz redzi atbildi. Pēc pieslēgšanās kalkulators jau zina tavas atzīmes un to svarus.
-        </Intro>
-
-        <p id="calc-grades" className="mt-10 font-semibold">Tavas atzīmes</p>
-        <ul aria-labelledby="calc-grades" className="mt-3 flex min-h-14 flex-wrap gap-2 pointer-coarse:gap-3">
-          {grades.map((g, i) => (
-            <li key={i} className={s.added}>
-              <button type="button" aria-label={`Noņemt atzīmi ${g}`} onClick={() => setGrades(grades.filter((_, j) => j !== i))} className="group relative block rounded-xl">
-                <Grade value={String(g)} size="lg" />
-                <span aria-hidden className="absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full bg-foreground text-background opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 pointer-coarse:opacity-100">
-                  <X size={12} strokeWidth={3} />
-                </span>
-              </button>
-            </li>
-          ))}
-          {!grades.length && <li className="self-center text-muted-foreground">Pievieno kādu atzīmi.</li>}
-        </ul>
-        <div role="group" aria-label="Pievienot atzīmi" className="mt-4 flex flex-wrap items-center gap-1 max-[899px]:grid max-[899px]:max-w-[400px] max-[899px]:grid-cols-5 max-[899px]:gap-2">
-          <Plus aria-hidden size={18} className="mr-1 text-muted-foreground max-[899px]:hidden" />
-          {Array.from({ length: 10 }, (_, i) => i + 1).map((g) => (
-            <button key={g} type="button" aria-label={`Pievienot ${g}`} disabled={grades.length >= 12} onClick={() => setGrades([...grades, g])} className="h-9 min-w-8 rounded-md border min-[1180px]:min-w-9 font-semibold tabular-nums hover:bg-accent disabled:opacity-40 max-[899px]:h-11">
-              {g}
-            </button>
-          ))}
-        </div>
-
-        <div className="mt-10 flex items-end gap-12 whitespace-nowrap max-[899px]:mt-8 max-[899px]:gap-6">
-          <div>
-            <p className="font-semibold">Vidējā tagad</p>
-            <p className="mt-1 text-[2.5rem] leading-[1.1] font-bold tracking-[-0.03em] tabular-nums">{avg === null ? "–" : fmtNum(round2(avg), 2)}</p>
-          </div>
-          <div>
-            <p className="font-semibold">Vidējā, ko gribi</p>
-            <div className="mt-1 flex items-center gap-3">
-              <Step label="Mazāk" off={target <= 4} onClick={() => setTarget(target - 0.5)}><Minus size={18} /></Step>
-              <span aria-live="polite" className="min-w-[4rem] text-center text-[2.5rem] leading-[1.1] font-bold tracking-[-0.03em] tabular-nums">{fmtNum(target, 1)}</span>
-              <Step label="Vairāk" off={target >= 10} onClick={() => setTarget(target + 0.5)}><Plus size={18} /></Step>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div>
-        <div aria-hidden className="flex h-[380px] max-w-[400px] flex-wrap content-center gap-4 max-[899px]:h-[232px] max-[899px]:content-start max-[899px]:gap-3">
-          {Array.from({ length: need?.count ?? 1 }, (_, i) => (
-            <span
-              // A changed answer is a new tile, so it is stamped again.
-              key={`${need?.count}-${need?.grade}-${i}`}
-              className={cn(s.answer, !need || need.count === 1 ? "h-[340px] text-[14rem] max-[899px]:h-[232px] max-[899px]:text-[9.5rem]" : need.count > 4 ? "h-[120px] text-[4.5rem] max-[899px]:h-[96px] max-[899px]:text-[3.5rem]" : "h-[180px] text-[7rem] max-[899px]:h-[108px] max-[899px]:text-[4.25rem]")}
-              style={{ "--i": i, "--chip": `var(--g-${need ? gradeBand(String(need.grade)) : "none"})`, "--chip-ink": `var(--g-${need ? gradeBand(String(need.grade)) : "none"}-ink)` } as CSSProperties}
-            >
-              {need ? need.grade : "?"}
-            </span>
-          ))}
-        </div>
-        <p aria-live="polite" className="mt-5 min-h-[4.5rem] max-w-[26rem] max-[899px]:min-h-[3.5rem] text-xl font-semibold tracking-[-0.01em]">{answer}</p>
-      </div>
-    </section>
-  );
-}
-
-function Step({ label, off, onClick, children }: { label: string; off: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <button type="button" aria-label={label} disabled={off} onClick={onClick} className="grid size-10 place-items-center rounded-full pointer-coarse:size-11 border hover:bg-accent disabled:opacity-40">
-      {children}
-    </button>
   );
 }
 
@@ -383,6 +277,7 @@ function MiniBody({ type }: { type: Mini["type"] }) {
 
 const MORE: { title: string; text: ReactNode; /** Not for phones. */ wide?: boolean }[] = [
   { title: "Statistika bez Ģimenes komplekta", text: "Vidējās saliekam no dienasgrāmatas. Ar klasi salīdzinām, ja kāds klasesbiedrs ar komplektu arī lieto lietotni." },
+  { title: "Atzīmju kalkulators", text: "Parāda, kāda atzīme vajadzīga nākamajā darbā, lai tiktu pie vidējās, ko gribi." },
   { title: "Atveras uzreiz", text: "Lapas un dati tiek ielādēti, pirms tos atver, un paliek atmiņā arī pēc pārlādes." },
   { title: "Bez peles", text: "Katrai lapai ir savs taustiņš, nedēļas pāršķir ar bultiņām, un katru taustiņu var mainīt.", wide: true },
   { title: "Pasts un faili", text: "Raksti skolotājiem ar formatējumu un pielikumiem. PDF, Word dokumenti un attēli atveras turpat lietotnē." },
