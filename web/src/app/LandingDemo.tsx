@@ -47,7 +47,9 @@ export default function AppWindow() {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest("input, textarea, select, [contenteditable=true]")) return;
       const hit = /^[1-9]$/.test(e.key) && DEMO_PAGES[Number(e.key) - 1];
-      if (hit) open(hit.to);
+      if (!hit) return;
+      e.preventDefault();
+      open(hit.to);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
