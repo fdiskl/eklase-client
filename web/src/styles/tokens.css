@@ -80,7 +80,7 @@
   --shadow-sheet: var(--shadow-card); /* legacy alias */
   --grid-size: 24px;
 
-  --nav-w: 216px;
+  --nav-w: 13.5rem; /* 216px, wider with a bigger text size */
   --tabbar-h: 64px;
   /* The phone tab bar floats this far above the screen's bottom edge (plus the home indicator). */
   --tabbar-gap: 10px;
@@ -138,6 +138,14 @@
     --shadow-card: 0 0 0 1px var(--rule);
     --shadow-pop: 0 12px 32px -8px #000c;
     color-scheme: dark;
+  }
+}
+
+/* A phone held sideways: a low tab bar (labels beside the icons), so it doesn't take a fifth of the screen. */
+@media (max-height: 480px) and (max-width: 899px) {
+  :root {
+    --tabbar-h: 44px;
+    --tabbar-gap: 6px;
   }
 }
 

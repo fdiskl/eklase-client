@@ -36,20 +36,20 @@ export function Module({ title, count, nav, action, collapsible, children }: { t
 
   const header =
     kind === "bare" ? null : (
-      <header className={cn("flex items-baseline gap-2", kind === "rule" ? cn("pb-2", HEADING_RULE) : "pb-1")}>
+      <header className={cn("@container flex items-baseline gap-2", kind === "rule" ? cn("pb-2", HEADING_RULE) : "pb-1")}>
         {nav && <div className="-my-2 -ml-2.5 flex items-center self-center">{nav}</div>}
         {folds ? (
           <h2 className="min-w-0 flex-1 font-semibold">
             <button type="button" aria-expanded={open} aria-controls={id} className={cn("-my-2 flex w-full items-baseline gap-2 py-2 text-left", HIT)} onClick={() => setExpanded((x) => !x)}>
               <span>{heading}</span>
-              {count && <span className="text-sm font-normal text-muted-foreground">{count}</span>}
+              {count && <span className="text-sm font-normal text-muted-foreground [&_mark]:whitespace-nowrap">{count}</span>}
               <ChevronDown aria-hidden size={18} className={cn("ml-auto self-center text-muted-foreground transition-transform", open && "rotate-180")} />
             </button>
           </h2>
         ) : (
           <>
             <h2 className="font-semibold">{heading}</h2>
-            {count && <span className="text-sm text-muted-foreground">{count}</span>}
+            {count && <span className="text-sm text-muted-foreground [&_mark]:whitespace-nowrap">{count}</span>}
           </>
         )}
         {action && (

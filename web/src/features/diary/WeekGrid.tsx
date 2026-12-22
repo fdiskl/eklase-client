@@ -98,11 +98,11 @@ export function WeekGrid({ days, schedule, due, onOpen, onNotes, now, mode }: Pr
           const on = showsToday && lessonState(bells, n ?? undefined, now) === "current";
           const open = expanded || openRows.has(r);
           return (
-            <span key={r} className="flex flex-col items-end justify-between overflow-hidden border-t pt-1.5 pr-2 leading-tight tabular-nums">
+            <span key={r} className="flex flex-col items-end justify-between overflow-hidden border-t pt-1 pr-2 leading-tight tabular-nums">
               <span aria-hidden className="flex flex-col items-end">
                 <span className={cn("text-base leading-tight font-bold", on && "rounded-sm bg-urgent px-1.5 text-urgent-foreground")}>{n != null ? `${n}.` : "–"}</span>
                 {n != null && bells[n] && (
-                  <span className="text-right text-[0.8125rem] leading-[1.25] text-muted-foreground">
+                  <span className={cn("text-right text-[0.8125rem] leading-[1.25] text-muted-foreground", fit && "[@media(max-height:800px)]:text-xs [@media(max-height:800px)]:leading-[1.2]")}>
                     {bells[n][0]}
                     <br />
                     {bells[n][1]}
@@ -184,7 +184,7 @@ export function WeekGrid({ days, schedule, due, onOpen, onNotes, now, mode }: Pr
                       now={now}
                       fit={fit}
                       clamp={mode === "short" && !Array.from({ length: run.length }, (_, k) => slot + k).some((r) => openRows.has(r))}
-                      className="flex h-full flex-col px-3 py-2.5"
+                      className={cn("flex h-full flex-col px-3 max-[1099px]:px-2.5", fit ? "py-1.5 [@media(max-height:760px)]:py-1" : "py-2.5")}
                     />
                   </div>
                 );

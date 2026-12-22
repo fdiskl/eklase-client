@@ -164,7 +164,7 @@ function TestsCount({ tests, now }: { tests: UpcomingTest[]; now: Date }) {
   const first = countdown(tests[0].date, now);
   return (
     <>
-      {tests.length}, tuvākais {daysFrom(tests[0].date, now) <= 2 ? <Mark>{first}</Mark> : first}
+      {tests.length}, <span className="@max-[22rem]:hidden">tuvākais </span>{daysFrom(tests[0].date, now) <= 2 ? <Mark>{first}</Mark> : first}
     </>
   );
 }
@@ -203,14 +203,14 @@ export function Day({ day, schedule, due, onOpen, now, onPrev, onNext, variant =
         <table className="w-full table-fixed border-collapse text-left">
           <caption className="sr-only">{fullDate(day.date)}: stundas</caption>
           <colgroup>
-            <col className="w-24" />
+            <col className="w-28" />
             <col className="w-[24%]" />
             <col />
             <col />
           </colgroup>
           <thead>
             <tr className="text-sm text-muted-foreground">
-              <th scope="col" className="py-2 pr-3 font-medium">
+              <th scope="col" className="py-2 pr-3 pl-2 font-medium">
                 Stunda
               </th>
               <th scope="col" className="py-2 pr-4 font-medium">
@@ -235,7 +235,7 @@ export function Day({ day, schedule, due, onOpen, now, onPrev, onNext, variant =
                         {run}.<span className="visually-hidden"> stunda, brīva</span>
                       </span>
                       {times && (
-                        <span className="block text-sm">
+                        <span className="block text-sm whitespace-nowrap">
                           {times[0]}–{times[1]}
                         </span>
                       )}
@@ -262,7 +262,7 @@ export function Day({ day, schedule, due, onOpen, now, onPrev, onNext, variant =
                   <td className="py-3 pr-3 pl-2 tabular-nums">
                     <span className={cn("block font-bold", state === "past" && "text-muted-foreground")}>{runNumbers(run)}</span>
                     {times && (
-                      <span className="block text-sm text-muted-foreground">
+                      <span className="block text-sm whitespace-nowrap text-muted-foreground">
                         {times[0]}–{times[1]}
                       </span>
                     )}

@@ -42,6 +42,9 @@
 /* `dark:` follows the theme (theme.ts sets data-dark on <html>), not the system. */
 @custom-variant dark (&:where([data-dark], [data-dark] *));
 
+/* `flat:` a phone held sideways, where height is what's missing. */
+@custom-variant flat (@media (max-height: 480px) and (max-width: 899px));
+
 @layer base {
   * { border-color: var(--rule); }
 }

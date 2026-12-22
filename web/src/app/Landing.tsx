@@ -75,7 +75,7 @@ const GRID = { backgroundImage: "linear-gradient(var(--grid-line) 1px, transpare
 function Point({ icon, title, text, ruled }: { icon: ReactNode; title: string; text: ReactNode; ruled?: boolean }) {
   return (
     <li className={cn(ruled && "border-t-2 border-foreground/80 pt-3 dark:border-foreground/40")}>
-      <p className="flex items-center gap-2 font-semibold [&_svg]:size-[18px] [&_svg]:shrink-0 [&_svg]:text-primary">
+      <p className="flex items-start gap-2 font-semibold [&_svg]:mt-[3px] [&_svg]:size-[18px] [&_svg]:shrink-0 [&_svg]:text-primary">
         {icon}
         {title}
       </p>
@@ -213,10 +213,10 @@ function Board() {
         text="Šodienas lapa sastāv no blokiem: stundas, mājasdarbi, atzīmes, pārbaudes darbi, pasts, kavējumi, pulkstenis, piezīmes, darāmo darbu saraksti un citi. Tavas piezīmes un saraksti ir redzami visās tavās ierīcēs. Velc tos citā secībā, maini izskatu, platumu un kolonnu skaitu, vai sāc no gatava izkārtojuma."
         aside={
           // Every preset is laid out in the same cell, the others hidden, so the frame keeps the tallest one's height
-          // and the page doesn't jump when switching.
+          // and the page doesn't jump when switching; a shorter one's rows stretch to fill it.
           <div className="grid rounded-xl bg-background p-5 shadow-(--shadow-pop) ring-1 ring-border">
             {PRESETS.map((p) => (
-              <div key={p.id} aria-hidden={p.id !== id} className={cn("col-start-1 row-start-1 grid content-start", p.id !== id && "invisible")} style={{ gridTemplateColumns: `repeat(${p.columns}, minmax(0, 1fr))`, gap: p.gap }}>
+              <div key={p.id} aria-hidden={p.id !== id} className={cn("col-start-1 row-start-1 grid", p.id !== id && "invisible")} style={{ gridTemplateColumns: `repeat(${p.columns}, minmax(0, 1fr))`, gap: p.gap }}>
                 {p.blocks.map((b) => (
                   <MiniBlock key={b.type} b={b} cols={p.columns} shown={p.id === id} />
                 ))}
@@ -241,7 +241,7 @@ const dot = (i: number) => <span className="size-[7px] shrink-0 rounded-full" st
 function MiniBlock({ b, cols, shown }: { b: Mini; cols: number; shown: boolean }) {
   const span = b.span === 0 ? cols : Math.min(b.span, cols);
   return (
-    <div className="rounded-lg bg-card p-3 ring-1 ring-border" style={{ gridColumn: `span ${span}`, viewTransitionName: shown ? `mini-${b.type}` : "none" } as CSSProperties}>
+    <div className="flex flex-col rounded-lg bg-card p-3 ring-1 ring-border" style={{ gridColumn: `span ${span}`, viewTransitionName: shown ? `mini-${b.type}` : "none" } as CSSProperties}>
       <p className="mb-2.5 truncate border-b-2 border-foreground/70 pb-1.5 text-xs font-semibold dark:border-foreground/40">{BLOCK_NAMES[b.type]}</p>
       <MiniBody type={b.type} />
     </div>
@@ -263,9 +263,9 @@ function MiniBody({ type }: { type: Mini["type"] }) {
       );
     case "day":
       return (
-        <div className="flex gap-1.5">
+        <div className="flex flex-1 gap-1.5">
           {SUBJ.map((v, i) => (
-            <span key={v} className="h-9 flex-1 rounded-[4px] border-l-[3px] bg-muted" style={{ borderColor: `var(${v})`, opacity: i < 2 ? 0.5 : 1 }} />
+            <span key={v} className="min-h-9 flex-1 rounded-[4px] border-l-[3px] bg-muted" style={{ borderColor: `var(${v})`, opacity: i < 2 ? 0.5 : 1 }} />
           ))}
         </div>
       );

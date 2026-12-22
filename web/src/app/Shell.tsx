@@ -34,9 +34,9 @@ function toTop(to: string, l: Location) {
 
 /** A phone tab: the icon sits in a pill that fills in when the tab is the current page. */
 const tab =
-  "group relative flex flex-col items-center justify-center gap-1 rounded-[18px] text-[11px] font-medium text-muted-foreground aria-[current=page]:font-semibold aria-[current=page]:text-foreground focus-visible:-outline-offset-2";
+  "group relative flex flex-col items-center justify-center gap-1 rounded-[18px] flat:flex-row flat:gap-0.5 text-[11px] font-medium text-muted-foreground aria-[current=page]:font-semibold aria-[current=page]:text-foreground focus-visible:-outline-offset-2";
 const tabPill =
-  "grid h-7 w-12 place-items-center rounded-full transition-colors duration-200 group-hover:bg-accent group-aria-[current=page]:bg-transparent group-aria-[current=page]:text-primary group-aria-[current=page]:[&_svg]:stroke-[2.3]";
+  "relative grid h-7 w-12 place-items-center rounded-full transition-colors duration-200 group-hover:bg-accent group-aria-[current=page]:bg-transparent group-aria-[current=page]:text-primary group-aria-[current=page]:[&_svg]:stroke-[2.3]";
 
 export function Shell() {
   const user = useUser();
@@ -95,7 +95,7 @@ export function Shell() {
           ))}
         </ul>
         {u && (
-          <NavLink to="/profile" {...intent(() => preloadRoute(qc, "/profile"))} className="mt-auto flex items-center gap-3 rounded-lg px-3 py-2.5 hover:bg-foreground/5 aria-[current=page]:bg-background aria-[current=page]:ring-1 aria-[current=page]:ring-border">
+          <NavLink to="/profile" {...intent(() => preloadRoute(qc, "/profile"))} className="mt-auto flex items-center gap-3 rounded-lg px-3 py-2.5 hover:bg-foreground/5">
             <span className="grid size-9 shrink-0 place-items-center rounded-full bg-background text-sm font-semibold text-muted-foreground ring-1 ring-border" aria-hidden>
               {u.firstName.charAt(0)}
               {u.lastName.charAt(0)}
@@ -157,10 +157,10 @@ export function Shell() {
         {tabs.map((n) => (
           <NavLink key={n.to} to={n.to} end={n.to === "/"} className={tab} {...intent(() => preloadRoute(qc, n.to))} onClick={toTop(n.to, location)}>
             <span className={tabPill} data-tab-pill>
-            {icons[n.icon]}
-          </span>
+              {icons[n.icon]}
+              {n.icon === "mail" && <Unread n={unread} className="absolute -top-0.5 left-1/2 ml-2 ring-2 ring-card" />}
+            </span>
             <span>{n.short ?? n.label}</span>
-            {n.icon === "mail" && <Unread n={unread} className="absolute top-1 left-1/2 ml-2 ring-2 ring-card" />}
           </NavLink>
         ))}
         <NavLink to="/more" {...intent(() => preloadRoute(qc, "/more"))} onClick={toTop("/more", location)} className={cn(tab, moreActive && "font-semibold text-foreground")}>

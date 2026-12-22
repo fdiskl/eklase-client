@@ -9,14 +9,16 @@ interface Props {
   /** Files attached to the topic, homework or test. */
   files?: number;
   evaluations: Evaluation[];
+  /** Little room: a weighted grade gets a corner badge instead of its share, and a graded test drops "PD" (its pill is solid). */
+  compact?: boolean;
 }
 
 /** Small markers on a lesson: homework (book), files (paperclip), test ("PD") and the grades themselves. Each has a text label. */
-export function Markers({ subject, homework, test, files = 0, evaluations }: Props) {
+export function Markers({ subject, homework, test, files = 0, evaluations, compact }: Props) {
   if (!homework && !test && !files && !evaluations.length) return null;
   return (
     <span className="inline-flex flex-wrap items-center justify-end gap-1">
-      {test && <TestMark />}
+      {test && !(compact && evaluations.some((e) => !e.isNonAttendance && e.lesson?.isTest)) && <TestMark />}
       {homework > 0 && (
         <span className="grid size-5.5 place-items-center text-muted-foreground" title="Mājasdarbs">
           <BookOpen aria-hidden size={16} />
@@ -37,7 +39,7 @@ export function Markers({ subject, homework, test, files = 0, evaluations }: Pro
             <span className="visually-hidden"> (kavējums)</span>
           </span>
         ) : (
-          <Grade key={e.id} value={e.value} test={e.lesson?.isTest} size="sm" label={subject} id={e.id} weighted={e.isWeighted} />
+          <Grade key={e.id} value={e.value} test={e.lesson?.isTest} size="sm" label={subject} id={e.id} weighted={e.isWeighted} compact={compact} />
         ),
       )}
     </span>

@@ -75,7 +75,7 @@ export function Segmented<T extends string>({ value, onChange, options, label }:
           tabIndex={o.value === value || !options.some((x) => x.value === value) ? 0 : -1}
           title={o.title}
           onClick={() => onChange(o.value)}
-          className="relative h-8 rounded-md px-3 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground aria-selected:text-foreground pointer-coarse:h-10 pointer-coarse:px-4"
+          className="relative h-8 rounded-md focus-visible:-outline-offset-2 px-3 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground aria-selected:text-foreground pointer-coarse:h-10 pointer-coarse:px-4"
         >
           {o.label}
         </button>

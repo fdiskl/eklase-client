@@ -165,7 +165,7 @@ function BellsModal({ inUse, source, auto, onClose }: { inUse: BellSchedule; sou
           const field = (i: 0 | 1) => (
             <Input
               type="time"
-              className="h-11 px-2.5 tabular-nums md:text-base"
+              className="h-11 px-2.5 tabular-nums md:text-base max-[359px]:[&::-webkit-calendar-picker-indicator]:hidden"
               value={row[i]}
               onChange={(e) => change(n, i, e.target.value)}
               onFocus={i === 0 ? () => before?.n !== n && setBefore({ n, start: row[0] }) : undefined}

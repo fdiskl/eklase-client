@@ -110,16 +110,8 @@ export default function Diary() {
     <Page
       wide
       title="Dienasgrāmata"
-      subtitle={
-        desktop ? undefined : (
-          <WeekPicker monday={monday} now={now} onPick={pickWeek} className="-ml-2 inline-flex items-center gap-1">
-            {rangeText}
-            <ChevronDown aria-hidden size={16} className="text-muted-foreground" />
-          </WeekPicker>
-        )
-      }
       actions={
-        <nav className="flex items-center gap-1" aria-label="Nedēļas">
+        <nav className="flex items-center gap-1 max-[899px]:-mr-3 max-[899px]:gap-0" aria-label="Nedēļas">
           {desktop && (
             <span className="mr-2 self-center">
               <Segmented
@@ -134,7 +126,7 @@ export default function Diary() {
               />
             </span>
           )}
-          {!onToday && (
+          {desktop && !onToday && (
             <Button className="h-11 px-4" onClick={goToday}>
               Šodien
             </Button>
@@ -153,6 +145,20 @@ export default function Diary() {
         </nav>
       }
     >
+      {/* Phones: "Šodien" shares the week's row, so the arrows stay put when it appears. */}
+      {!desktop && (
+        <div className="-mt-5 mb-2 flex min-h-11 items-center justify-between gap-2">
+          <WeekPicker monday={monday} now={now} onPick={pickWeek} className="-ml-2 inline-flex items-center gap-1 text-muted-foreground">
+            {rangeText}
+            <ChevronDown aria-hidden size={16} />
+          </WeekPicker>
+          {!onToday && (
+            <Button className="h-9 px-3 pointer-coarse:relative pointer-coarse:after:absolute pointer-coarse:after:-inset-1" onClick={goToday}>
+              Šodien
+            </Button>
+          )}
+        </div>
+      )}
       {q.isError ? (
         <ErrorState error={q.error} retry={() => q.refetch()} />
       ) : desktop ? (

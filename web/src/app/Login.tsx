@@ -29,7 +29,7 @@ export function Login() {
   // Desktop browsers get the landing page with the form in it; phones and Telegram open straight to the form.
   const wide = useMedia("(min-width: 900px)") && !inTelegram();
   const alone = (
-    <div className="flex min-h-dvh flex-col items-center justify-center px-4 py-8" style={PAPER}>
+    <div className="flex min-h-dvh flex-col items-center justify-center px-4 py-8 flat:py-4" style={PAPER}>
       <LoginCard />
     </div>
   );
@@ -73,7 +73,7 @@ function LoginCard({ inLanding }: { inLanding?: boolean }) {
   const invalid = { "aria-invalid": !!error, "aria-describedby": error ? `${id}-error` : undefined };
 
   return (
-    <main className={cn("w-full max-w-[408px] rounded-2xl border bg-card p-6 shadow-(--shadow-pop) min-[480px]:p-8", inLanding && "max-w-none")}>
+    <main className={cn("w-full max-w-[408px] rounded-2xl border bg-card p-6 shadow-(--shadow-pop) min-[480px]:p-8 flat:max-w-[560px] flat:p-5", inLanding && "max-w-none")}>
       {inLanding ? (
         <>
           <h2 className="text-[length:var(--t-lg)]">Pieslēdzies</h2>
@@ -81,13 +81,13 @@ function LoginCard({ inLanding }: { inLanding?: boolean }) {
         </>
       ) : (
         <>
-          <BrandMark className="size-11 rounded-xl text-2xl" />
-          <h1 className="mt-5">{APP_NAME}</h1>
-          <p className="mt-2 text-muted-foreground">Stundas, atzīmes, mājasdarbi un pasts <span className="whitespace-nowrap">no E-klases.</span></p>
+          <BrandMark className="size-11 rounded-xl text-2xl flat:hidden" />
+          <h1 className="mt-5 flat:mt-0">{APP_NAME}</h1>
+          <p className="mt-2 text-muted-foreground flat:mt-1">Stundas, atzīmes, mājasdarbi un pasts <span className="whitespace-nowrap">no E-klases.</span></p>
         </>
       )}
 
-      <form onSubmit={submit} className={cn("grid gap-5", inLanding ? "mt-6" : "mt-7")} noValidate>
+      <form onSubmit={submit} className={cn("grid gap-5", inLanding ? "mt-6" : "mt-7 flat:mt-4 flat:grid-cols-2 flat:gap-4 flat:[&>button]:col-span-2 flat:[&>p]:col-span-2")} noValidate>
         <div className="grid gap-2">
           <Label htmlFor={LOGIN_FIELD}>Lietotājvārds</Label>
           <Input id={LOGIN_FIELD} className="h-11 md:text-base" autoComplete="username" autoCapitalize="none" spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} {...invalid} />

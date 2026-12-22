@@ -31,7 +31,7 @@ export function Figure({ label, value, scale, klass, change, note, big, fold }: 
           </button>
         )}
       </p>
-      <p className={cn("font-bold tracking-tight tabular-nums", big ? "mt-1.5 mb-1 text-[length:var(--t-2xl)] leading-none max-md:mt-1" : "text-2xl leading-tight")}>{fmtAvg(value, scale)}</p>
+      <p className={cn("font-bold tracking-tight tabular-nums", big ? "mt-1.5 mb-1 text-[length:min(var(--t-2xl),12vw)] md:text-[length:var(--t-2xl)] leading-none max-md:mt-1" : "text-2xl leading-tight")}>{fmtAvg(value, scale)}</p>
       {klass != null && (
         <p className={line}>
           <span className="whitespace-nowrap">klasē {fmtAvg(klass, scale)}</span>
