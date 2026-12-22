@@ -70,9 +70,9 @@ export interface RowData {
 
 /**
  * Phones show one average column (the scale picked in the list's header); wider screens show both. The last grades get
- * their own column only where the name still has room.
+ * their own column only where the name still has room: the list's own width in rem, so a bigger text size counts too.
  */
-const ROW = "grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 md:grid-cols-[minmax(0,1fr)_6rem_6rem] md:gap-x-5 lg:grid-cols-[minmax(0,1fr)_19rem_5.5rem_5.5rem]";
+const ROW = "grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 md:grid-cols-[minmax(0,1fr)_6rem_6rem] md:gap-x-5 md:@min-[45rem]:grid-cols-[minmax(0,1fr)_18.5rem_4.75rem_4.75rem] md:@min-[45rem]:gap-x-4 md:@min-[60rem]:grid-cols-[minmax(0,1fr)_minmax(19rem,1fr)_6rem_6rem] md:@min-[60rem]:gap-x-6";
 
 export default function Overview() {
   useSubjectColors();
@@ -172,10 +172,10 @@ export default function Overview() {
           ) : shownView === "jaunakas" ? (
             <Recent rows={rows} settled={settled} onOpen={openGrade} />
           ) : (
-            <div className="max-w-4xl">
+            <div className="@container">
               <div className={cn(ROW, "items-center border-b py-2 text-xs text-muted-foreground sm:px-2")}>
                 <span>Priekšmets</span>
-                <span className="max-lg:hidden">Pēdējie vērtējumi</span>
+                <span className="hidden md:@min-[45rem]:block">Pēdējie vērtējumi</span>
                 {hasPercent && hasNumeric && (
                   <span className="justify-self-end md:hidden">
                     <ScaleSwitch value={scale} onChange={setScale} />
@@ -355,9 +355,9 @@ function SubjectRow({ row, fresh, cmp, ratingsPending, scale, onOpen, onGrade }:
         )}
       </button>
       {pending ? (
-        <span className="h-4 w-16 animate-pulse justify-self-end rounded bg-muted md:col-span-2 md:w-auto md:justify-self-stretch lg:col-span-3" aria-label="Ielādē" />
+        <span className="h-4 w-16 animate-pulse justify-self-end rounded bg-muted md:col-span-2 md:w-auto md:justify-self-stretch md:@min-[45rem]:col-span-3" aria-label="Ielādē" />
       ) : error ? (
-        <span className="relative z-10 col-span-full flex flex-wrap items-center gap-2 text-sm text-destructive md:col-span-2 lg:col-span-3">
+        <span className="relative z-10 col-span-full flex flex-wrap items-center gap-2 text-sm text-destructive md:col-span-2 md:@min-[45rem]:col-span-3">
           {errorMessage(error)}
           <Button size="sm" variant="outline" onClick={retry} className="text-foreground">
             Mēģināt vēlreiz
@@ -365,7 +365,7 @@ function SubjectRow({ row, fresh, cmp, ratingsPending, scale, onOpen, onGrade }:
         </span>
       ) : (
         <>
-          <span className="flex flex-wrap gap-1.5 max-lg:order-last max-lg:col-span-full max-lg:pl-5">
+          <span className="order-last col-span-full flex flex-wrap gap-1.5 pl-5 md:@min-[45rem]:order-none md:@min-[45rem]:col-span-1 md:@min-[45rem]:pl-0">
             {last.map((g) => (
               <button
                 key={g.id}
@@ -445,7 +445,7 @@ function Recent({ rows, settled, onOpen }: { rows: RowData[]; settled: boolean; 
   const items = rows.flatMap((r) => r.grades.map((g) => ({ g, name: r.j.name }))).sort((a, b) => b.g.created.localeCompare(a.g.created) || b.g.id - a.g.id);
   const names = new Map(items.map(({ g, name }) => [g, name]));
   return (
-    <div className="max-w-4xl">
+    <div>
       <GradeList grades={items.slice(0, n).map((x) => x.g)} subjectOf={(g) => names.get(g) ?? ""} onOpen={onOpen} />
       {items.length > n && (
         <Button variant="outline" className="mt-4 pointer-coarse:h-11" onClick={() => setN(items.length)}>

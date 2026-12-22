@@ -115,7 +115,8 @@ function EditableBlock({ block, columns, first, last, onMove, onSettings, onRemo
         <button type="button" className={TOOL} aria-label={`Iestatījumi: ${name}`} onClick={onSettings}>
           <Settings2 aria-hidden size={18} />
         </button>
-        <button type="button" className={cn(TOOL, "hover:text-destructive")} aria-label={`Noņemt: ${name}`} onClick={onRemove}>
+        {/* Phones remove a block from its settings: the buttons would leave its name no room. */}
+        <button type="button" className={cn(TOOL, "hover:text-destructive max-[479px]:hidden")} aria-label={`Noņemt: ${name}`} onClick={onRemove}>
           <X aria-hidden size={18} />
         </button>
       </div>

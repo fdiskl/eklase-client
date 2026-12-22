@@ -20,6 +20,10 @@
 .sm { --size: 1.75rem; }
 .md { --size: 2.25rem; }
 .lg { --size: 3.5rem; }
+/* The diary's fitted week in a narrow window: a lesson card has room for the name and a small pill under it. */
+@container lesson (max-width: 9rem) {
+  .sm { --size: 1.5rem; }
+}
 .wide { font-size: calc(var(--size) * 0.38); }
 
 .top { --c: var(--g-top); --chip-ink: var(--g-top-ink, var(--sheet)); }

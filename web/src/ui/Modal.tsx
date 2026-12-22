@@ -20,7 +20,7 @@ interface Props {
   className?: string;
 }
 
-const SIZE = { sm: "sm:max-w-[440px]", md: "sm:max-w-[600px]", lg: "sm:max-w-[840px]", xl: "sm:max-w-[1080px]" };
+const SIZE = { sm: "sm:max-w-[min(440px,calc(100%-2rem))]", md: "sm:max-w-[min(600px,calc(100%-2rem))]", lg: "sm:max-w-[min(840px,calc(100%-2rem))]", xl: "sm:max-w-[min(1080px,calc(100%-2rem))]" };
 
 /**
  * The app's only overlay: a centred dialog, or a bottom sheet you can swipe down to close on phones. Title and
@@ -46,10 +46,10 @@ export function Modal({ open, onClose, size = "md", fill, className, ...content 
   const body = fill ? (
     <div className="flex min-h-0 flex-1 flex-col">{children}</div>
   ) : (
-    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">{children}</div>
+    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6 flat:py-3">{children}</div>
   );
   const foot = footer && (
-    <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
+    <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 flat:py-1.5">
       {footer}
     </footer>
   );
@@ -74,13 +74,13 @@ export function Modal({ open, onClose, size = "md", fill, className, ...content 
       <DialogContent
         {...focus}
         className={cn(
-          "flex max-h-[88dvh] w-full flex-col gap-0 overflow-hidden rounded-2xl bg-card p-0",
+          "flex max-h-[88dvh] w-full flat:max-h-[calc(100dvh-1rem)] flex-col gap-0 overflow-hidden rounded-2xl bg-card p-0",
           SIZE[size],
           fill && "h-[88dvh] max-sm:inset-0 max-sm:h-dvh max-sm:max-h-none max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-0",
           className,
         )}
       >
-        <header className={cn("shrink-0 border-b px-5 py-4 pr-12 sm:px-6", fill && "max-sm:pt-[max(1rem,env(safe-area-inset-top))]")}>
+        <header className={cn("shrink-0 border-b px-5 py-4 pr-14 sm:pl-6 flat:py-2.5", fill && "max-sm:pt-[max(1rem,env(safe-area-inset-top))]")}>
           <DialogTitle className="text-lg leading-tight font-semibold">{title}</DialogTitle>
           {description && <DialogDescription className="mt-1">{description}</DialogDescription>}
         </header>
