@@ -132,7 +132,7 @@ async function draw(days: DiaryDay[], bells: BellSchedule, schedule: TestSchedul
 
 export function WeekShare({ open, onClose, days, schedule }: { open: boolean; onClose: () => void; days?: DiaryDay[]; schedule?: TestScheduleDay[] }) {
   return (
-    <Modal open={open} onClose={onClose} size="lg" title="Nedēļas stundu saraksts" description="Attēlā ir tikai stundas, laiki un kabineti, bez atzīmēm un mājasdarbiem.">
+    <Modal open={open} onClose={onClose} size="lg" title="Nedēļas stundu saraksts">
       {days ? <Body days={days} schedule={schedule} /> : <Loading lines={6} />}
     </Modal>
   );

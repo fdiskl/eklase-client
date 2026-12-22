@@ -48,7 +48,7 @@ function Note({ block, opt }: BlockProps) {
 export const NOTE_BLOCK: BlockDef = {
   type: "note",
   name: "Piezīme",
-  description: "Tava piezīme, ko raksti tieši uz tāfeles. Redzama visās tavās ierīcēs.",
+  description: "Tava piezīme, ko raksti tieši uz tāfeles.",
   icon: StickyNote,
   span: 1,
   multiple: true,
@@ -180,7 +180,7 @@ function Todo({ block, opt }: BlockProps) {
 export const TODO_BLOCK: BlockDef = {
   type: "todo",
   name: "Darāmie darbi",
-  description: "Tavs saraksts ar atzīmējamiem darbiem. Redzams visās tavās ierīcēs.",
+  description: "Tavs saraksts ar atzīmējamiem darbiem.",
   icon: ListTodo,
   span: 1,
   multiple: true,
@@ -188,6 +188,6 @@ export const TODO_BLOCK: BlockDef = {
     { id: "list", name: "Saraksts", description: "Ērti lielas rindas" },
     { id: "compact", name: "Kompakts", description: "Šaurākas rindas" },
   ],
-  options: [{ key: "hideDone", label: "Paslēpt izdarītos", kind: "toggle", default: false, hint: "Citādi tie paliek saraksta beigās, pārsvītroti." }],
+  options: [{ key: "hideDone", label: "Paslēpt izdarītos", kind: "toggle", default: false }],
   Component: Todo,
 };

@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { useMedia } from "@/lib/useMedia";
-import { said } from "../../lib/children";
 import { download, ek, getProfile } from "../../lib/api";
 import type { ProfilesByYear } from "../profile/types";
 import { addDays, dayMonthShort, isoDate, plural } from "../../lib/format";
@@ -152,11 +151,11 @@ export default function Overview() {
       ) : journals.isError ? (
         <ErrorState error={journals.error} retry={() => journals.refetch()} />
       ) : !list.length ? (
-        <Empty title="Nav neviena priekšmeta žurnāla." hint={`Kad skola pievienos ${said("tevi", "bērnu")} priekšmetu žurnāliem, atzīmes parādīsies šeit.`} />
+        <Empty title="Nav neviena priekšmeta žurnāla." />
       ) : settled && !loaded.length ? (
         <ErrorState error={rows[0].error} retry={() => rows.forEach((r) => r.retry())} />
       ) : empty ? (
-        <Empty title="Šajā periodā vēl nav atzīmju." hint={period.options.length > 1 ? "Izvēlies citu periodu augšā." : undefined} />
+        <Empty title="Šajā periodā vēl nav atzīmju." />
       ) : (
         <>
           <Headline rows={rows} settled={settled} ratings={ratings.data} ratingsPending={ratings.isPending} p={period.selected!} weights={weights.map} />
@@ -196,7 +195,7 @@ export default function Overview() {
                   <SubjectRow key={subjectSlug(x.j)} row={x} fresh={x.grades.filter((g) => fresh.has(g.id)).length} cmp={cmp.get(x.j.journalId.disciplineId)} ratingsPending={ratings.isPending} scale={scale} onOpen={() => subject.open(subjectSlug(x.j))} onGrade={openGrade} />
                 ))}
               </ul>
-              {hasClass && <p className="mt-4 text-xs text-muted-foreground">Zem vidējās redzama starpība ar klases vidējo.</p>}
+              {hasClass && <p className="mt-4 text-xs text-muted-foreground">Bultiņa: pret klases vidējo.</p>}
               {fromDiary && <FromDiaryNote shared={Math.max(0, ...rows.map((r) => r.report?.sharedAt ?? 0)) || null} />}
               {without.length > 0 && (
                 <p className="mt-4 text-sm text-muted-foreground">
@@ -226,10 +225,9 @@ export function FromDiaryNote({ shared }: { shared: number | null }) {
   return (
     <p className="mt-6 flex max-w-[66ch] items-start gap-1 text-sm text-muted-foreground">
       <span className="pt-1.5">
-        Atzīmes un vidējās saliktas no dienasgrāmatas.{" "}
         {shared
-          ? `Klases vidējās ir no klasesbiedriem ar Ģimenes komplektu (${dayMonthShort(new Date(shared))}), tāpēc var nedaudz atšķirties.`
-          : "Salīdzinājumam ar klasi vēl nav datu: tos dod klasesbiedri ar Ģimenes komplektu, kad atver šo lietotni."}
+          ? `Klases vidējās (${dayMonthShort(new Date(shared))}) var nedaudz atšķirties no E-klases.`
+          : "Salīdzinājuma ar klasi vēl nav."}
       </span>
       <SharedHelpButton className="size-8 shrink-0 text-muted-foreground pointer-coarse:size-11" />
     </p>
@@ -288,14 +286,14 @@ function Headline({ rows, settled, ratings, ratingsPending, p, weights }: { rows
     <section aria-label="Vidējie kopā" className={cn("grid gap-x-12 gap-y-6 max-md:gap-y-4", charts.length === 1 && "lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)]")}>
       <div className={cn("grid grid-cols-2 content-start gap-x-6 max-md:gap-x-4", charts.length === 2 && "md:gap-x-10")}>
         {weighted ? (
-          <Figure big fold label="Svērtā vidējā" value={weighted.value} scale="numeric" klass={weighted.total?.klass} note="Priekšmetos ar svērtiem darbiem, katra atzīme pēc sava svara" />
+          <Figure big label="Svērtā vidējā" value={weighted.value} scale="numeric" klass={weighted.total?.klass} />
         ) : (
           numeric.value != null && <Figure big label="Vidējā atzīme" value={numeric.value} scale="numeric" klass={numeric.total?.klass} change={week("numeric")} />
         )}
         {percent.value != null && <Figure big label="Vidēji procentos" value={percent.value} scale="percent" klass={percent.total?.klass} change={week("percent")} />}
         {weighted && showPlain && numeric.value != null && (
           <div className="col-span-2 mt-4 max-md:mt-2">
-            <Figure label="Parastā vidējā" value={numeric.value} scale="numeric" klass={numeric.total?.klass} change={week("numeric")} note="Visas atzīmes ar vienādu svaru" />
+            <Figure label="Parastā vidējā" value={numeric.value} scale="numeric" klass={numeric.total?.klass} change={week("numeric")} />
           </div>
         )}
       </div>

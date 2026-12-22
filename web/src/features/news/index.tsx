@@ -39,7 +39,7 @@ export default function News() {
       {nothing && all.some((q) => q.isPending) ? (
         <Loading lines={6} />
       ) : nothing ? (
-        !failed && <Empty title="Skola šeit neko nav ielikusi." hint="Te parādīsies skolas ziņas, aptaujas un videotikšanās." />
+        !failed && <Empty title="Skola šeit neko nav ielikusi." />
       ) : (
         <div className="grid gap-10">
           {ahead.length > 0 && (

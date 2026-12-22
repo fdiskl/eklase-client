@@ -89,7 +89,6 @@ export function AppearanceSetting({ open, onOpen, onClose }: { open: boolean; on
         onClose={close}
         size="lg"
         title="Izskats"
-        description="Izmaiņas redzamas uzreiz un seko tavam kontam arī citās ierīcēs."
         footer={
           <>
             <span role="status" className="mr-auto flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
@@ -176,7 +175,7 @@ function ThemeTab({ a, onUndo }: { a: Appearance; onUndo: (u: Undo) => void }) {
             </Button>
           </div>
         </div>
-        {a.mine.length ? (
+        {a.mine.length > 0 && (
           <div role="radiogroup" aria-labelledby="ap-mine" className={GALLERY}>
             {a.mine.map((t) => (
               <Card key={t.id} group="theme" checked={a.theme === t.id} onSelect={() => setAppearance({ theme: t.id })} name={t.name}>
@@ -184,8 +183,6 @@ function ThemeTab({ a, onUndo }: { a: Appearance; onUndo: (u: Undo) => void }) {
               </Card>
             ))}
           </div>
-        ) : (
-          <p className="text-sm text-muted-foreground">Jauna tēma sākas kā tagadējās kopija, un tajā vari mainīt katru krāsu. Drauga tēmu vari pievienot ar kodu.</p>
         )}
         {own && <Editor key={own.id} t={own} onUndo={onUndo} />}
       </section>
@@ -218,7 +215,7 @@ function ThemeTab({ a, onUndo }: { a: Appearance; onUndo: (u: Undo) => void }) {
             <Pick label="Tumšajā režīmā" value={dark.id} onChange={(id) => setAppearance({ dark: id })} themes={all.filter((t) => t.dark || t === dark)} />
           </div>
         )}
-        <Switch checked={a.themeSubjects} onChange={(themeSubjects) => setAppearance({ themeSubjects })} label="Priekšmetu krāsas no tēmas" hint={hasSubjects ? "Priekšmetu punkti un joslas ņem krāsas no izvēlētās tēmas." : "Izvēlētajai tēmai nav savu priekšmetu krāsu, tāpēc tiek lietotas parastās."} />
+        <Switch checked={a.themeSubjects} onChange={(themeSubjects) => setAppearance({ themeSubjects })} label="Priekšmetu krāsas no tēmas" hint={hasSubjects ? undefined : "Šai tēmai savu priekšmetu krāsu nav."} />
         <div role="radiogroup" aria-labelledby="ap-theme" className={GALLERY}>
           <Card group="theme" checked={a.theme === "auto"} onSelect={() => setAppearance({ theme: "auto" })} name="Automātiski" hint="kā sistēmai">
             <Preview theme={light} />
@@ -390,7 +387,7 @@ function Editor({ t, onUndo }: { t: Theme; onUndo: (u: Undo) => void }) {
           ))}
         </div>
       </fieldset>
-      <Switch checked={t.dark} onChange={(dark) => set({ dark })} label="Tumša" hint="Ietekmē ēnas, ārējo izskatu un sistēmas elementus." />
+      <Switch checked={t.dark} onChange={(dark) => set({ dark })} label="Tumša" />
       {low && (
         <p role="status" className="text-sm text-destructive">
           Teksta un fona kontrasts ir zems, tekstu būs grūti lasīt.
@@ -480,13 +477,13 @@ function PageTab({ a }: { a: Appearance }) {
           ))}
         </div>
       </Block>
-      <Block title="Atstarpes" hint="Cik cieši viss salikts.">
+      <Block title="Atstarpes">
         <Segmented<Density> label="Atstarpes" value={a.density} onChange={(density) => setAppearance({ density })} options={DENSITIES} />
       </Block>
       <Block title="Stūri">
         <Segmented<Radius> label="Stūri" value={a.radius} onChange={(radius) => setAppearance({ radius })} options={RADII} />
       </Block>
-      <Switch checked={a.motion} onChange={(motion) => setAppearance({ motion })} label="Kustības" hint="Logu un pogu animācijas. Ja ierīcē tās ir ierobežotas, tās nerāda arī šeit." />
+      <Switch checked={a.motion} onChange={(motion) => setAppearance({ motion })} label="Kustības" hint="Nerāda, ja tās izslēgtas ierīcē." />
     </>
   );
 }

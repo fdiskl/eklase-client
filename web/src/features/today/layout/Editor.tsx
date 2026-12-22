@@ -108,7 +108,7 @@ export function BlockSettings({ block, columns, onChange, onClose, onRemove, onD
           ))}
 
           {columns !== 1 && (
-            <Field label="Platums" hint="Platā ekrānā. Telefonā bloki vienmēr ir visā platumā.">
+            <Field label="Platums" hint="Tikai platā ekrānā.">
               <Segmented label="Platums" value={block.span === 0 || (columns === 0 ? block.span > 1 : block.span >= columns) ? "0" : String(block.span)} onChange={(v) => onChange({ span: Number(v) })} options={spanChoices(columns)} />
             </Field>
           )}
@@ -139,7 +139,7 @@ export function BlockSettings({ block, columns, onChange, onClose, onRemove, onD
             />
           </Field>
 
-          {def.fold && <Switch checked={block.fold ?? true} onChange={(fold) => onChange({ fold })} label="Telefonā sakļauts" hint="Rāda tikai virsrakstu; pieskaries, lai atvērtu." />}
+          {def.fold && <Switch checked={block.fold ?? true} onChange={(fold) => onChange({ fold })} label="Telefonā sakļauts" />}
         </div>
       )}
     </Modal>
@@ -184,7 +184,7 @@ function OptionField({ o, value, onChange }: { o: OptionDef; value: unknown; onC
 /** The block gallery. */
 export function AddBlock({ open, present, onAdd, onClose }: { open: boolean; present: Set<string>; onAdd: (def: BlockDef) => void; onClose: () => void }) {
   return (
-    <Modal open={open} onClose={onClose} title="Pievienot bloku" description="Bloku var pievienot vairākas reizes, piemēram, ar citu izskatu." size="lg">
+    <Modal open={open} onClose={onClose} title="Pievienot bloku" size="lg">
       <ul className="grid gap-2 min-[600px]:grid-cols-2">
         {BLOCKS.map((d) => (
           <li key={d.type}>
@@ -213,7 +213,7 @@ export function LayoutSettings({ open, layout, onChange, onPreset, onClose }: { 
   return (
     <Modal open={open} onClose={onClose} title="Izkārtojums">
       <div className="grid gap-6">
-        <Field label="Kolonnas" hint="Platā ekrānā. Automātiski: cik ietilpst.">
+        <Field label="Kolonnas" hint="Tikai platā ekrānā.">
           <Segmented
             label="Kolonnas"
             value={String(layout.columns)}

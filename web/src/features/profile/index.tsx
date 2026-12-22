@@ -75,7 +75,7 @@ export default function Profile() {
                   {isParentUser(u) && <ChildSetting u={u} {...modal("berns")} />}
                   <YearSetting u={u} {...modal("gads")} />
                   <BellsSetting {...modal("zvani")} />
-                  <SwitchRow icon={Scale} label="Parastā vidējā" hint="Atzīmēs līdzās svērtajai rādīt arī parasto vidējo (visas atzīmes ar vienādu svaru)." checked={showPlain} onChange={setShowPlainAvg} />
+                  <SwitchRow icon={Scale} label="Parastā vidējā" hint="Rādīt līdzās svērtajai." checked={showPlain} onChange={setShowPlainAvg} />
                   {keyboard && <ShortcutsSetting {...modal("isinajumi")} />}
                 </Group>
                 <Account u={u} notifications={modal("pazinojumi")} />
@@ -135,7 +135,7 @@ function ChildSetting({ u, open, onOpen, onClose }: { u: User } & ModalState) {
   return (
     <>
       <SettingRow icon={Baby} label="Bērns" value={`${u.firstName}, ${u.class.name}`} onClick={onOpen} />
-      <Modal open={open} onClose={onClose} title="Bērns" description="Kura bērna atzīmes, dienasgrāmatu, kavējumus un pastu rādīt." size="sm">
+      <Modal open={open} onClose={onClose} title="Bērns" size="sm">
         <Query q={q} lines={3}>
           {(data) => (
             <ul className="-mx-3 -my-3" aria-label="Bērni">
@@ -183,7 +183,7 @@ function YearSetting({ u, open, onOpen, onClose }: { u: User } & ModalState) {
   return (
     <>
       <SettingRow icon={CalendarRange} label="Mācību gads" value={`${u.studyYear.name}, ${u.class.name}`} onClick={onOpen} />
-      <Modal open={open} onClose={onClose} title="Mācību gads" description="Izvēlies mācību gadu un skolu, lai skatītu tās atzīmes, kavējumus un dienasgrāmatu." size="sm">
+      <Modal open={open} onClose={onClose} title="Mācību gads" size="sm">
         <Query q={q} lines={4}>
           {(data) => {
             const rows = rowsOf(data);
@@ -445,7 +445,7 @@ function About() {
     <section>
       <h2 className="mb-2 text-base">Par lietotni</h2>
       <p className="max-w-[60ch] text-sm text-muted-foreground">
-        Šī ir neoficiāla E-klases lietotne. Visi dati nāk no E-klases. Ja kaut kas izskatās nepareizi, pārbaudi oficiālajā E-klasē.
+        Neoficiāla E-klases lietotne. Ja kaut kas izskatās nepareizi, pārbaudi oficiālajā E-klasē.
       </p>
       <button
         type="button"

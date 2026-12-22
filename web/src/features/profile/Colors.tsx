@@ -63,11 +63,11 @@ export function ColorsSetting({ open, onOpen, onClose }: { open: boolean; onOpen
         }
         onClick={onOpen}
       />
-      <Modal open={open} onClose={onClose} title="Priekšmetu krāsas un ikonas" description="Katram priekšmetam ir sava krāsa visās lapās. Punkta vietā vari likt emocijzīmi.">
+      <Modal open={open} onClose={onClose} title="Priekšmetu krāsas un ikonas">
         {pending ? (
           <Loading lines={6} />
         ) : !subjects.length ? (
-          <Empty title="Priekšmeti nav atrasti." hint="Tos meklē šīs nedēļas dienasgrāmatā un jaunākajās atzīmēs." />
+          <Empty title="Priekšmeti nav atrasti." />
         ) : (
           <ul className="-mx-2 -my-3">
             {subjects.map((name) => (

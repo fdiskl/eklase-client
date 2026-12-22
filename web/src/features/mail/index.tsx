@@ -29,7 +29,6 @@ function NothingOpen({ folder }: { folder: FolderDef }) {
     <div className="flex h-[calc(100dvh-14rem)] min-h-60 flex-col items-center justify-center gap-1 px-4 text-center">
       <MailIcon aria-hidden size={32} strokeWidth={1.5} className="mb-2 text-muted-foreground" />
       <p className="font-semibold">{waiting ? plural(unread, "nelasīta vēstule", "nelasītas vēstules") : "Neviena vēstule nav atvērta."}</p>
-      <p className="max-w-[40ch] text-sm text-balance text-muted-foreground">Izvēlies vēstuli sarakstā. Pa sarakstu var pārvietoties ar bultiņu taustiņiem.</p>
     </div>
   );
 }

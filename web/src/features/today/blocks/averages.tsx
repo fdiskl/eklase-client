@@ -62,9 +62,8 @@ function Averages({ block, opt, editing }: BlockProps) {
     return (
       <Module title={TITLE} count={label} action={action}>
         <div className="py-3">
-          <p className="text-sm text-muted-foreground">Aptuvens vidējais visos priekšmetos</p>
+          <p className="text-sm text-muted-foreground">Mūsu aprēķins, aptuveni</p>
           <p className={cn("mt-1.5 mb-1 text-[length:var(--t-2xl)] leading-none font-bold tracking-tight tabular-nums", BAND[gradeBand(String(overall))])}>{fmtNum(overall, 2)}</p>
-          <p className="text-sm text-muted-foreground">Mūsu aprēķins: priekšmetu vidējo vidējais. Tas var atšķirties no E-klases kopējā.</p>
         </div>
         {all.length > 1 && (
           <ul className={LIST}>

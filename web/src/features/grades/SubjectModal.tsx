@@ -87,26 +87,23 @@ function Body({ journal }: { journal: Journal }) {
 
       <TabsContent value="vertejumi">
         {!grades.length ? (
-          <Empty title="Šajā periodā šajā priekšmetā atzīmju nav." hint="Citu periodu vari izvēlēties Atzīmju lapā." />
+          <Empty title="Šajā periodā šajā priekšmetā atzīmju nav." />
         ) : (
           <div className="grid gap-8">
-            <div className="grid gap-3">
-              <div className="flex flex-wrap gap-x-12 gap-y-4">
-                {weighted != null ? (
-                  <Figure label="Svērtā vidējā" value={weighted} scale="numeric" klass={weightedKlass} note={`Darbi ar svaru kopā ${fmtWeight(weightSum)} no gala vērtējuma`} />
-                ) : (
-                  cmp?.weighted && <Figure label="Svērtā vidējā" value={cmp.weighted.student} scale="numeric" klass={cmp.weighted.klass} />
-                )}
-                {SCALES.map(
-                  (s) =>
-                    avg[s] != null &&
-                    // The plain 1–10 mean is secondary to the weighted one: shown only when asked for (or when there is no weighted one).
-                    (s !== "numeric" || showPlain || !hasWeighted) && (
-                      <Figure key={s} label={s === "numeric" ? `Vidējā no ${plural(avg.numericCount, "atzīmes", "atzīmēm")}` : `Vidējā no ${plural(avg.percentCount, "procentu vērtējuma", "procentu vērtējumiem")}`} value={avg[s]} scale={s} klass={compare(s)?.klass} />
-                    ),
-                )}
-              </div>
-              {avg.numeric == null && avg.percent == null && <p className="text-muted-foreground">Vērtējumi ir bez skaitļa, tāpēc vidējās nav.</p>}
+            <div className="flex flex-wrap gap-x-12 gap-y-4 empty:hidden">
+              {weighted != null ? (
+                <Figure label="Svērtā vidējā" value={weighted} scale="numeric" klass={weightedKlass} note={`Darbi ar svaru kopā ${fmtWeight(weightSum)} no gala vērtējuma`} />
+              ) : (
+                cmp?.weighted && <Figure label="Svērtā vidējā" value={cmp.weighted.student} scale="numeric" klass={cmp.weighted.klass} />
+              )}
+              {SCALES.map(
+                (s) =>
+                  avg[s] != null &&
+                  // The plain 1–10 mean is secondary to the weighted one: shown only when asked for (or when there is no weighted one).
+                  (s !== "numeric" || showPlain || !hasWeighted) && (
+                    <Figure key={s} label={s === "numeric" ? `Vidējā no ${plural(avg.numericCount, "atzīmes", "atzīmēm")}` : `Vidējā no ${plural(avg.percentCount, "procentu vērtējuma", "procentu vērtējumiem")}`} value={avg[s]} scale={s} klass={compare(s)?.klass} />
+                  ),
+              )}
             </div>
             {SCALES.map((s) => {
               const gs = grades.filter((g) => g.scale === s);
@@ -119,8 +116,6 @@ function Body({ journal }: { journal: Journal }) {
               return (
                 <section key={s}>
                   <h3 className="mb-1">{title}</h3>
-                  {kind === "weighted" && gs.some((g) => !g.isWeighted) && <p className="mb-1 text-sm text-muted-foreground">Līnija ir svērtā vidējā, tajā skaitās tikai atzīmes ar svaru.</p>}
-                  {kind === "plain" && <p className="mb-1 text-sm text-muted-foreground">Līnija ir parastā vidējā (visas atzīmes ar vienādu svaru), tāpēc tā atšķiras no svērtās.</p>}
                   <LineChart kind={kind} label={title} scale={s} from={p.from} to={p.to} avg={line} classAvg={klass} grades={gs} onPick={openGrade} />
                 </section>
               );
@@ -141,7 +136,7 @@ function Body({ journal }: { journal: Journal }) {
                 <ScaleSwitch value={scale} onChange={setClassScale} />
               </div>
             )}
-            {hasWeighted && scale === "numeric" && <p className="text-sm text-muted-foreground">Salīdzinātas parastās vidējās, ne svērtās.</p>}
+            {hasWeighted && scale === "numeric" && <p className="text-sm text-muted-foreground">Pēc parastās vidējās.</p>}
             <RankBars key={scale} c={compare(scale)!} scale={scale} />
           </div>
         </TabsContent>

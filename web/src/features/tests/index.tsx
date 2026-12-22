@@ -107,7 +107,7 @@ function Upcoming({ openKey, onOpen, onClose }: ListProps) {
           .filter((t) => daysFromToday(t.date) >= 0)
           .sort((a, b) => a.date.localeCompare(b.date) || (a.lessonNumber ?? 0) - (b.lessonNumber ?? 0));
         if (!upcoming.length)
-          return <Empty title="Nav ieplānotu pārbaudes darbu." hint="Kad skolotāji ierakstīs pārbaudes darbu grafikā vai atzīmēs to dienasgrāmatā, tas parādīsies šeit." />;
+          return <Empty title="Nav ieplānotu pārbaudes darbu." />;
         return (
           <>
             <div className="grid gap-10">

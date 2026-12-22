@@ -80,6 +80,6 @@ export const CHANGES_BLOCK: BlockDef = {
   span: 1,
   fold: true,
   variants: [{ id: "list", name: "Saraksts" }],
-  options: [{ key: "max", label: "Rindas uzreiz", kind: "select", default: 5, choices: [3, 5, 8].map((x) => ({ value: x, label: String(x) })), hint: "Salīdzina šajā ierīcē, kad atver sākumlapu." }],
+  options: [{ key: "max", label: "Rindas uzreiz", kind: "select", default: 5, choices: [3, 5, 8].map((x) => ({ value: x, label: String(x) })) }],
   Component: Changes,
 };

@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { lessonNow, setBells, useBellSource, type BellSchedule, type BellSource } from "../../lib/local";
-import { said } from "../../lib/children";
 import { Modal } from "../../ui/Modal";
 import { SettingRow } from "./Settings";
 
@@ -106,10 +105,10 @@ function BellsModal({ inUse, source, auto, onClose }: { inUse: BellSchedule; sou
       title="Zvanu laiki"
       description={
         source === "eklase"
-          ? "Laiki ņemti no E-klases. Ja tie nesakrīt ar skolas zvaniem, izlabo tos šeit."
+          ? "Laiki no E-klases."
           : source === "default"
-            ? "Skola E-klasē zvanu laikus nav ierakstījusi, tāpēc lieto parasto grafiku: stunda 40 minūtes, starpbrīdis 10 minūtes. Ja zvani ir citādi, izlabo tos šeit."
-            : said("Šie ir tavi zvanu laiki.", "Šos zvanu laikus šim bērnam ievadīji tu.") + " Tie glabājas šajā ierīcē."
+            ? "Skola zvanu laikus nav ierakstījusi, tāpēc šis ir parastais grafiks."
+            : undefined
       }
       size="sm"
       footer={

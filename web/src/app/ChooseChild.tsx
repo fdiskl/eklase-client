@@ -41,7 +41,6 @@ export function ChooseChild() {
       <main className="flex w-full max-w-[880px] flex-col items-center">
         <BrandMark className="size-12 rounded-xl text-2xl" />
         <h1 className="mt-5 text-center text-balance">{only ? "Atver E-klasi…" : "Kuru bērnu atvērt?"}</h1>
-        {!only && <p className="mt-2 text-center text-muted-foreground">Vēlāk vari pārslēgties jebkurā lapā.</p>}
         <div className="mt-8 w-full min-[720px]:mt-10">
           <Query q={q} lines={4}>
             {() =>
