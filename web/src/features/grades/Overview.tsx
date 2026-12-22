@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, Download, Ellipsis, Scale } from "lucide-react";
+import { Download, Ellipsis, Scale } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -152,7 +152,7 @@ export default function Overview() {
         <Empty title="Šajā periodā vēl nav atzīmju." hint={period.options.length > 1 ? "Izvēlies citu periodu augšā." : undefined} />
       ) : (
         <>
-          <Headline rows={rows} settled={settled} ratings={ratings.data} ratingsPending={ratings.isPending} p={period.selected!} scale={scale} setScale={hasPercent && hasNumeric && shownView !== "klase" ? setScale : undefined} inList={shownView === "prieksmeti"} />
+          <Headline rows={rows} settled={settled} ratings={ratings.data} ratingsPending={ratings.isPending} p={period.selected!} weights={weights.map} />
 
           <div className="mt-9 mb-3 max-md:mt-3">
             <Segmented
@@ -247,10 +247,9 @@ function sortRows(rows: RowData[], key: SortKey) {
 
 // ---------------------------------------------------------------- headline
 
-function Headline({ rows, settled, ratings, ratingsPending, p, scale, setScale, inList }: { rows: RowData[]; settled: boolean; ratings: RatingsEntry[] | null | undefined; ratingsPending: boolean; p: PeriodOption; scale: Scored; setScale?: (s: Scored) => void; /** The subject list, which carries its own scale switch on phones, is showing. */ inList: boolean }) {
+function Headline({ rows, settled, ratings, ratingsPending, p, weights }: { rows: RowData[]; settled: boolean; ratings: RatingsEntry[] | null | undefined; ratingsPending: boolean; p: PeriodOption; weights: Map<number, number> }) {
   const showPlain = useShowPlainAvg();
-  // Phones keep the chart folded so the subjects start on the first screen.
-  const [chartOpen, setChartOpen] = useState(false);
+  const roomy = useMedia("(min-width: 768px)");
   if (!settled || ratingsPending)
     return (
       <div className="min-h-64 max-md:min-h-40" aria-busy>
@@ -268,20 +267,19 @@ function Headline({ rows, settled, ratings, ratingsPending, p, scale, setScale, 
   const ws = rows.map((r) => r.weighted).filter((n): n is number => n != null);
   const weighted = ws.length ? { total: weightedTotal, value: weightedTotal?.student ?? mean(ws)! } : null;
   if (numeric.value == null && percent.value == null) return null;
-  const line = trend(
-    rows.map((r) => r.grades),
-    scale,
-  );
-  const current = scale === "percent" ? percent : numeric;
   const week = (s: Scored) => recentChange(trend(rows.map((r) => r.grades), s), RECENT_DAYS);
 
-  // The chart draws the plain average; say so when the big figure beside it is the weighted one.
-  const plain = !!weighted && scale === "numeric";
-  const chartTitle = plain ? "Parastā vidējā laika gaitā" : "Vidējā laika gaitā";
+  // Both charts are always on the page. The grade one draws the weighted average, like the figure above it, and the
+  // plain one only where nothing is weighted.
+  const subjects = rows.map((r) => r.grades);
+  const charts = [
+    { s: "numeric" as const, title: weighted ? "Svērtā vidējā laika gaitā" : "Vidējā atzīme laika gaitā", kind: weighted ? ("weighted" as const) : undefined, line: trend(subjects, "numeric", weighted ? weights : undefined), klass: (weighted ?? numeric).total?.klass },
+    { s: "percent" as const, title: "Vidēji procentos laika gaitā", kind: undefined, line: trend(subjects, "percent"), klass: percent.total?.klass },
+  ].filter((c) => c.line.length > 0);
 
   return (
-    <section aria-label="Vidējie kopā" className="grid gap-x-12 gap-y-6 max-md:gap-y-3 lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)]">
-      <div className="grid grid-cols-2 content-start gap-x-6 max-md:gap-x-4">
+    <section aria-label="Vidējie kopā" className={cn("grid gap-x-12 gap-y-6 max-md:gap-y-4", charts.length === 1 && "lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)]")}>
+      <div className={cn("grid grid-cols-2 content-start gap-x-6 max-md:gap-x-4", charts.length === 2 && "md:gap-x-10")}>
         {weighted ? (
           <Figure big fold label="Svērtā vidējā" value={weighted.value} scale="numeric" klass={weighted.total?.klass} note="Priekšmetos ar svērtiem darbiem, katra atzīme pēc sava svara" />
         ) : (
@@ -294,24 +292,14 @@ function Headline({ rows, settled, ratings, ratingsPending, p, scale, setScale, 
           </div>
         )}
       </div>
-      {line.length > 0 && (
-        <div className="min-w-0">
-          <button type="button" aria-expanded={chartOpen} onClick={() => setChartOpen((o) => !o)} className="flex min-h-11 w-full items-center justify-between gap-3 border-y text-left text-sm font-medium md:hidden">
-            {chartTitle}
-            <ChevronDown aria-hidden size={18} className={cn("shrink-0 text-muted-foreground transition-transform", chartOpen && "rotate-180")} />
-          </button>
-          <div className={cn("max-md:pt-3", !chartOpen && "max-md:hidden")}>
-            <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-medium text-muted-foreground max-md:hidden">{chartTitle}</h2>
-              {setScale && (
-                <span className={cn(inList && "max-md:hidden")}>
-                  <ScaleSwitch value={scale} onChange={setScale} />
-                </span>
-              )}
+      {charts.length > 0 && (
+        <div className={cn("grid min-w-0 gap-x-10 gap-y-5", charts.length === 2 && "md:grid-cols-2")}>
+          {charts.map((c) => (
+            <div key={c.s} className="min-w-0">
+              <h2 className="mb-1 text-sm font-medium text-muted-foreground">{c.title}</h2>
+              <LineChart label={c.title} kind={c.kind} scale={c.s} from={p.from} to={p.to} avg={c.line} classAvg={c.klass} height={roomy ? 150 : 120} />
             </div>
-            {plain && <p className="mb-1 text-xs text-muted-foreground">Visas atzīmes ar vienādu svaru, tāpēc skaitļi atšķiras no svērtās.</p>}
-            <LineChart key={scale} label={scale === "percent" ? "Vidēji procentos laika gaitā" : chartTitle} plain={plain} scale={scale} from={p.from} to={p.to} avg={line} classAvg={current.total?.klass} height={150} />
-          </div>
+          ))}
         </div>
       )}
     </section>

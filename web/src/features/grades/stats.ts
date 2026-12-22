@@ -71,21 +71,27 @@ const dayOf = (iso: string) => iso.slice(0, 10);
 /**
  * Average over time, built the way E-klase builds totals: the mean of the subjects' running means, one point per day
  * with grades. The last point equals the total. With one subject it is simply that subject's running mean.
+ * With `weights` the means are the weighted ones: only weighted grades count, and only subjects whose weights are all
+ * known (see `weightedItems`).
  */
-export function trend(subjects: GradeEntry[][], scale: Scored): TrendPoint[] {
-  const events: { date: string; subject: number; n: number }[] = [];
+export function trend(subjects: GradeEntry[][], scale: Scored, weights?: Map<number, number>): TrendPoint[] {
+  const events: { date: string; subject: number; n: number; w: number }[] = [];
   subjects.forEach((gs, i) => {
-    for (const g of gs) if (g.scale === scale && g.n != null) events.push({ date: dayOf(g.date), subject: i, n: g.n });
+    if (weights && !weightedItems(gs, weights)) return;
+    for (const g of gs) {
+      if (g.scale !== scale || g.n == null || (weights && !g.isWeighted)) continue;
+      events.push({ date: dayOf(g.date), subject: i, n: g.n, w: weights ? weights.get(g.id)! : 1 });
+    }
   });
   events.sort((a, b) => a.date.localeCompare(b.date));
-  const sums = new Map<number, { sum: number; n: number }>();
+  const sums = new Map<number, { sum: number; w: number }>();
   const out: TrendPoint[] = [];
   events.forEach((e, i) => {
-    const s = sums.get(e.subject) ?? { sum: 0, n: 0 };
-    s.sum += e.n;
-    s.n++;
+    const s = sums.get(e.subject) ?? { sum: 0, w: 0 };
+    s.sum += e.n * e.w;
+    s.w += e.w;
     sums.set(e.subject, s);
-    if (events[i + 1]?.date !== e.date) out.push({ date: e.date, value: mean([...sums.values()].map((v) => v.sum / v.n))! });
+    if (events[i + 1]?.date !== e.date) out.push({ date: e.date, value: mean([...sums.values()].map((v) => v.sum / v.w))! });
   });
   return out;
 }

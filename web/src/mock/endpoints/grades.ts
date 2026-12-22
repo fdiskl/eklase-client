@@ -36,11 +36,9 @@ function journalReport(ctx: Ctx, s: Subject, from: Date, to: Date) {
   const grades = entries.map(gradeOf).filter(Boolean);
   const nums = grades.map((g) => numeric(g.value)).filter((x): x is number => x != null);
   const pcts = grades.map((g) => percent(g.value)).filter((x): x is number => x != null);
-  const weighted = grades.filter((g) => g.isWeighted);
-  const wEntries = entries.filter((e) => e.evaluation?.isWeighted && e.weight);
-  const wVals = wEntries.map((e) => [numeric(e.evaluation.value) ?? (percent(e.evaluation.value) ?? 0) / 10, e.weight!] as const);
+  const wEntries = entries.filter((e) => e.evaluation?.isWeighted && e.weight && numeric(e.evaluation.value) != null);
+  const wVals = wEntries.map((e) => [numeric(e.evaluation.value)!, e.weight!] as const);
   const wSum = wVals.reduce((a, [, w]) => a + w, 0);
-  void weighted;
   const absent = entries.filter((e) => e.absent);
   const attendable = entries.length;
   const nonAtt = (e: Entry) => ({ id: e.evaluation.id, disciplineName: s.name, disciplineType: "MandatoryContent", value: "n", type: e.absent });
@@ -142,8 +140,12 @@ export const routes: Route[] = [
     const cn = (v: number) => ({ value: Number(v.toFixed(2)), stringValue: lv(v) });
     const entry = (type: string, pick: (e: Entry) => number | null, lo: number, hi: number) => {
       const per = SUBJECTS.map((s) => {
-        const xs = subjectEntries(ctx, s, from, to).map(pick).filter((x): x is number => x != null);
-        return xs.length ? { s, own: mean(xs), cls: Math.max(lo, Math.min(hi, mean(xs) + (r.next() - 0.5) * (hi - lo) / 6)) } : null;
+        const xs = subjectEntries(ctx, s, from, to).flatMap((e) => {
+          const v = pick(e);
+          return v == null ? [] : [{ v, w: type === "Weighted" ? e.weight! : 1 }];
+        });
+        const own = xs.reduce((a, x) => a + x.v * x.w, 0) / xs.reduce((a, x) => a + x.w, 0);
+        return xs.length ? { s, own, cls: Math.max(lo, Math.min(hi, own + (r.next() - 0.5) * (hi - lo) / 6)) } : null;
       }).filter((x): x is NonNullable<typeof x> => !!x);
       if (!per.length) return null;
       const mates = (own: number) => Array.from({ length: 23 }, () => ({ evaluation: cn(Math.max(lo, Math.min(hi, own + (r.next() - 0.5) * (hi - lo) / 3))), isCurrentStudent: false }));
@@ -165,7 +167,7 @@ export const routes: Route[] = [
     return [
       entry("Numeric", (e) => numeric(e.evaluation?.value ?? ""), 3, 10),
       entry("Percent", (e) => percent(e.evaluation?.value ?? ""), 10, 100),
-      entry("Weighted", (e) => (e.evaluation?.isWeighted && e.weight ? numeric(e.evaluation.value) ?? (percent(e.evaluation.value) ?? 0) / 10 : null), 3, 10),
+      entry("Weighted", (e) => (e.evaluation?.isWeighted && e.weight ? numeric(e.evaluation.value) : null), 3, 10),
     ].filter(Boolean);
   }],
 
