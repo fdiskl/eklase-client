@@ -7,17 +7,16 @@ import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { login } from "../lib/api";
 import { inTelegram } from "../lib/telegram";
-import { useMedia } from "../lib/useMedia";
 import { APP_NAME, BrandMark } from "./Shell";
 
-// Only desktop browsers download the landing page. main.tsx starts the download at startup (preloadLanding), while
-// /user is checked, so a signed-out reload doesn't show the bare form first and then swap in the landing page.
+// Browsers get the landing page with the form in it; Telegram opens straight to the form and never downloads the rest.
+// main.tsx starts the download at startup (preloadLanding), while /user is checked, so a signed-out reload doesn't show
+// the bare form first and then swap in the landing page.
 let landing: ReturnType<typeof importLanding> | null = null;
 const importLanding = () => import("./Landing");
 const loadLanding = () => (landing ??= importLanding());
 const Landing = lazy(loadLanding);
-const wantsLanding = () => matchMedia("(min-width: 900px)").matches && !inTelegram();
-export const preloadLanding = () => void (wantsLanding() && loadLanding());
+export const preloadLanding = () => void (!inTelegram() && loadLanding());
 
 /** Squared exercise-book paper behind the form. */
 export const PAPER = { backgroundImage: "linear-gradient(var(--rule) 1px, transparent 1px), linear-gradient(90deg, var(--rule) 1px, transparent 1px)", backgroundSize: "var(--grid-size) var(--grid-size)" };
@@ -26,14 +25,12 @@ export const PAPER = { backgroundImage: "linear-gradient(var(--rule) 1px, transp
 export const LOGIN_FIELD = "login-user";
 
 export function Login() {
-  // Desktop browsers get the landing page with the form in it; phones and Telegram open straight to the form.
-  const wide = useMedia("(min-width: 900px)") && !inTelegram();
-  const alone = (
-    <div className="flex min-h-dvh flex-col items-center justify-center px-4 py-8" style={PAPER}>
-      <LoginCard />
-    </div>
-  );
-  if (!wide) return alone;
+  if (inTelegram())
+    return (
+      <div className="flex min-h-dvh flex-col items-center justify-center px-4 py-8" style={PAPER}>
+        <LoginCard />
+      </div>
+    );
   return (
     // Still downloading (a slow network): the bare page, never the form that would then be swapped out.
     <Suspense fallback={<div className="min-h-dvh bg-background" />}>

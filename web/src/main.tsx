@@ -34,7 +34,7 @@ await initTelegram();
 
 // Download this page's code while App checks the session (/user), instead of after it.
 void preloadChunk(location.pathname);
-// On desktop, also the landing page shown when signed out (small; saves a flash of the bare form).
+// Also the landing page shown when signed out (small; saves a flash of the bare form).
 preloadLanding();
 
 createRoot(document.getElementById("root")!).render(

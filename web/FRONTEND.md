@@ -23,10 +23,13 @@ API reference: `../docs/API.md`. Sample responses (personal data, git-ignored) l
 - `src/ui/` — shared components: `Grade`, `Page`/`Section`, `Ruled`/`Row`, `Rich`/`Attachments`,
   `Loading`/`Empty`/`ErrorState`/`Query`, `Modal`, `Segmented`/`Button`/`Mark`/`Tag`/`Chevron`.
 - `src/app/` — shell, nav, login, routes. `src/features/<name>/index.tsx` default-exports each page.
-- `src/app/Landing.tsx` — signed out on a desktop browser (≥900px, not Telegram), Login shows this landing page (lazy
-  chunk, preloaded from main.tsx so the bare form never flashes first) with the form in its hero; phones and Telegram get the form alone. Its theme picker calls `setAppearance` (the
-  choice is kept and syncs after login); its board copies the Today `PRESETS` (keep in step); number keys light up the
-  matching `NAV` row. Update it when a section gains something worth telling.
+- `src/app/Landing.tsx` — signed out in a browser, phones included, Login shows this landing page (lazy
+  chunk, preloaded from main.tsx so the bare form never flashes first); Telegram gets the form alone. It is
+  drawn as an exercise book: a cover in the theme's accent (`.cover` in `Landing.module.css`; dark themes get a deep
+  mix) with the form as its label, and a back cover. `LandingDemo.tsx` is the app window in the hero: four `NAV` pages
+  with invented data, switched by click or by their number keys; below 900px (`PHONE`) it is the app's phone layout. The grade calculator uses `grades/stats.ts`, the theme
+  shelf calls `setAppearance` (the choice is kept and syncs after login), and the board copies the Today `PRESETS`
+  (keep in step). Update it when a section gains something worth telling.
 - Routes are `/`, `/diary/*`, `/grades/*`, `/tests/*`, `/attendance/*`, `/mail/*`, `/profile/*`, so a feature may use
   nested `<Routes>` or search params for sub-views (keep URLs shareable: selected week, message id, subject).
 
@@ -86,7 +89,8 @@ carry the colour and everything else stays quiet.
   `--desk` colour (derived per theme in `tokens()`; darker than bg in both modes), which the nav rail sits on; the
   current rail item is a piece of that sheet. Phones get a floating tab bar (`--tabbar-h` + `--tabbar-gap`), the
   current tab's icon in a pill. Content inside the sheet keeps using `bg-background`.
-- Motion only in response to the user. Mobile first (390px), desktop ≥900px with left rail. Touch targets ≥ 44px on touch.
+- Motion only in response to the user (the landing page is the exception: it has entrances on load and on scroll, all
+  in the last part of `Landing.module.css`, none with reduced motion). Mobile first (390px), desktop ≥900px with left rail. Touch targets ≥ 44px on touch.
 - Copy is Latvian, plain and specific.
 
 ## Telegram Mini App
