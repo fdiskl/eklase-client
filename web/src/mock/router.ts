@@ -1,5 +1,6 @@
 // Tiny router for the mocked /api/* surface. Handlers return JSON values, or one of the response helpers below.
 import { ctxFor, type Ctx } from "./model/profiles";
+import { isSignedOut } from "./role";
 
 export interface Req {
   method: string;
@@ -16,7 +17,7 @@ export class FileRes {
   constructor(public bytes: Uint8Array, public name: string, public type: string) {}
 }
 export class ErrRes {
-  constructor(public status: number, public message: string, public type?: string) {}
+  constructor(public status: number, public message: string, public type?: string, public code?: string) {}
 }
 
 export type Handler = (req: Req, m: RegExpExecArray) => unknown;
@@ -40,7 +41,12 @@ export async function dispatch(routes: Route[], input: Request | { url: string; 
   if (raw instanceof FormData) form = raw;
   else if (typeof raw === "string" && raw) body = JSON.parse(raw);
   else if (input instanceof Request && method !== "GET") body = await input.json().catch(() => null);
-  const req: Req = { method, path, q: url.searchParams, headers, body, form, ctx: ctxFor(headers) };
+  const ctx = ctxFor(headers);
+  if (path !== full) {
+    if (isSignedOut()) return out(new ErrRes(401, "An unexpected error occurred.", "SecurityError"));
+    if (!ctx && !path.startsWith("/user/profiles/")) return out(new ErrRes(403, "An unexpected error occurred.", "SecurityError", "ProfileNotAvailable"));
+  }
+  const req: Req = { method, path, q: url.searchParams, headers, body, form, ctx: ctx! };
 
   for (const [m, re, h] of routes) {
     if (m !== method) continue;
@@ -60,7 +66,7 @@ function out(v: unknown): Out {
       headers: { "Content-Type": v.type, "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(v.name)}` },
     };
   }
-  if (v instanceof ErrRes) return { status: v.status, body: JSON.stringify({ message: v.message, type: v.type }), headers: { "Content-Type": "application/json" } };
+  if (v instanceof ErrRes) return { status: v.status, body: JSON.stringify({ message: v.message, type: v.type, code: v.code }), headers: { "Content-Type": "application/json" } };
   if (v === null || v === undefined) return { status: 200, body: "", headers: {} };
   return { status: 200, body: JSON.stringify(v), headers: { "Content-Type": "application/json" } };
 }

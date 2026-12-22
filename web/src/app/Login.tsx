@@ -59,7 +59,7 @@ function LoginCard({ inLanding }: { inLanding?: boolean }) {
     setBusy(true);
     setError("");
     try {
-      await login(username.trim(), password);
+      if (await login(username.trim(), password)) return;
       await qc.resetQueries();
     } catch (err) {
       setError((err as Error).message);

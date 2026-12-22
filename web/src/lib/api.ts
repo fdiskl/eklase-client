@@ -1,3 +1,4 @@
+import { closeAccount, currentAccount, idFromUsername, openAccount } from "./account";
 import { forgetCache } from "./persist";
 import { canDownloadFiles, embedHeaders, telegramDownload } from "./telegram";
 
@@ -59,16 +60,20 @@ export interface ProfileIdentity {
 
 const PROFILE_KEY = "ek.profile";
 
-export function getProfile(): ProfileIdentity | null {
+// Read once: each tab keeps its own child or year. If tabs shared it, switching child in one would make the other ask (or
+// apply for an absence) for a child it isn't showing. A new tab opens with the last one picked.
+let profile: ProfileIdentity | null = (() => {
   try {
     return JSON.parse(localStorage.getItem(PROFILE_KEY) ?? "null");
   } catch {
     return null;
   }
-}
+})();
+export const getProfile = () => profile;
 
 /** Select a profile (e.g. a previous study year). Pass null to return to the current one. */
 export function setProfile(p: ProfileIdentity | null) {
+  profile = p;
   if (p) localStorage.setItem(PROFILE_KEY, JSON.stringify(p));
   else localStorage.removeItem(PROFILE_KEY);
 }
@@ -128,8 +133,9 @@ async function send(path: string, params?: Params, init?: RequestInit): Promise<
     } catch {
       /* not JSON */
     }
-    // The stored profile is gone (e.g. a school was removed): forget it so the next request uses the default.
-    if (body.type === "ProfileNotAvailable" && getProfile()) {
+    // The stored profile is gone (e.g. a school was removed): forget it so the next request uses the default (a parent
+    // is asked to choose a child).
+    if ([body.code, body.type].includes("ProfileNotAvailable") && getProfile()) {
       setProfile(null);
       location.reload();
     }
@@ -148,22 +154,22 @@ export async function appGet<T>(path: string, params: Record<string, string> = {
   }
 }
 
-/** GET JSON. Empty bodies and literal `null` come back as null. */
-export async function ek<T>(path: string, params?: Params): Promise<T> {
-  const res = await request(path, params);
+/** GET JSON. Empty bodies and literal `null` come back as null. `headers` go over the selected profile's. */
+export async function ek<T>(path: string, params?: Params, headers?: Record<string, string>): Promise<T> {
+  const res = await request(path, params, headers && { headers });
   const text = await res.text();
   return (text ? JSON.parse(text) : null) as T;
 }
 
 /**
- * POST or PUT JSON. The proxy only lets a few mail paths through (functions/api/ek). Never retried: after a network
- * error, a timeout or a 5xx it's unknown whether E-klase acted on the request (see `isUncertain`).
+ * Write JSON (`undefined`: no body). The proxy only lets a few paths through (functions/api/ek). Never retried: after a
+ * network error, a timeout or a 5xx it's unknown whether E-klase acted on the request (see `isUncertain`).
  */
-export async function ekWrite<T>(method: "POST" | "PUT" | "PATCH", path: string, body: unknown, headers?: Record<string, string>): Promise<T | null> {
+export async function ekWrite<T>(method: "POST" | "PUT" | "PATCH" | "DELETE", path: string, body: unknown, headers?: Record<string, string>): Promise<T | null> {
   const res = await request(path, {}, {
     method,
-    headers: { "Content-Type": "application/json", ...headers },
-    body: JSON.stringify(body),
+    headers: { ...(body !== undefined && { "Content-Type": "application/json" }), ...headers },
+    body: body === undefined ? undefined : JSON.stringify(body),
     signal: AbortSignal.timeout(45_000),
   });
   // A 2xx means it worked, even if the body isn't JSON.
@@ -255,7 +261,8 @@ export const downloadAttachment = (a: { id: string; name: string }) => download(
 
 // ---- Auth ----
 
-export async function login(username: string, password: string) {
+/** Returns true if the page is reloading to open another account than the one last used here. */
+export async function login(username: string, password: string): Promise<boolean> {
   const res = await fetch("/api/login", {
     method: "POST",
     headers: { "Content-Type": "application/json", ...embedHeaders() },
@@ -265,10 +272,20 @@ export async function login(username: string, password: string) {
     const body = (await res.json().catch(() => ({}))) as { error?: string };
     throw new Error(res.status === 401 ? "Nepareizs lietotājvārds vai parole." : (body.error ?? "Neizdevās pieslēgties."));
   }
+  const { account } = (await res.json().catch(() => ({}))) as { account?: string | null };
+  const id = account ?? (await idFromUsername(username));
+  if (id === currentAccount()) return false;
+  // The chosen child or year and the cached answers are the previous account's.
+  setProfile(null);
+  await forgetCache();
+  return openAccount(id);
 }
 
+/** Ends with a page load, so nothing of this account stays in memory. Throws (still signed in) if the server can't be reached. */
 export async function logout() {
   setProfile(null);
   await forgetCache();
-  await fetch("/api/logout", { method: "POST", headers: embedHeaders() });
+  const res = await fetch("/api/logout", { method: "POST", headers: embedHeaders() });
+  if (!res.ok) throw new Error("Logout failed");
+  closeAccount();
 }

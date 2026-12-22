@@ -4,7 +4,8 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { bells, lessonNow, useBellSource, type BellSchedule, type BellSource } from "../../lib/local";
+import { lessonNow, setBells, useBellSource, type BellSchedule, type BellSource } from "../../lib/local";
+import { said } from "../../lib/children";
 import { Modal } from "../../ui/Modal";
 import { SettingRow } from "./Settings";
 
@@ -75,7 +76,7 @@ function BellsModal({ inUse, source, auto, onClose }: { inUse: BellSchedule; sou
   /** Any edit makes the schedule the user's own; clearing every row goes back to automatic. */
   const update = (next: Draft) => {
     setDraft(next);
-    if (!Object.keys(problems(next)).length) bells.set(next);
+    if (!Object.keys(problems(next)).length) setBells(next);
   };
   const change = (n: number, i: 0 | 1, v: string) => {
     const row: [string, string] = [...(draft[n] ?? ["", ""])];
@@ -89,7 +90,7 @@ function BellsModal({ inUse, source, auto, onClose }: { inUse: BellSchedule; sou
     setUndo(draft);
     setBefore(null);
     setDraft(auto);
-    bells.set({});
+    setBells({});
   };
 
   // After a start time moves, offer to move that lesson's end and all later lessons with it.
@@ -107,8 +108,8 @@ function BellsModal({ inUse, source, auto, onClose }: { inUse: BellSchedule; sou
         source === "eklase"
           ? "Laiki ņemti no E-klases. Ja tie nesakrīt ar skolas zvaniem, izlabo tos šeit."
           : source === "default"
-            ? "Tava skola E-klasē zvanu laikus nav ierakstījusi, tāpēc lieto parasto grafiku: stunda 40 minūtes, starpbrīdis 10 minūtes. Ja zvani ir citādi, izlabo tos šeit."
-            : "Šie ir tavi zvanu laiki. Tie glabājas šajā ierīcē."
+            ? "Skola E-klasē zvanu laikus nav ierakstījusi, tāpēc lieto parasto grafiku: stunda 40 minūtes, starpbrīdis 10 minūtes. Ja zvani ir citādi, izlabo tos šeit."
+            : said("Šie ir tavi zvanu laiki.", "Šos zvanu laikus šim bērnam ievadīji tu.") + " Tie glabājas šajā ierīcē."
       }
       size="sm"
       footer={

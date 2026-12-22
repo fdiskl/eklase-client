@@ -1,3 +1,4 @@
+import { said } from "../../lib/children";
 import { fmtWeight, parseWeight } from "../../lib/weights";
 import { cn } from "@/lib/utils";
 import { fmtNum, fullDate, num, time } from "../../lib/format";
@@ -153,7 +154,7 @@ function Results({ d }: { d: EvaluationDetail }) {
             )}
             {stats.studentPlace > 0 && (
               <>
-                Tu esi <b className="tabular-nums">{stats.studentPlace}.</b> vietā no {stats.chartItems.length}.
+                {said("Tu esi", "Bērns ir")} <b className="tabular-nums">{stats.studentPlace}.</b> vietā no {stats.chartItems.length}.
               </>
             )}
           </p>

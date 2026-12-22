@@ -1,10 +1,10 @@
 // /journals, /journal-reports, /evaluations/summary, /evaluations/{id}, /evaluation-ratings, /test-reports/{id}
-import type { Ctx } from "../model/profiles";
-import { dayOf, daysBetween, subjectEntries, type Entry } from "../model/schedule";
-import { SUBJECTS, teacherName, type Subject } from "../model/subjects";
+import { subjectsOf, type Ctx } from "../model/profiles";
+import { dayOf, dayOfId, daysBetween, subjectEntries, type Entry } from "../model/schedule";
+import { teacherName, type Subject } from "../model/subjects";
 import { ErrRes, type Route } from "../router";
 import { rng, type Rng } from "../rand";
-import { addDays, fromDayNumber, parse, stamp, stampAt, today } from "../time";
+import { addDays, parse, stamp, stampAt, today } from "../time";
 
 const lv = (n: number, digits = 2) => n.toFixed(digits).replace(".", ",");
 const isPct = (v: string) => v.endsWith("%");
@@ -74,11 +74,8 @@ function journalReport(ctx: Ctx, s: Subject, from: Date, to: Date) {
 
 /** Find the entry behind an evaluation id (ids encode day number and lesson number, see model/schedule). */
 function entryById(ctx: Ctx, id: number): Entry | undefined {
-  const rest = id - 1_000_000_000;
-  if (rest < 0) return undefined;
-  const date = fromDayNumber(Math.floor(rest / 100));
-  // dayNumber is stored modulo 100000, which is still far above today's value, so this is exact.
-  return dayOf(ctx, date).entries.find((e) => e.evaluation?.id === id);
+  if (id < 1_000_000_000) return undefined;
+  return dayOf(ctx, dayOfId(id)).entries.find((e) => e.evaluation?.id === id);
 }
 
 function classScores(r: Rng, own: number | null, mean_: number) {
@@ -88,13 +85,13 @@ function classScores(r: Rng, own: number | null, mean_: number) {
 }
 
 export const routes: Route[] = [
-  ["GET", /^\/journals$/, ({ ctx }) => SUBJECTS.map((s) => ({
+  ["GET", /^\/journals$/, ({ ctx }) => subjectsOf(ctx).map((s) => ({
     journalId: { classId: ctx.profile.classId, disciplineId: s.disciplineId, groupIndex: 1, joinedGroupId: 0 },
     name: s.name, journalTeachers: [{ firstName: s.teacher.first, lastName: s.teacher.last }],
   }))],
 
   ["GET", /^\/journal-reports$/, ({ q, ctx }) => {
-    const s = SUBJECTS.find((x) => x.disciplineId === Number(q.get("disciplineId")));
+    const s = subjectsOf(ctx).find((x) => x.disciplineId === Number(q.get("disciplineId")));
     if (!s) return new ErrRes(404, "Journal not found", "NotFound");
     return journalReport(ctx, s, parse(q.get("from") ?? stamp(ctx.year.start)), parse(q.get("to") ?? stamp(today())));
   }],
@@ -139,7 +136,7 @@ export const routes: Route[] = [
     const r = rng("ratings", ctx.key);
     const cn = (v: number) => ({ value: Number(v.toFixed(2)), stringValue: lv(v) });
     const entry = (type: string, pick: (e: Entry) => number | null, lo: number, hi: number) => {
-      const per = SUBJECTS.map((s) => {
+      const per = subjectsOf(ctx).map((s) => {
         const xs = subjectEntries(ctx, s, from, to).flatMap((e) => {
           const v = pick(e);
           return v == null ? [] : [{ v, w: type === "Weighted" ? e.weight! : 1 }];

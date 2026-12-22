@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { said } from "../../lib/children";
 import { dayMonthShort, plural, weekdayShort } from "../../lib/format";
 import { fmtWeight, useWeights } from "../../lib/weights";
 import { Grade, WeightBadge } from "../../ui/Grade";
@@ -41,7 +42,7 @@ export function SubjectModal() {
       ) : journals.isError ? (
         <ErrorState error={journals.error} retry={() => journals.refetch()} />
       ) : !journal ? (
-        <Empty title="Šāda priekšmeta tavā žurnālu sarakstā nav." hint="Varbūt saite ir no cita mācību gada." />
+        <Empty title={said("Šāda priekšmeta tavā žurnālu sarakstā nav.", "Šāda priekšmeta šī bērna žurnālu sarakstā nav.")} hint="Varbūt saite ir no cita mācību gada." />
       ) : (
         <Body key={id} journal={journal} />
       )}

@@ -1,3 +1,4 @@
+import { said } from "../../lib/children";
 import { fmtWeight, parseWeight } from "../../lib/weights";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -191,7 +192,7 @@ function Detail({ d }: { d: EvaluationDetail }) {
                 <tr key={x.evaluationValue} className={x.isCurrentUserEvaluation ? s.mineRow : undefined}>
                   <td>
                     {x.evaluationValue}
-                    {x.isCurrentUserEvaluation && <Tag>tava</Tag>}
+                    {x.isCurrentUserEvaluation && <Tag>{said("tava", "bērna")}</Tag>}
                   </td>
                   <td className={s.numCol}>{x.points}</td>
                   <td className={s.numCol}>{x.percent}</td>

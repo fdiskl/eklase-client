@@ -36,19 +36,35 @@ interface Snapshot {
   grades: Record<string, { s: string; v: string; at: string }>;
 }
 interface State {
-  /** Whose diary this is; another profile starts over. */
+  /** Whose diary this is. */
   who: string;
   weeks: Record<string, Snapshot>;
   log: Change[];
+  /** The same for a parent's other children, most recent last. */
+  rest?: Record<string, Pick<State, "weeks" | "log">>;
 }
 
 const EMPTY: State = { who: "", weeks: {}, log: [] };
 const KEEP_DAYS = 14;
 const KEEP_LOG = 60;
+const KEEP_OTHERS = 5;
 
 const state = store<State>("ek.changes", EMPTY);
 export const useChanges = () => state.use().log;
 export const clearChanges = () => state.set({ ...state.get(), log: [] });
+/** The stored state for `who`, setting the previous one aside. */
+function stateOf(who: string): State {
+  const { rest = {}, ...cur } = state.get();
+  if (cur.who === who) return state.get();
+  const { [who]: mine, ...others } = rest;
+  if (cur.who) {
+    delete others[cur.who];
+    others[cur.who] = { weeks: cur.weeks, log: cur.log };
+  }
+  return { who, weeks: mine?.weeks ?? {}, log: mine?.log ?? [], rest: Object.fromEntries(Object.entries(others).slice(-KEEP_OTHERS)) };
+}
+/** Another child or year is on screen: show its log from now on. */
+export const openChanges = (who: string) => state.set(stateOf(who));
 /** Logout or an expired session. */
 export const forgetChanges = () => {
   if (state.get() !== EMPTY) state.set(EMPTY);
@@ -121,7 +137,7 @@ export function diff(a: Snapshot, b: Snapshot, today: string): Change[] {
 
 /** Compare freshly loaded weeks (by their Monday) with what was seen before, and remember them. */
 export function recordWeeks(who: string, weeks: { monday: string; days: DiaryDay[]; t: number }[], now = new Date()) {
-  const cur = state.get().who === who ? state.get() : { ...EMPTY, who };
+  const cur = stateOf(who);
   const next = { ...cur.weeks };
   const found: Change[] = [];
   let changed = false;
@@ -137,5 +153,5 @@ export function recordWeeks(who: string, weeks: { monday: string; days: DiaryDay
   const oldest = isoDate(new Date(now.getTime() - 21 * 86_400_000));
   for (const k of Object.keys(next)) if (k < oldest) delete next[k];
   const since = now.getTime() - KEEP_DAYS * 86_400_000;
-  state.set({ who, weeks: next, log: [...found, ...cur.log].filter((c) => c.at >= since).slice(0, KEEP_LOG) });
+  state.set({ ...cur, weeks: next, log: [...found, ...cur.log].filter((c) => c.at >= since).slice(0, KEEP_LOG) });
 }

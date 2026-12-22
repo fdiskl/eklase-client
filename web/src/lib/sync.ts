@@ -4,6 +4,7 @@
 // the last local change is kept in `ek.syncTimes`. Pulls happen at login, when the app comes back to the foreground and
 // every minute while it's visible; pending uploads are flushed when it's hidden. Failures are silent: the next change,
 // pull or login retries.
+import { checkAccount, currentAccount, keyFor, ownKey } from "./account";
 import { adopt, mergeRemote, onLocalWrite, syncedKeys } from "./store";
 import { applyAppearance } from "./theme";
 import { embedHeaders } from "./telegram";
@@ -11,12 +12,12 @@ import { embedHeaders } from "./telegram";
 const TIMES = "ek.syncTimes";
 const times = (): Record<string, number> => {
   try {
-    return JSON.parse(localStorage.getItem(TIMES) ?? "{}");
+    return JSON.parse(localStorage.getItem(keyFor(TIMES)) ?? "{}");
   } catch {
     return {};
   }
 };
-const setTime = (key: string, t: number) => localStorage.setItem(TIMES, JSON.stringify({ ...times(), [key]: t }));
+const setTime = (key: string, t: number) => localStorage.setItem(keyFor(TIMES), JSON.stringify({ ...times(), [key]: t }));
 
 let enabled = false; // only while logged in
 /** Uploads waiting for the user to pause typing, by key. */
@@ -26,7 +27,8 @@ async function push(key: string, v: string, t: number, keepalive = false) {
   await fetch("/api/prefs", {
     method: "PUT",
     headers: { "Content-Type": "application/json", ...embedHeaders() },
-    body: JSON.stringify({ key, v, t }),
+    // The server refuses it if the cookie is another account's by now.
+    body: JSON.stringify({ key, v, t, account: currentAccount() }),
     keepalive,
   }).catch(() => {});
 }
@@ -63,11 +65,12 @@ async function pull() {
   try {
     const res = await fetch("/api/prefs", { headers: embedHeaders() });
     if (!res.ok) return; // not configured, or no account cookie yet (log in again)
-    remote = ((await res.json()) as { prefs: typeof remote }).prefs;
+    const body = (await res.json()) as { account: string; prefs: typeof remote };
+    if (!enabled || checkAccount(body.account, body.prefs)) return;
+    remote = body.prefs;
   } catch {
     return;
   }
-  if (!enabled) return;
   const local = times();
   let changed = false;
   for (const key of syncedKeys()) {
@@ -85,7 +88,7 @@ async function pull() {
       setTime(key, r.t);
       changed = true;
     } else if (lt > (r?.t ?? 0) && !pending.has(key)) {
-      const raw = localStorage.getItem(key);
+      const raw = localStorage.getItem(keyFor(key));
       if (raw) void push(key, raw, lt);
     }
   }
@@ -110,9 +113,10 @@ const onOnline = () => void syncNow();
 const onPageHide = () => flush();
 /** Another tab changed a synced store: show its value here too (that tab uploads it). */
 const onStorage = (e: StorageEvent) => {
-  if (e.key && e.newValue !== null && syncedKeys().includes(e.key)) {
-    adopt(e.key, e.newValue);
-    if (e.key === "ek.appearance") applyAppearance();
+  const key = e.key && ownKey(e.key);
+  if (key && e.newValue !== null && syncedKeys().includes(key)) {
+    adopt(key, e.newValue);
+    if (key === "ek.appearance") applyAppearance();
   }
 };
 

@@ -1,17 +1,30 @@
 // Pinned school links (shown at the top of Profile, synced to the account) and "add to the main page", which
 // appends the link to a links block on the Today board.
+import { childScope } from "../../lib/children";
 import { store } from "../../lib/store";
 import { getLayout, newBlock, setLayout } from "../today/layout/store";
 import type { Link } from "./types";
 
-const pins = store<Pick<Link, "name" | "url">[]>("ek.pinnedLinks", [], { sync: true });
+type Pin = Pick<Link, "name" | "url">;
+const pins = store<Pin[]>("ek.pinnedLinks", [], { sync: true });
+/** A parent's: one list per child, whose schools have different links. */
+const childPins = store<Record<string, Pin[]>>("ek.pinnedLinksByChild", {});
+const NONE: Pin[] = [];
 
-export const usePinned = pins.use;
+export function usePinned(): Pin[] {
+  const own = pins.use();
+  const byChild = childPins.use();
+  const child = childScope();
+  return child ? (byChild[child] ?? NONE) : own;
+}
 export const isPinned = (list: { url: string }[], x: { url: string }) => list.some((p) => p.url === x.url);
 
 export function togglePin(x: Link) {
-  const cur = pins.get();
-  pins.set(isPinned(cur, x) ? cur.filter((p) => p.url !== x.url) : [...cur, { name: x.name.trim(), url: x.url }]);
+  const child = childScope();
+  const cur = child ? (childPins.get()[child] ?? NONE) : pins.get();
+  const next = isPinned(cur, x) ? cur.filter((p) => p.url !== x.url) : [...cur, { name: x.name.trim(), url: x.url }];
+  if (child) childPins.set({ ...childPins.get(), [child]: next });
+  else pins.set(next);
 }
 
 const line = (x: Pick<Link, "name" | "url">) => `${x.name.trim().replace(/[|\n]/g, " ")} | ${x.url}`;

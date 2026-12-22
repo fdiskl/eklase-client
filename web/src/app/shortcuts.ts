@@ -86,26 +86,31 @@ export const keyLabels = (combo: string) => combo.split("+").map((k) => NAMES[k]
 
 const handlers = new Map<string, Set<() => void>>();
 
-/** Typing somewhere, or a dialog is open: shortcuts stay out of the way. */
-function ignored(e: KeyboardEvent) {
-  if (e.defaultPrevented || e.isComposing || e.repeat) return true;
-  const t = e.target as HTMLElement | null;
-  if (t?.closest?.("input, textarea, select, [contenteditable=''], [contenteditable='true']")) return true;
-  return !!document.querySelector('[role="dialog"], [role="alertdialog"]');
-}
+/** Ctrl/⌘ keys that edit text: a field keeps them even when an action is bound to one. */
+const EDITING = new Set([..."acvxyzbiu"]);
+
+const isTyping = (e: KeyboardEvent) => !!(e.target as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable=''], [contenteditable='true']");
+const dialogOpen = () => !!document.querySelector('[role="dialog"], [role="alertdialog"]');
 
 function onKey(e: KeyboardEvent) {
-  if (ignored(e)) return;
+  if (e.defaultPrevented || e.isComposing) return;
   const combo = comboOf(e);
   if (!combo) return;
   const b = bindings();
   // ⌘ works wherever Ctrl does (⌘K), unless ⌘ itself is bound.
   const action = ACTIONS.find((a) => b[a.id] === combo) ?? ACTIONS.find((a) => combo.startsWith("Meta+") && b[a.id] === combo.replace("Meta+", "Ctrl+"));
-  const set = action && handlers.get(action.id);
-  if (!set?.size) return;
-  e.preventDefault();
+  if (!action) return;
+  const char = e.key.length === 1;
+  const modified = e.ctrlKey || e.metaKey || e.altKey;
+  // In a field, only combos that neither type nor edit text are ours.
+  if (isTyping(e) && !(modified && char && !EDITING.has(e.key.toLowerCase()))) return;
+  const set = handlers.get(action.id);
+  const runs = !!set?.size && !dialogOpen();
+  // A bound key never reaches the browser (Ctrl+K address bar, "/" quick find), even when it does nothing here: held
+  // down, under a dialog, or on another page. Bare arrows, Space etc. still scroll and move focus when unused.
+  if (runs || modified || char) e.preventDefault();
   // The most recently mounted handler wins (e.g. a page over the shell).
-  [...set].at(-1)!();
+  if (runs && !e.repeat) [...set!].at(-1)!();
 }
 
 let listening = false;

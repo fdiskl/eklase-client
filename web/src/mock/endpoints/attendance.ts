@@ -2,19 +2,24 @@
 import type { Ctx } from "../model/profiles";
 import { daysBetween, type Entry } from "../model/schedule";
 import { hash } from "../rand";
-import type { Route } from "../router";
+import { ErrRes, type Route } from "../router";
 import { endOfDayStamp, iso, parse, stamp, stampAt, today } from "../time";
 
-/** A day is justified when it was sickness, or (for single skipped lessons) when the parents excused it. */
-const justified = (ctx: Ctx, e: Entry) => e.absent === "s" || hash(ctx.key, iso(e.date)) % 2 === 0;
+/** Only parents can apply for an absence; the parent demo's routes (./parent) come before this one. */
+export const forbidden = () => new ErrRes(403, "An unexpected error occurred.", "SecurityError");
 
-function range(q: URLSearchParams, ctx: Ctx) {
+/** A day is justified when it was sickness, or (for single skipped lessons) when the parents excused it. */
+export const justified = (ctx: Ctx, e: Entry) => e.absent === "s" || hash(ctx.key, iso(e.date)) % 2 === 0;
+
+export function range(q: URLSearchParams, ctx: Ctx) {
   const from = parse(q.get("datePeriodModel.from") ?? stamp(ctx.year.start));
   const to = parse(q.get("datePeriodModel.to") ?? stamp(today()));
   return daysBetween(ctx, from < ctx.year.start ? ctx.year.start : from, to > today() ? today() : to);
 }
 
 export const routes: Route[] = [
+  ...["GET", "POST", "PUT", "DELETE"].map((m): Route => [m, /^\/non-attendance-applications(\/|$)/, forbidden]),
+
   ["GET", /^\/non-attendances\/statistics$/, ({ q, ctx }) => {
     const days = range(q, ctx);
     const lessons = days.reduce((a, d) => a + d.entries.length, 0);

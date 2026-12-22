@@ -1,11 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect } from "react";
 import { createBrowserRouter, Navigate, RouterProvider, useLocation } from "react-router-dom";
-import { AuthError } from "../lib/api";
+import { AuthError, getProfile } from "../lib/api";
+import { isParentUser, profileKey } from "../lib/children";
 import { forgetCache } from "../lib/persist";
 import { useUser } from "../lib/queries";
 import { stopSync, syncPrefs } from "../lib/sync";
 import { ErrorState, Loading } from "../ui/States";
+import { ChooseChild } from "./ChooseChild";
 import { Login } from "./Login";
 import { startPage } from "./nav";
 import { ROUTES, warmUp } from "./preload";
@@ -57,6 +59,9 @@ export default function App() {
   const user = useUser();
   const qc = useQueryClient();
   const loggedIn = user.isSuccess;
+  // A parent must pick a child first: without one E-klase answers for an old, archived profile.
+  const choosing = isParentUser(user.data) && !getProfile();
+  const shown = user.data && !choosing ? profileKey(user.data) : null;
   const signedOut = user.error instanceof AuthError;
   // No session: drop the stored grades and mail with it (keeping the user entry, which holds this error).
   useEffect(() => {
@@ -66,8 +71,8 @@ export default function App() {
   }, [signedOut, qc]);
   // Logged in (again, or as another profile): fetch this page's data, then warm the rest in the background.
   useEffect(() => {
-    if (loggedIn) void warmUp(qc, window.location.pathname);
-  }, [loggedIn, qc]);
+    if (loggedIn && shown) void warmUp(qc, window.location.pathname);
+  }, [loggedIn, shown, qc]);
   // Settings follow the account: restore newer ones from the server, upload local changes.
   useEffect(() => {
     if (loggedIn) void syncPrefs();
@@ -78,5 +83,6 @@ export default function App() {
     if (user.error instanceof AuthError) return <Login />;
     return <div style={{ maxWidth: 520, margin: "20vh auto", padding: 24 }}><ErrorState error={user.error} retry={() => user.refetch()} /></div>;
   }
+  if (choosing) return <ChooseChild />;
   return <RouterProvider router={router} />;
 }

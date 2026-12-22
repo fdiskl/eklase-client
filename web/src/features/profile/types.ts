@@ -13,7 +13,8 @@ export interface YearProfile {
     personTypeName: string;
     studentDescription?: string;
   };
-  notifications?: { count: number } | null;
+  /** `summary` only for a parent, this year. */
+  notifications?: { count: number; summary?: { mailMessageCount?: number } | null } | null;
 }
 
 /** GET /user/profiles/by-year */

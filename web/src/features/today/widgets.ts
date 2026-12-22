@@ -1,8 +1,9 @@
 // What the user writes into Today's own widgets (notes, to-do lists), by block id. Kept apart from the layout so typing
 // doesn't rewrite the board, and synced to the account with a merge: a note keeps its newest text, a to-do list merges
 // item by item (newest change of each item wins, deletions are kept as tombstones for a while), so lists edited on two
-// devices keep both sets of changes.
+// devices keep both sets of changes. A parent has a separate set for each child.
 import { useCallback } from "react";
+import { childScope } from "../../lib/children";
 import { store } from "../../lib/store";
 
 export interface TodoItem {
@@ -69,7 +70,11 @@ export function mergeWidgets(local: Widgets, remote: Widgets): Widgets {
 
 const widgets = store<Widgets>("ek.widgets", {}, { sync: true, merge: mergeWidgets });
 
-function update(id: string, f: (w: WidgetData) => WidgetData) {
+/** Where a block's contents are kept: the blocks are the same for all of a parent's children, what's in them is not. */
+const slot = (id: string) => (childScope() ? `${childScope()}/${id}` : id);
+
+function update(block: string, f: (w: WidgetData) => WidgetData) {
+  const id = slot(block);
   const all = widgets.get();
   widgets.set({ ...all, [id]: f(all[id] ?? {}) });
 }
@@ -78,7 +83,7 @@ function update(id: string, f: (w: WidgetData) => WidgetData) {
 
 /** A note's text, and a setter. `fallback` is shown until the note is first edited (notes once kept in the layout). */
 export function useNote(id: string, fallback = ""): [string, (text: string) => void] {
-  const note = widgets.use()[id]?.note;
+  const note = widgets.use()[slot(id)]?.note;
   const set = useCallback((text: string) => update(id, (w) => ({ ...w, note: { text: text.slice(0, NOTE_MAX), t: Date.now() } })), [id]);
   return [note ? note.text : fallback, set];
 }
@@ -88,7 +93,7 @@ export function useNote(id: string, fallback = ""): [string, (text: string) => v
 const EMPTY: TodoItem[] = [];
 
 export function useTodos(id: string) {
-  const all = widgets.use()[id]?.todo ?? EMPTY;
+  const all = widgets.use()[slot(id)]?.todo ?? EMPTY;
   const items = all.filter((x) => !x.del);
   const change = (itemId: string, patch: Partial<TodoItem>) =>
     update(id, (w) => ({ ...w, todo: (w.todo ?? []).map((x) => (x.id === itemId ? { ...x, ...patch, t: Date.now() } : x)) }));
@@ -104,7 +109,7 @@ export function useTodos(id: string) {
     /** Put ready-made items in a list, maybe one created just now. Returns how many fitted. */
     addTo(listId: string, xs: { text: string; due?: string; src?: string }[]): number {
       const now = Date.now();
-      const have = (widgets.get()[listId]?.todo ?? []).filter((x) => !x.del).length;
+      const have = (widgets.get()[slot(listId)]?.todo ?? []).filter((x) => !x.del).length;
       const fit = xs.slice(0, Math.max(0, TODO_MAX - have));
       update(listId, (w) => ({ ...w, todo: [...(w.todo ?? []), ...fit.map((x, i) => ({ ...x, text: x.text.slice(0, TODO_TEXT_MAX), id: uid(), done: false, t: now, o: now + i }))] }));
       return fit.length;

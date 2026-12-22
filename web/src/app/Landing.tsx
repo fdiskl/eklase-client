@@ -281,6 +281,7 @@ const MORE: { title: string; text: ReactNode; /** Not for phones. */ wide?: bool
   { title: "Atveras uzreiz", text: "Lapas un dati tiek ielādēti, pirms tos atver, un paliek atmiņā arī pēc pārlādes." },
   { title: "Bez peles", text: "Katrai lapai ir savs taustiņš, nedēļas pāršķir ar bultiņām, un katru taustiņu var mainīt.", wide: true },
   { title: "Pasts un faili", text: "Raksti skolotājiem ar formatējumu un pielikumiem. PDF, Word dokumenti un attēli atveras turpat lietotnē." },
+  { title: "Arī vecākiem", text: "Pārslēdzies starp bērniem ar vienu pieskārienu un piesaki kavējumu turpat lietotnē." },
   { title: "Visās ierīcēs", text: <>Iestatījumi, piezīmes un saraksti seko tavam kontam. Telefonā vari lietot arī Telegramā: <a href={TELEGRAM} target="_blank" rel="noreferrer" className="font-semibold text-primary hover:underline">@eklaseuibot</a>.</> },
 ];
 

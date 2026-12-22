@@ -1,7 +1,8 @@
-// A tiny localStorage-backed store with a React hook. Stores made with `{ sync: true }` are also saved to the
+// A tiny localStorage-backed store with a React hook, kept per account (account.ts). Stores made with `{ sync: true }` are also saved to the
 // user's account (see sync.ts), so they follow them between devices. A synced store with `merge` combines a value from
 // the server with its own instead of being replaced by it (e.g. a to-do list edited on two devices keeps both edits).
 import { useSyncExternalStore } from "react";
+import { keyFor } from "./account";
 
 type Hook = (key: string, raw: string) => void;
 interface Synced {
@@ -23,7 +24,7 @@ export const syncedKeys = () => [...synced.keys()];
 export function store<T>(key: string, initial: T, opts: { sync?: boolean; merge?: (local: T, remote: T) => T } = {}) {
   let value: T = (() => {
     try {
-      const raw = localStorage.getItem(key);
+      const raw = localStorage.getItem(keyFor(key));
       return raw ? (JSON.parse(raw) as T) : initial;
     } catch {
       return initial;
@@ -32,7 +33,7 @@ export function store<T>(key: string, initial: T, opts: { sync?: boolean; merge?
   const listeners = new Set<() => void>();
   const save = (next: T) => {
     value = next;
-    localStorage.setItem(key, JSON.stringify(next));
+    localStorage.setItem(keyFor(key), JSON.stringify(next));
     listeners.forEach((l) => l());
   };
   const parse = (raw: string): T | undefined => {

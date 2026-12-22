@@ -1,4 +1,5 @@
 import { useState, type KeyboardEvent, type PointerEvent } from "react";
+import { said } from "../../lib/children";
 import { dayMonthShort, fmtNum, parseDate } from "../../lib/format";
 import { gradeColor } from "../../ui/Grade";
 import type { GradeEntry } from "./data";
@@ -97,7 +98,7 @@ export function LineChart({ scale, from, to, avg, classAvg, grades, onPick, heig
   const every = (right - pad.l) / Math.max(1, months.length) < 44 ? 2 : 1;
   // Each name sits level with where its line ends; two that would overlap are pushed apart around their midpoint.
   const ends = [
-    ...(last ? [{ name: "tu", v: last.value }] : []),
+    ...(last ? [{ name: said("tu", "bērns"), v: last.value }] : []),
     ...(classAvg != null ? [{ name: "klase", v: classAvg }] : []),
   ]
     .map((e) => ({ ...e, at: y(e.v) }))
@@ -109,7 +110,7 @@ export function LineChart({ scale, from, to, avg, classAvg, grades, onPick, heig
     ends[1].at = mid + GAP / 2;
   }
   const name = kind === "weighted" ? "svērtā vidējā" : kind === "plain" ? "parastā vidējā" : "vidējā";
-  const mine = `Tava ${name}`;
+  const mine = `${said("Tava", "Bērna")} ${name}`;
 
   return (
     <figure>

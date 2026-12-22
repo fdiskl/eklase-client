@@ -1,8 +1,8 @@
-// GET /api/prefs        -> { prefs: { [key]: { v: <json string>, t: <ms> } } }
-// PUT /api/prefs        <- { key, v, t }   (last write wins by `t`; mergeable stores merge on the client first)
+// GET /api/prefs        -> { account, prefs: { [key]: { v: <json string>, t: <ms> } } }
+// PUT /api/prefs        <- { key, v, t, account }   (last write wins by `t`; mergeable stores merge on the client first)
 // Only the keys below can be stored, each capped in size.
 import { getCookie } from "../_eklase";
-import { type PrefsEnv, UID_COOKIE, userId } from "../_prefs";
+import { accountId, type PrefsEnv, UID_COOKIE, userId } from "../_prefs";
 
 // Key -> largest value (chars). Widgets hold the user's notes and to-do lists.
 const KEYS = new Map([
@@ -26,13 +26,16 @@ export const onRequest: PagesFunction<PrefsEnv> = async ({ request, env }) => {
 
   if (request.method === "GET") {
     const { results } = await env.DB.prepare("SELECT key, value, updated_at FROM prefs WHERE user_id = ?").bind(uid).all<{ key: string; value: string; updated_at: number }>();
-    return json({ prefs: Object.fromEntries(results.map((r) => [r.key, { v: r.value, t: r.updated_at }])) });
+    return json({ account: accountId(uid), prefs: Object.fromEntries(results.map((r) => [r.key, { v: r.value, t: r.updated_at }])) });
   }
 
   if (request.method !== "PUT") return json({ error: "Not allowed" }, 405);
   if (request.headers.get("Origin") !== new URL(request.url).origin) return json({ error: "Wrong origin" }, 403);
-  const body = (await request.json().catch(() => null)) as { key?: unknown; v?: unknown; t?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as { key?: unknown; v?: unknown; t?: unknown; account?: unknown } | null;
   if (!body || typeof body.key !== "string" || !KEYS.has(body.key) || typeof body.v !== "string" || body.v.length > KEYS.get(body.key)!) return json({ error: "Bad request" }, 400);
+  // Written by a page still showing another account (someone else has signed in since), or by one from before accounts
+  // were kept apart: it might be anyone's.
+  if (body.account !== accountId(uid)) return json({ error: "Another account is signed in" }, 409);
   try {
     JSON.parse(body.v);
   } catch {

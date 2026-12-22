@@ -10,7 +10,7 @@ import { Loading } from "../../ui/States";
 import type { GradeEntry } from "./data";
 import { Delta } from "./Delta";
 import { fmtAvg } from "./format";
-import { setGoal, useGoals } from "./goals";
+import { setGoal, useGoal } from "./goals";
 import { bestNeeded, isReached, likelyWeight, lowestNeeded, plainItems, valuesOn, weightedItems, weightedMean, type Item } from "./stats";
 
 const GRADES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
@@ -75,8 +75,7 @@ function Body({ mode, known, subject }: { mode: Mode; known: Item[]; /** Null wh
   const items = [...known, ...extra];
   const now = weightedMean(known);
   const next = weightedMean(items);
-  const goals = useGoals();
-  const saved = subject == null ? undefined : goals[subject];
+  const saved = useGoal(subject);
   const goal = target ?? saved ?? firstTarget(now);
   const step = (d: number) => setTarget(Math.min(MAX, Math.max(MIN, goal + d * STEP)));
   const total = items.reduce((a, x) => a + x.w, 0);

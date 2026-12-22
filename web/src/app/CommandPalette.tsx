@@ -1,7 +1,10 @@
 // "Meklēt": one search box over pages, subjects, recent mail, upcoming tests and a few actions. Opened from the shell
 // (Ctrl/Cmd+K, "/", or a button), lazy loaded; its data comes from the queries the pages already use.
 import { useQueryClient } from "@tanstack/react-query";
-import { BellRing, BookCheck, BookOpen, CalendarArrowDown, CalendarArrowUp, ClipboardCheck, Keyboard, Mail, Moon, NotebookText, Search, Sun, SunMoon } from "lucide-react";
+import { isChild, isParentUser, useChildren } from "../lib/children";
+import { useUser } from "../lib/queries";
+import { ChildBadge, useSwitchProfile } from "./ChildMenu";
+import { BellRing, BookCheck, BookOpen, CalendarArrowDown, CalendarArrowUp, CalendarX2, ClipboardCheck, Keyboard, Mail, Moon, NotebookText, Search, Sun, SunMoon } from "lucide-react";
 import { useDeferredValue, useMemo, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -82,6 +85,10 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
     return out;
   }, [indexed, typed]);
 
+  const user = useUser().data;
+  const others = useChildren().children.filter((p) => user && !isChild(p, user));
+  const { go: switchTo } = useSwitchProfile();
+
   const run = (fn: () => void) => () => {
     onClose();
     fn();
@@ -160,7 +167,16 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
             )}
             {long && diary.pending && <p className="px-3 py-3 text-sm text-muted-foreground" role="status">Meklē dienasgrāmatā…</p>}
 
+            {others.length > 0 && (
+              <Group title="Bērni">
+                {others.map((p) =>
+                  item(`child:${p.identity.profileId}-${p.identity.classId}`, `${p.user.firstName} ${p.user.lastName}`, run(() => void switchTo(p.identity)), <ChildBadge first={p.user.firstName} last={p.user.lastName} className="size-6 text-[10px]" />, `bērns pārslēgt ${p.user.schoolName}`, p.user.className),
+                )}
+              </Group>
+            )}
+
             <Group title="Darbības">
+              {user && isParentUser(user) && !user.isArchived && item("act:apply", "Pieteikt kavējumu", go("/attendance?apply=1"), <CalendarX2 aria-hidden />, "slims neierašanās prombūtne attaisnojums")}
               {item("act:week.next", "Nākamā nedēļa", week(1), <CalendarArrowDown aria-hidden />, "dienasgrāmata")}
               {item("act:week.prev", "Iepriekšējā nedēļa", week(-1), <CalendarArrowUp aria-hidden />, "dienasgrāmata")}
               {item("act:week.now", "Šīs nedēļas dienasgrāmata", go("/diary"), <BookOpen aria-hidden />, "šodiena")}

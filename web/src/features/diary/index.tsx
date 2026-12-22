@@ -1,3 +1,4 @@
+import { keyFor } from "../../lib/account";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { ChevronDown } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
@@ -24,7 +25,7 @@ import { store } from "../../lib/local";
 
 /** How the desktop week is laid out (see WeekGrid's `mode`). Remembered on this device; "fit" unless the old
  * expand toggle was left on. */
-const weekMode = store<WeekMode>("ek.diaryMode", localStorage.getItem("ek.diaryExpanded") === "true" ? "full" : "fit");
+const weekMode = store<WeekMode>("ek.diaryMode", localStorage.getItem(keyFor("ek.diaryExpanded")) === "true" ? "full" : "fit");
 
 const MODES: { value: WeekMode; label: string; title: string; action: string }[] = [
   { value: "fit", label: "Vienā ekrānā", title: "Visa nedēļa vienā ekrānā bez ritināšanas", action: "week.fit" },

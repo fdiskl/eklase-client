@@ -3,7 +3,8 @@
 Reverse-engineered documentation of the private JSON API behind the E-klase family web app
 (`https://family.e-klase.lv`, the "Skolēns / Vecāks" app). It was put together from the
 production frontend bundle (`/assets/index-*.js`) and from live **GET-only** calls made with a
-student test account on 2026-12-01 (study year 2026./2027.).
+student account on 2026-12-01 and a parent account on 2026-12-22 (study year 2026./2027.).
+What only comes from the bundle, and was never seen or tried live, is marked as such.
 
 > **Privacy note.** `explore/samples/` holds raw API responses with the student's personal data:
 > names, grades, absences, mail, phone and e-mail. Do **not** commit or publish it.
@@ -12,6 +13,8 @@ student test account on 2026-12-01 (study year 2026./2027.).
 
 * Explorer script: `explore/explore.py`. It logs in, calls every read endpoint and saves the raw
   responses plus `samples/_status.json`.
+* Parent accounts: `explore/explore_parent.py`, the same for every child, into `samples/parent/`. A guard in it refuses
+  anything but GET after the login.
 * Login implementation: `eklase.py` (`login()`, `api()`).
 
 ---
@@ -75,18 +78,26 @@ There is also an unauthenticated discovery helper:
 | Header | Value | Notes |
 |---|---|---|
 | `Authorization` | `Bearer <access_token>` | Required on every call except `/auth-config`. |
-| `x-profile-id` | `identity.profileId` from `/user/profiles/by-year` | Selects the student profile. The web app sends it on almost every request. |
+| `x-profile-id` | `identity.profileId` from `/user/profiles/by-year` | Selects the profile (for a parent: the child and school). The web app sends it on almost every request. |
 | `x-class-id` | `identity.classId` from `/user/profiles/by-year` | Selects the class (and therefore the study year). Always sent together with `x-profile-id`. |
 | `Content-Type` | `application/json` | The axios default. |
 
-**Profile and study-year selection.** Without the two `x-*` headers the server falls back to the
-user's current profile, so `/diary` worked identically with and without them. If you send the
-identity of a **previous study year** (for example `x-class-id` of last year's class), then `/user`,
-`/study-year-periods`, `/evaluations/summary` and the other endpoints answer for that year. In that
-case `/user` returns `class.isCurrent=false`, `isArchived=true` and that year's `studyYearId`.
-Use this to browse history. Parents with several children switch between them the same way.
-The app also calls `POST /user/profiles/switch` when switching (see section 13), but the headers
-alone were enough for reads.
+**Profile and study-year selection.** The two headers alone decide whose data a read returns; observed with
+a parent's children on every endpoint `explore/explore_parent.py` calls, with no `POST /user/profiles/switch` before it. If you send the identity
+of a **previous study year** (for example `x-class-id` of last year's class), then `/user`, `/study-year-periods`,
+`/evaluations/summary` and the other endpoints answer for that year. In that case `/user` returns
+`class.isCurrent=false`, `isArchived=true` and that year's `studyYearId`. Use this to browse history.
+
+**Without the headers** the server falls back to a profile of its own choice:
+
+* Student: the current profile, so `/diary` worked identically with and without them.
+* Parent: **not necessarily a current child**. The account tested got the profile the login itself belongs to, which was
+  archived years ago (a former school of one child): `isArchived: true`, `activeStudyYears: []`, empty diary days for the
+  current week, an empty application list and that profile's old mail. Reads with other headers in between did not
+  change it. So a client must pick a child from `/user/profiles/by-year` (which works without headers) and
+  send its identity on every request.
+
+How the official app switches is in [section 3](#switching-profiles-in-the-official-app).
 
 The web app sends requests with a 15 s timeout (120 s for uploads).
 
@@ -95,8 +106,9 @@ The web app sends requests with a 15 s timeout (120 s for uploads).
 | Status | Body | When |
 |---|---|---|
 | 400 | `{"type":"ValidationError","message":"Atrastas validācijas kļūdas.","validationErrors":[{"property","value","code","message"}]}` | Bad or missing query parameters (e.g. `/journal-reports` without journal id). |
+| 400 | `{"type":"DomainError","code":"NonAttendanceRequestStudyYearEnded","message":"Kavējuma pieteikumu nevar iesniegt par mācību gadu, kas jau ir beidzies."}` | A business rule refused it; the reason is in `code`, and `message` can be shown to the user. |
 | 401 | `{"type":"SecurityError","id":"<guid>","message":"An unexpected error occurred."}` | Missing or expired token. The web app refreshes the token and retries once. |
-| 403 | `{"type":"SecurityError","id":"<guid>","message":"An unexpected error occurred."}` | Feature not available for this profile (student vs parent, school setting, hidden recipients). The frontend also reads `type`/code values such as `FamilyMemberHasNoProfiles`, `AccessTokenRevoked`, `ProfileNotAvailable` and `PremiumSubscriptionRequired`. On the first two it logs the user out. |
+| 403 | `{"type":"SecurityError","id":"<guid>","message":"An unexpected error occurred."}` | Feature not available for this profile (student vs parent, school setting, hidden recipients). The frontend also reads these values of **`code`** (not `type`): `FamilyMemberHasNoProfiles`, `AccessTokenRevoked`, `ProfileNotAvailable` and `PremiumSubscriptionRequired`. On the first two it logs the user out. |
 | 404 | `{"message":"No HTTP resource was found that matches the request URI '...'."}` | Unknown path (ASP.NET Web API). |
 | 405 | `{"message":"The requested resource does not support http method 'GET'."}` | The path exists but does not accept GET (e.g. `/family-members`). |
 | 500 | `{"type":"SystemError","id":"<guid>","message":"An unexpected error occurred."}` | E.g. `/diary` without `from`/`to`. |
@@ -132,7 +144,8 @@ range or returns the whole (current-year) list.
 ### Premium features
 
 `/user.premiumSubscription.isActive` says whether the family has E-klase's paid "Ģimenes komplekts".
-Tested on 2026-12-17 with a free student account (`isActive: false`). These endpoints answer **403**
+It is the same for every child of a parent account (observed active for both, with one `endDate`), so it belongs to the
+family, not to a child. Tested on 2026-12-17 with a free student account (`isActive: false`). These endpoints answer **403**
 with `{"type":"SecurityError","code":"PremiumSubscriptionRequired","message":"Šī funkcija ir pieejama tikai ar Ģimenes komplektu."}`
 (note: the reason is in `code`, not `type`):
 
@@ -162,7 +175,7 @@ Status legend:
 | **not tested** | GET endpoint whose ids were not available (no data) |
 | **write** | From the bundle only, never called |
 
-Counts: **52 read endpoints** (39 work, 4 return 403, 9 could not be exercised for lack of data),
+Counts: **52 read endpoints** (42 work, 2 return 403, 8 could not be exercised for lack of data),
 plus **41 write endpoints** (not tested).
 
 | Area | Method | Path | Status |
@@ -177,8 +190,8 @@ plus **41 write endpoints** (not tested).
 | Settings | GET | `/user-settings/notifications` | 405 (PUT only) |
 | Diary | GET | `/diary?from&to` | works (500 without params) |
 | Diary | GET | `/study-year-periods` | works |
-| Diary | GET | `/lesson-times` | works (empty) |
-| Diary | GET | `/lesson-types/current-student?datePeriodModel.from&.to` | works (empty) |
+| Diary | GET | `/lesson-times` | works |
+| Diary | GET | `/lesson-types/current-student?datePeriodModel.from&.to` | works |
 | Diary | GET | `/classes/same-level` | works |
 | Grades | GET | `/evaluations/summary` | works |
 | Grades | GET | `/evaluations/{id}` | works |
@@ -187,17 +200,17 @@ plus **41 write endpoints** (not tested).
 | Grades | GET | `/evaluation-reports/final-evaluations?parameters=` | not tested |
 | Grades | GET | `/journals` | works |
 | Grades | GET | `/journal-reports?from&to&classId&disciplineId&groupIndex&joinedGroupId` | works |
-| Homework | GET | `/home-tasks` | works (empty) |
+| Homework | GET | `/home-tasks` | works |
 | Homework | GET | `/home-tasks/{id}` | works |
 | Tests | GET | `/test-schedules` | works |
 | Tests | GET | `/test-reports/{testId}` | works |
 | Homework | GET | `/third-party-events` | works (empty) |
 | Attendance | GET | `/non-attendances/statistics?datePeriodModel.from&.to` | works |
 | Attendance | GET | `/absence-excuses?datePeriodModel.from&.to` | works |
-| Attendance | GET | `/non-attendance-applications` | 403 (student) |
-| Attendance | GET | `/non-attendance-applications/properties` | 403 (student) |
-| Attendance | GET | `/non-attendance-applications/{id}` | not tested |
-| Mail | GET | `/teacher-messages` | works (empty) |
+| Attendance | GET | `/non-attendance-applications` | works (parent), 403 (student) |
+| Attendance | GET | `/non-attendance-applications/properties` | works (parent), 403 (student), 400 (past year) |
+| Attendance | GET | `/non-attendance-applications/{id}` | works (parent) |
+| Mail | GET | `/teacher-messages` | works |
 | Mail | GET | `/mail/folders` | works |
 | Mail | GET | `/mail/message-ids?request.folderType=...` | works |
 | Mail | GET | `/mail/messages?commaSeparatedIds=...` | works |
@@ -206,7 +219,7 @@ plus **41 write endpoints** (not tested).
 | Mail | GET | `/mail/recipient-groups?studyYearId` | works |
 | Mail | GET | `/mail/recipient-groups/{id}/members?studyYearId` | works |
 | Files | GET | `/attachments/{guid}` | works (binary) |
-| News | GET | `/news` | works (empty) |
+| News | GET | `/news` | works |
 | News | GET | `/galleries/{id}` | not tested |
 | News | GET | `/gallery-images/{id}` | not tested |
 | News | GET | `/gallery-images/{id}/thumbnail?size=` | not tested |
@@ -220,7 +233,7 @@ plus **41 write endpoints** (not tested).
 | Misc | GET | `/links` | works |
 | Payments | GET | `/payment-options` | works |
 | Preschool | GET | `/preschool-education-plans` | works (empty) |
-| Preschool | GET | `/preschool-special-needs-evaluations` | 403 |
+| Preschool | GET | `/preschool-special-needs-evaluations` | 403 (student and parent) |
 
 The write endpoints are listed in [section 13](#13-write-endpoints-not-tested).
 
@@ -249,16 +262,16 @@ subscription. Responds for the profile selected by `x-profile-id`/`x-class-id`.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `firstName`, `lastName` | string | Person name |
+| `firstName`, `lastName` | string | The **student's** name, for a parent too (the selected child) |
 | `personType` | `Student` \| `Mother` \| `Father` \| `OtherResponsiblePerson` | Role |
-| `personTypeName`, `personTypeId` | string, int | Localised role (`skolēns`), numeric id (3 = student) |
+| `personTypeName`, `personTypeId` | string, int | Localised role (`skolēns`, `tētis`), numeric id (3 = student, 4 = father) |
 | `school` | `{id, tenantId, name, regionId}` | School (note the trailing spaces in `name`) |
 | `class` | `{id, name, level, isCurrent}` | Class, e.g. `11.a`, level 11 |
 | `studyYearId` | int | Current (selected) study year id. It is used as `studyYearId` in the mail endpoints. |
 | `studyYear` | `{id, name, isCurrent, isNext, datePeriod{from,to}}` | Selected study year |
 | `activeStudyYears[]` | same as `studyYear` | Years the account can access |
-| `userPublicId` | string | Public user id. It is used in `/user-settings/notifications/{id}` and equals `profileId` for a student. |
-| `username`, `emailAddress`, `phoneNumber` | string | Contact data |
+| `userPublicId` | string | Public user id. It is used in `/user-settings/notifications/{id}` and equals the selected `profileId`. |
+| `username`, `emailAddress`, `phoneNumber` | string? | Contact data. For a parent's children `username` and `emailAddress` are **absent**; only the profile returned without headers had them. |
 | `isArchived` | bool | `true` when viewing a past year's profile |
 | `userSettings` | object | `isTestSchedulerEnabled`, `isAdvertisingEnabled`, `isSmsSubscriber`, `isCommercialNewsSubscriber`, `isRecurringPaymentsEnabled`, `isRecurringPaymentsEnabledForFamily`, `hasAgreedToTerms` |
 | `premiumSubscription` | object | `isActive`, `endDate`, `hasDiscount`, `isActiveTillEndOfYear` |
@@ -281,7 +294,7 @@ subscription. Responds for the profile selected by `x-profile-id`/`x-class-id`.
 
 Status **200**. Returns every profile the account can view, grouped by study year (newest first).
 The `identity` objects are what you send as `x-profile-id` / `x-class-id`. Before calling this
-endpoint, the web app calls `POST /user/profiles/sync` (a write, not needed for reads).
+endpoint the first time, the web app calls `POST /user/profiles/sync` (a write, not needed for reads).
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -292,8 +305,10 @@ endpoint, the web app calls `POST /user/profiles/sync` (a write, not needed for 
 | `studyYears[].profiles[]` | array | Profiles (a parent sees one per child) |
 | `…profiles[].identity` | `{profileId: string, classId: int}` | Profile selector |
 | `…profiles[].user` | object | `firstName`, `lastName`, `schoolName`, `className`, `personType`, `personTypeName`, `studentDescription` |
-| `…profiles[].notifications` | object | `count`. The frontend also reads `summary`: `{evaluationCount, nonAttendanceCount, teacherMessagesCount{total,diaryAnnouncements,behaviorEntries}, mailMessageCount, surveyCount, videoMeetingCount}` |
-| `studyYears[].inactiveProfiles[]` | array | Profiles no longer active |
+| `…profiles[].notifications` | object | `count`, and in the parent's current year `summary`: `{evaluationCount, nonAttendanceCount, teacherMessagesCount{total,diaryAnnouncements,behaviorEntries}, mailMessageCount, surveyCount, videoMeetingCount, newsCount{school,commercial,systemInformation,total}}`. The student and past years had only `count`. |
+| `studyYears[].inactiveProfiles[]` | array? | Profiles no longer active. Only the current year has the key. |
+| `notificationCount` | int | Sum over the years |
+| `defaultProfile` | identity? | The profile used without headers. Present for the student, **absent for the parent**. |
 
 ```json
 {"studyYears": [
@@ -309,6 +324,50 @@ endpoint, the web app calls `POST /user/profiles/sync` (a write, not needed for 
 
 Profile ids can change between schools: the 2024 and earlier years have a different `profileId`.
 
+### Parent accounts
+
+Observed with one parent account with children at different schools and several study years. A child who changed school
+has one profile id per school; one who didn't keeps the same id throughout.
+
+* **A parent's `profileId` is the parent's own id for that child**, one per child and school. It is not the child's:
+  the same child's own login has another `profileId` (and `userPublicId`) but the same `classId`. In
+  `/family-members/current-student/settings` it is the parent's `userPublicId`.
+* The names in `/user` and in `profiles[].user` are the **child's**; `personType` and `personTypeName` (`Father`,
+  `tētis`) are the parent's. The parent's own name is nowhere in the API.
+* Letters name a parent by the child as well: `<child's last name> <first name> (tēvs), <class>`.
+* `studentDescription` is `<class>, <school>`.
+* Unseen counters are per profile: the parent's "new" marks are independent of the child's.
+* `userSettings`, `premiumSubscription`, `/payment-options` and `/student-join-offers` were identical for both children.
+  Study year ids differ between schools for the same year.
+
+Which features depend on the role (from the bundle; "parent" is `Mother`, `Father` or `OtherResponsiblePerson`):
+
+| Parent only | Student only |
+|---|---|
+| Absence applications (buttons, list, "Aktīvie pieteikumi"; the app doesn't even request them for a student) | Sending an answer to a home task (parents see the thread read-only) |
+| Adding a child by personal code (`POST /family-members`) | The "join" button on video meetings |
+| Approving preschool evaluations (approval is per parent) | |
+
+In a **past year or an inactive profile** the app blocks actions such as applying for or cancelling an absence.
+
+### Switching profiles in the official app
+
+From the bundle; only the reads were tried.
+
+1. At start, `POST /user/profiles/sync` (a failure is ignored), then `GET /user/profiles/by-year`. The list is fetched
+   again whenever the tab becomes visible, without the sync.
+2. The chosen identity is kept in `sessionStorage`. With none stored and exactly one profile in the current year it is
+   chosen automatically; with several the user gets a selection page (`/profile-selection`).
+3. On a choice: `POST /user/profiles/switch` with the new identity as body, still with the **old** profile headers. If it
+   fails, the app stays on the old profile and says `Neizdevās nomainīt profilu`.
+4. Then the new identity is stored (so later requests carry the new headers), every cached answer except `/user` and the
+   profile list is dropped, the app goes to `/home` and fetches `/user`.
+5. A 403 with `code: ProfileNotAvailable` shows `Izvēlētais profils vairs nav pieejams`, repeats sync and the list
+   **without** profile headers, and forgets the identity if it is no longer listed. Any other 403 (except the codes that
+   log out) shows `Radās kļūda. Šī funkcija nav pieejama.`
+
+No read depended on step 3. What the switch changes on the server is unknown.
+
 ### GET `/student-join-offers`
 
 Status **200** (empty `[]`). Lists offers for a parent to link to a student. The frontend loads
@@ -317,13 +376,14 @@ it only after terms are accepted. Related writes: `/student-join-offers/remind-l
 ### GET `/family-members/current-student/settings`
 
 Status **200**. Returns the family members linked to the current student and their contacts. The
-web app shows them in Settings → Family.
+web app shows them in Settings → Family. The same people for the student and the parent. The roles are
+named `skolēns`, `tēvs`, `māte` here, unlike `tētis` in `/user`. There are no names.
 
 | Field | Type | Meaning |
 |---|---|---|
 | `familyMembers[].personType` | enum | `Student`, `Mother`, `Father`, `OtherResponsiblePerson` |
 | `familyMembers[].personTypeName` | string | Localised role |
-| `familyMembers[].userProfile` | `{phoneNumber, emailAddress, userPublicId}` | May be `null` |
+| `familyMembers[].userProfile` | `{phoneNumber, emailAddress, userPublicId}` | May be `null`; `phoneNumber` (with `+371`) and `emailAddress` may be absent |
 
 ### GET `/family-members`
 
@@ -353,7 +413,7 @@ Each entry in `lessons[]`:
 
 | Field | Type | Meaning |
 |---|---|---|
-| `lessonNumber` | int | Period number (1-based). Can be absent. |
+| `lessonNumber` | int | Period number (1-based). Absent for lessons outside the timetable (clubs, extra lessons), which also lack `roomNumber` and `lastModification`. |
 | `classJournalName` | string | Subject / journal name, e.g. `Latviešu valoda I` |
 | `roomNumber` | string | Room |
 | `isOnlyForCurrentWeek` | bool | One-off change (substitution) for this week |
@@ -417,13 +477,14 @@ The app ignores the months. It uses semesters and the year as filters for grades
 
 ### GET `/lesson-times`
 
-Status **200** (`[]` for this school). Returns the bell schedule as an array of `{name, from, to}`.
+Status **200** (`[]` for one of the two schools). Returns the bell schedule as an array of `{name, from, to}`, as typed by
+the school: `{"name": "1.-2.st", "from": "8.45", "to": "10.05"}` (dots, two lessons in one row). Unused rows are `{}`.
 The frontend drops entries where all three are empty and shows them in the "Timetable" sheet.
 
 ### GET `/lesson-types/current-student`
 
-Status **200** (`[]`). Params: `datePeriodModel.from`, `datePeriodModel.to`. Lists the lesson
-types used in the period. It feeds the `lessonTypeId` filter of `/evaluation-ratings`.
+Status **200** (`[]` or e.g. `[{"id": 14, "name": "I semestra starpvērtējums"}]`). Params: `datePeriodModel.from`,
+`datePeriodModel.to`. Lists the lesson types used in the period. It feeds the `lessonTypeId` filter of `/evaluation-ratings`.
 
 ### GET `/classes/same-level`
 
@@ -586,11 +647,11 @@ returns 400 "must be greater than 0".
 
 ### GET `/home-tasks`
 
-Status **200** (`[]` at the time of the test). This is the "Homework" list. Items are
+Status **200** (`[]` for one school, five tasks for the other). This is the "Homework" list. Items are
 `{id, task{text,attachments}, journalName, lessonDate, lessonNumberInDiary, authorName, timeCreated,
 lastModification, areAnswersEnabled, hasStudentAnswer}`. The UI merges it with
-`/third-party-events`. It appeared to list only homework that accepts answers or is upcoming, and
-it was empty even though the diary contained homework. **Use `/diary` for homework.**
+`/third-party-events`. `lessonNumberInDiary` can be absent. It appeared to list only upcoming homework, and
+for one school it was empty even though the diary contained homework. **Use `/diary` for homework.**
 
 ### GET `/home-tasks/{id}`
 
@@ -599,7 +660,7 @@ Status **200**. Returns the detail of one home task (the id comes from the diary
 | Field | Type | Meaning |
 |---|---|---|
 | `homeTask` | object | Same shape as the diary homework item |
-| `messageThread` | object? | If answers are enabled: `{messages[{value{text,attachments}, …}]}`. These are the student's and teacher's replies. Posting goes through `POST /home-tasks/{id}/messages`. |
+| `messageThread` | object? | Absent when answers are off (the only case seen). If answers are enabled: `{messages[{value{text,attachments}, …}]}`. These are the student's and teacher's replies. Posting goes through `POST /home-tasks/{id}/messages`. |
 
 ### GET `/third-party-events`
 
@@ -688,28 +749,134 @@ registered by the class teacher or parent.
 |---|---|---|
 | `period` | `{from, to}` | Covered time |
 | `type` | `Unjustified` \| `Sickness` \| `Other` | |
-| `notes` | string | Free text (e.g. a parent's comment) |
+| `notes` | string | Free text. An excuse made from a parent's application reads `Vecāku komentārs: <reasonText>` |
 | `timeCreated`, `authorUserId`, `authorName` | | Who registered it |
 
 ### GET `/non-attendance-applications`
 
-Status **403** for a student. This is the parent feature "apply for absence in advance". The
-response is a list of applications. The detail is at `/non-attendance-applications/{id}`; the web
-app polls it while the status is `New`. Statuses are `New`, `Error`, `Confirmed` and `Canceled`.
+"Pieteikt kavējumu": a parent announces an absence. Status **200** for a parent (observed for both children, at different
+schools), **403** `{"type": "SecurityError", "id": "<guid>", "message": "An unexpected error occurred."}` for a student,
+without a `code`. A 403 for a parent (say, a school that turned the feature off) was never seen.
+
+Returns the applications of the selected child and study year, newest first; past years work too. An application by either
+parent is in both parents' lists. `/non-attendance-applications/{id}` returns one item in exactly the same shape.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `id` | int | |
+| `reasonText` | string | Plain text, may contain `\n` |
+| `absencePeriod` | `{from, to}` | Whole days: `…T00:00:00` to `…T23:59:59.997`. All those seen were single days; none held lesson times. |
+| `isExpired` | bool | The period is over. The app splits the list on it: `Aktuālie` / `Vecāki kavējumi` |
+| `isCanceled` | bool | |
+| `canceledPeriod`, `canceledBy` | as `absencePeriod`, `createdBy` | Only when cancelled |
+| `createdBy` | `{authorName, timeModified}` | `authorName` is the role, `mamma`, not a name |
+| `cateringRequest` | object? | **Absent** at schools without `isCateringEnabled` |
+| `cateringRequest.isCateringCanceled` | bool | `true`: no school meals during the absence |
+| `cateringRequest.statusType` | `New` \| `Confirmed` \| `Error` \| `Canceled` | Whether the caterer's system took it. Only `Confirmed` was seen |
+| `cateringRequest.destinationSystemType` | `Riga` \| `Milly` \| `None` | Where it was sent. `None` when meals are still needed. `Milly` is from the bundle |
+| `cateringRequest.cateringPeriod` | `{from, to}` | Same as the absence in every case seen |
+| `cateringRequest.canceledPeriod` | `{from, to}`? | From the bundle: after a cancellation |
+
+**The application itself has no status**: it is registered at once (`Kavējums reģistrēts izglītības iestādē`). `statusType` is
+about school meals only.
+
+```json
+[{"id": 700000002, "isCanceled": false, "reasonText": "…", "isExpired": true,
+  "absencePeriod": {"from": "2026-10-06T00:00:00", "to": "2026-10-06T23:59:59.997"},
+  "createdBy": {"authorName": "mamma", "timeModified": "2026-10-05T18:20:31.1234567"},
+  "cateringRequest": {"isCateringCanceled": true, "destinationSystemType": "Riga", "statusType": "Confirmed",
+                      "cateringPeriod": {"from": "2026-10-06T00:00:00", "to": "2026-10-06T23:59:59.997"}}},
+ {"id": 700000001, "isCanceled": true, "reasonText": "…", "isExpired": true,
+  "absencePeriod": {"from": "2026-10-01T00:00:00", "to": "2026-10-01T23:59:59.997"},
+  "canceledPeriod": {"from": "2026-10-01T00:00:00", "to": "2026-10-01T23:59:59.997"},
+  "createdBy": {"authorName": "mamma", "timeModified": "2026-09-29T17:05:44.7654321"},
+  "canceledBy": {"authorName": "mamma", "timeModified": "2026-09-30T20:10:09.123"}}]
+```
+
+An application later shows up in `/absence-excuses`, entered by the class teacher with the reason quoted.
 
 ### GET `/non-attendance-applications/properties`
 
-Status **403** for a student. Returns the form configuration: `validPeriod{from,to}`,
-`periodLimitInDays`, `isCateringEnabled` and so on.
+Status **200** for a parent, **403** for a student. The form's configuration, per school. For a past year: **400**
+`DomainError` / `NonAttendanceRequestStudyYearEnded`.
+
+```json
+{"validPeriod": {"from": "2026-12-22T00:00:00+02:00", "to": "2027-08-31T23:59:59.997"},
+ "periodLimitInDays": 30, "isCateringEnabled": true, "isRigaCateringEnabled": true}
+```
+
+`validPeriod.from` was today, **with** an offset, unlike `to`. Both catering flags were `false` at the other school.
+Applications made on the morning of the day itself exist in the lists.
+
+### Applying for an absence
+
+Read from the production bundle on 2026-12-22; **never called**.
+
+**`POST /non-attendance-applications`**, JSON. Answers with the application (the app shows the result from it).
+
+```json
+{"datePeriod": {"from": "2026-12-28T00:00:00.000", "to": "2026-12-29T00:00:00.000"},
+ "applicationText": "…", "isCateringCanceled": true}
+```
+
+- Whole days only: there are two dates, no times and no lessons. `to` is the **midnight that starts the last day**; the
+  server evidently extends it to the end of that day. Format: local time, milliseconds, no offset.
+- `from` starts as `validPeriod.from` (today); `to` starts empty.
+- `from` can be any day of `validPeriod`; `to` from `from` to `from + periodLimitInDays - 1`, but not past
+  `validPeriod.to`. So the limit counts both ends. Moving `from` pulls `to` into that range.
+- The reason is required. The app sets no maximum length and does not trim it; the server's limit is unknown.
+- With `isCateringEnabled` the user must answer the meals question, nothing is preselected, and `isCateringCanceled` is
+  sent (`true` = no meals needed). Otherwise the key is left out.
+- `isRigaCateringEnabled` only adds the note about the 07:00 limit. The app does not enforce it.
+- Error `code: NonAttendanceRequestPeriodOverlaps`: the "already applied" dialog. Any other error: a generic dialog that
+  can send the same body again. The status of the overlap error is not visible in the bundle (the ended-year error is 400).
+- Sent again after a timeout, the request could create a second application; overlap should catch it.
+
+**After sending** the app shows the result. While `cateringRequest.statusType` is `New` it repeats
+`GET /non-attendance-applications/{id}` every 2 s, 15 answers at most, then shows the generic error dialog. The
+detail view polls the same way. Without a `cateringRequest` there is nothing to wait for.
+
+**`DELETE /non-attendance-applications/{id}`**, no body, cancels. Offered while `!isCanceled && !isExpired`, after a
+confirmation. If meals were refused through Riga and today is within the period, the 07:00 disclaimer is added.
+
+**`PUT /non-attendance-applications/{id}/catering`**, no body, sends a failed meal refusal **again**; it does not cancel meals.
+Offered only on the result sheet when `isCateringCanceled`, `statusType` is `Error` and the destination is `Riga`.
+
+| Where | Text |
+|---|---|
+| Button, form title | `Pieteikt kavējumu`, `Kavējuma pieteikšana` |
+| Fields | `No`, `Līdz`, placeholder `Kavējuma iemesls`, submit `Pieteikt` |
+| Meals | `Vai ir nepieciešama ēdināšana šajā laika periodā?` `Ir nepieciešama ēdināšana` / `Nav nepieciešama ēdināšana` |
+| Riga note | `Šodienai iespējams atteikt ēdināšanu tikai līdz pulksten 07:00` |
+| Missing | `Lūdzu, norādiet kavējuma beigu datumu`, `Lūdzu, ievadiet kavējuma iemeslu`, `Lūdzu, izvēlieties ēdināšanas variantu` |
+| Overlap | `Norādītaja periodā jau ir reģistrēts kavējuma pieteikums!` (sic) `Norādiet citu periodu vai vispirms atsauciet esošo kavējuma pieteikumu.` |
+| Other error | `Kaut kas nogāja greizi`, `Lūdzu, mēģiniet vēlreiz.`, `Mēģināt vēlreiz` |
+| Result | `Kavējuma pieteikums`, `Kavējums reģistrēts izglītības iestādē`, `Ēdināšana ir nepieciešama`, `Ēdināšana nav nepieciešama`, `Nosūtīts RD`, `Nosūtīts Mily` |
+| Meals failed | `Ēdināšanu neizdevās atcelt`, `Kļūda, neizdevās saņemt informāciju no sistēmas` |
+| List | `Kavējumu pieteikumi`, `Aktuālie`, `Vecāki kavējumi`, `Atsaukts`, `Nav aktuālu kavējumu pieteikumu`, `Nav vēsturisku kavējuma pieteikumu` |
+| Detail | `Kavējums pieteikts` / `Kavējums atsaukts`, `Pieteikts: {name}, {datetime}`, `Atsaukts: {name}, {datetime}`, `Atsaukt pieteikumu` |
+| Cancelled | `Pieteikuma atsaukšana`, `Kavējums atsaukts izglītības iestādē`, `Ēdināšanas atteikums atsaukts.` |
+| Cancel dialog | `Vai tiešām vēlaties atsaukt kavējuma pieteikumu?` `Informācija par izmaiņām tiks nodota izglītības iestādei un ēdinātājiem.` `Atsaukt` / `Atcelt` |
+| Cancel, Riga today | `Ēdināšanas atteikumu šodienai var atsaukt līdz plkst. 07:00` |
+| Past year | `Izvēlēts pagātnes mācību gads vai neaktīvs šī mācību gada profils. Šī funkcija nav pieejama.` |
 
 ---
 
 ## 8. Mail and teacher messages
 
+**Mail belongs to a profile, not to the account.** A parent has a separate mailbox per child and school: the inboxes of the
+two children (and of the old profile) had no message id in common, and the recipient groups differ too. The mailbox
+follows `profileId` across years. The unread count of each is `notifications.summary.mailMessageCount`.
+
 ### GET `/teacher-messages`
 
-Status **200** (`[]`). Lists diary announcements and behaviour entries for the dashboard:
-`{date, typeName, isNew, …}`.
+Status **200**. Lists diary announcements and behaviour entries of the year for the dashboard, newest first. Only
+behaviour entries were seen (dozens for one child, `[]` for another).
+
+```json
+[{"id": "SCHMGMT-BEHAVIOR-…", "date": "2026-12-01T00:00:00", "typeName": "Uzvedības ieraksts", "text": "…", "authorName": "…",
+  "isNew": false, "behaviorEntry": {"disciplineName": "…", "type": "positive"}}]
+```
 
 ### GET `/mail/folders`
 
@@ -783,6 +950,8 @@ Status **200**. Lists the groups the user may write to.
 [{"id": 132185, "name": "Klases skolotāji"}]
 ```
 
+A parent also gets `Darbinieki`, `Ģimene`, `Klasesbiedru vecāki` and groups the school made itself.
+
 ### GET `/mail/recipient-groups/{groupId}/members?studyYearId=`
 
 Status **200**. Lists the members of a group, e.g. teachers with their subjects. The frontend
@@ -838,9 +1007,9 @@ is the GUID from any `attachments[]` array (homework, lessons, mail, news).
 
 ### GET `/news`
 
-Status **200** (`[]`). Lists school news. Fields inferred from the UI: `title`, `body` (HTML),
-`type` (e.g. `SystemInfo`), `isImportant`, `lastModificationDate`, `attachments[]`,
-`titleImageId` and `galleryId`.
+Status **200** (`[]` or, for one child, one advertisement). Observed: `title`, `body` (HTML), `type` (`commercial`),
+`isNew`, `isImportant`, `lastModificationDate`, `attachments[]` and `titleImageId` (GUID); there is **no `id`**.
+From the UI only: `galleryId` and the type `SystemInfo`.
 
 ### GET `/galleries/{galleryId}`
 
@@ -991,9 +1160,9 @@ code. All of them use `Authorization` plus the profile headers.
 | POST | `/surveys/{id}/seen` | none | Mark a survey seen |
 | POST | `/surveys/{id}/answers` | `{surveyId, questionId, textValue, selectedAnswerOptions[], isOtherAnswer}` | Answer one question |
 | POST | `/surveys/{id}/finish` | none | Submit a survey |
-| POST | `/non-attendance-applications` | `{datePeriod{from,to} (YYYY-MM-DDTHH:mm:ss.SSS), applicationText, isCateringCanceled?}` | Parent applies for an absence. Error `NonAttendanceRequestPeriodOverlaps` |
-| DELETE | `/non-attendance-applications/{id}` | none | Cancel an application |
-| PUT | `/non-attendance-applications/{id}/catering` | none | Cancel catering |
+| POST | `/non-attendance-applications` | `{datePeriod{from,to} (YYYY-MM-DDTHH:mm:ss.SSS), applicationText, isCateringCanceled?}` (§7) | Parent applies for an absence; returns the application. Error `NonAttendanceRequestPeriodOverlaps` |
+| DELETE | `/non-attendance-applications/{id}` | none | Cancel an application (§7) |
+| PUT | `/non-attendance-applications/{id}/catering` | none | Send a failed meal refusal again (§7) |
 | PUT | `/user-settings/notifications` | the full settings object (as returned by GET) | Update notification settings |
 | POST | `/user-settings/ads` | `{isAdvertisingEnabled}` | |
 | POST | `/user-settings/commercial-news` | `{isCommercialNewsSubscriber}` | |
@@ -1030,10 +1199,11 @@ These enum values were extracted from the bundle.
 | question type | `qtid_SingleAnswer`, `qtid_MultiAnswer`, `qtid_Feedback`, `qtid_FreeForm` |
 | video meeting type | `st_vmt_meeting`, `st_vmt_parentTeacherMeeting`, `st_vmt_lesson`, `st_vmt_individualConversation`, `st_vmt_other` |
 | video meeting user status | `vmid_None`, `vmid_Confirmed`, `vmid_Declined`, `vmid_Pending`, `vmid_Canceled`, `vmid_Deleted` |
-| non-attendance application status | `New`, `Error`, `Confirmed`, `Canceled` |
+| `cateringRequest.statusType` | `New`, `Error`, `Confirmed`, `Canceled` |
+| `cateringRequest.destinationSystemType` | `Riga`, `Milly`, `None` |
 | unseen event types | `Evaluation`, `BehaviorEntry`, `DiaryNote`, `NonAttendance`, `News` |
 | payment methods | `card`, `seb_ob_lv`, `swed_ob_lv`, `luminor_ob_lv`, `citadele_ob_lv` |
-| error codes | `FamilyMemberHasNoProfiles`, `AccessTokenRevoked`, `ProfileNotAvailable`, `PremiumSubscriptionRequired` |
+| error codes | `FamilyMemberHasNoProfiles`, `AccessTokenRevoked`, `ProfileNotAvailable`, `PremiumSubscriptionRequired`, `NonAttendanceRequestPeriodOverlaps`, `NonAttendanceRequestStudyYearEnded` |
 
 ---
 

@@ -1,11 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, CalendarRange, Check, EllipsisVertical, ExternalLink, Home, Link2, LogOut, Pin, Scale } from "lucide-react";
+import { Baby, Bell, CalendarRange, Check, EllipsisVertical, ExternalLink, Home, Link2, LogOut, Pin, Scale } from "lucide-react";
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { ek, getProfile, logout, setProfile, type ProfileIdentity } from "../../lib/api";
+import { useSwitchProfile, ChildBadge, ChildFacts } from "../../app/ChildMenu";
+import { ek, getProfile, logout } from "../../lib/api";
+import { currentChildren, isChild, isParentUser, profilesQuery, sameIdentity } from "../../lib/children";
 import { parseDate } from "../../lib/format";
 import { useUser } from "../../lib/queries";
 import type { User } from "../../lib/types";
@@ -70,6 +72,7 @@ export default function Profile() {
                   <MeSetting u={u} {...modal("vards")} />
                 </Group>
                 <Group title="Iestatījumi">
+                  {isParentUser(u) && <ChildSetting u={u} {...modal("berns")} />}
                   <YearSetting u={u} {...modal("gads")} />
                   <BellsSetting {...modal("zvani")} />
                   <SwitchRow icon={Scale} label="Parastā vidējā" hint="Atzīmēs līdzās svērtajai rādīt arī parasto vidējo (visas atzīmes ar vienādu svaru)." checked={showPlain} onChange={setShowPlainAvg} />
@@ -95,6 +98,20 @@ type ModalState = { open: boolean; onOpen: () => void; onClose: () => void };
 function Identity({ u }: { u: User }) {
   const nick = useMe().name.trim();
   const full = `${u.firstName} ${u.lastName}`;
+  // The name is the child's, the role the parent's own.
+  if (isParentUser(u))
+    return (
+      <div className="mb-8 flex items-center gap-4">
+        <ChildBadge first={u.firstName} last={u.lastName} className="size-16 text-xl font-bold" />
+        <div className="min-w-0">
+          <h2 className="text-xl font-bold wrap-anywhere">{full}</h2>
+          <p>
+            {u.class.name} klase, {u.school.name.trim()}
+          </p>
+          <p className="text-sm text-muted-foreground">Tava loma E-klasē: {u.personTypeName}</p>
+        </div>
+      </div>
+    );
   return (
     <div className="mb-8 flex items-center gap-4">
       <Avatar first={u.firstName} last={u.lastName} className="size-16 bg-primary/8 text-xl font-bold text-primary" emojiClass="text-4xl" />
@@ -110,24 +127,57 @@ function Identity({ u }: { u: User }) {
   );
 }
 
-// ---- Study-year switcher ----
+// ---- Children (parents) ----
 
-const sameIdentity = (a: ProfileIdentity | null, b: ProfileIdentity) => !!a && a.profileId === b.profileId && a.classId === b.classId;
+function ChildSetting({ u, open, onOpen, onClose }: { u: User } & ModalState) {
+  const { go, busy } = useSwitchProfile();
+  const q = useQuery(profilesQuery);
+  return (
+    <>
+      <SettingRow icon={Baby} label="Bērns" value={`${u.firstName}, ${u.class.name}`} onClick={onOpen} />
+      <Modal open={open} onClose={onClose} title="Bērns" description="Kura bērna atzīmes, dienasgrāmatu, kavējumus un pastu rādīt." size="sm">
+        <Query q={q} lines={3}>
+          {(data) => (
+            <ul className="-mx-3 -my-3" aria-label="Bērni">
+              {currentChildren(data).map((p) => {
+                const on = isChild(p, u);
+                return (
+                  <li key={`${p.identity.profileId}-${p.identity.classId}`}>
+                    <button type="button" className={cn("flex min-h-16 w-full items-center gap-3 rounded-md px-3 py-2 text-left disabled:opacity-60", on ? "bg-primary/8" : "hover:bg-accent")} disabled={busy} aria-pressed={on} onClick={() => (!on || u.isArchived) && void go(p.identity)}>
+                      <ChildBadge first={p.user.firstName} last={p.user.lastName} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-semibold">
+                          {p.user.firstName} {p.user.lastName}
+                        </span>
+                        <ChildFacts p={p} mail={!on} />
+                      </span>
+                      {on && <Check aria-hidden size={20} className="shrink-0 text-primary" />}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Query>
+      </Modal>
+    </>
+  );
+}
+
+// ---- Study-year switcher ----
 
 /** One selectable profile: a study year at one school (a year can have several, e.g. two active schools). */
 type Row = { year: ProfilesByYear["studyYears"] extends (infer Y)[] | null ? Y : never; p: YearProfile };
 
 function YearSetting({ u, open, onOpen, onClose }: { u: User } & ModalState) {
-  const qc = useQueryClient();
-  const q = useQuery({ queryKey: ["profile", "by-year"], queryFn: () => ek<ProfilesByYear>("/user/profiles/by-year"), staleTime: 10 * 60_000 });
+  const { go, busy } = useSwitchProfile();
+  const q = useQuery(profilesQuery);
   const selected = getProfile();
-  const rowsOf = (data: ProfilesByYear): Row[] => (data.studyYears ?? []).flatMap((y) => (y.profiles ?? []).map((p) => ({ year: y, p })));
+  const rowsOf = (data: ProfilesByYear): Row[] => (data.studyYears ?? []).flatMap((y) => (y.profiles ?? []).filter((p) => !isParentUser(u) || isChild(p, u)).map((p) => ({ year: y, p })));
 
   // Always store an explicit identity: "the current profile" is ambiguous with several active schools.
   const choose = (p: YearProfile) => {
-    onClose();
-    setProfile(p.identity);
-    qc.resetQueries();
+    void go(p.identity);
   };
 
   return (
@@ -149,7 +199,7 @@ function YearSetting({ u, open, onOpen, onClose }: { u: User } & ModalState) {
                   const on = isSelected(r);
                   return (
                     <li key={`${r.p.identity.profileId}-${r.p.identity.classId}`}>
-                      <button type="button" className={cn("flex min-h-14 w-full items-center gap-3 rounded-md px-3 py-2 text-left", on ? "bg-primary/8" : "hover:bg-accent")} aria-pressed={on} onClick={() => !on && choose(r.p)}>
+                      <button type="button" className={cn("flex min-h-14 w-full items-center gap-3 rounded-md px-3 py-2 text-left disabled:opacity-60", on ? "bg-primary/8" : "hover:bg-accent")} disabled={busy} aria-pressed={on} onClick={() => !on && choose(r.p)}>
                         <span className="min-w-0 flex-1">
                           <span className="flex items-center gap-2 font-semibold">
                             {r.year.name}
@@ -405,8 +455,9 @@ function About() {
           setBusy(true);
           try {
             await logout();
-          } finally {
-            qc.resetQueries();
+          } catch {
+            setBusy(false);
+            void qc.resetQueries();
           }
         }}
       >

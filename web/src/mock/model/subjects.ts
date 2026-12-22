@@ -14,9 +14,11 @@ export interface Subject {
   skill: number;
 }
 
-const S = (disciplineId: number, name: string, last: string, first: string, room: string, style: GradeStyle, gradeRate: number, skill: number): Subject => ({
+export const subject = (disciplineId: number, name: string, last: string, first: string, room: string, style: GradeStyle, gradeRate: number, skill: number): Subject => ({
   disciplineId, name, teacher: { first, last }, room, style, gradeRate, skill,
 });
+
+const S = subject;
 
 export const SUBJECTS: Subject[] = [
   S(80001, "Latviešu valoda un literatūra", "Liepiņa", "Zane", "204", "num", 0.4, 7.8),
@@ -38,5 +40,3 @@ export const SUBJECTS: Subject[] = [
 ];
 
 export const teacherName = (s: Subject) => `${s.teacher.last} ${s.teacher.first}`;
-export const subjectById = (id: number) => SUBJECTS.find((s) => s.disciplineId === id);
-export const subjectByName = (name: string) => SUBJECTS.find((s) => s.name === name);

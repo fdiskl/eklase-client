@@ -1,6 +1,7 @@
 import { useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { said } from "../../lib/children";
 import { fmtNum, num } from "../../lib/format";
 import { gradeColor } from "../../ui/Grade";
 import { placeOf, PERCENT_SCALE } from "./stats";
@@ -107,7 +108,7 @@ export function ClassChart({
       <p role="status" className="min-h-5 text-sm text-muted-foreground tabular-nums">
         {i != null && (
           <>
-            {i === mine ? `Tev, ${placeText}` : `${placeOf(keys, keys[i])}. vieta`}: <b className="font-semibold text-foreground">{describe(bars[i])}</b>
+            {i === mine ? `${said("Tev", "Bērnam")}, ${placeText}` : `${placeOf(keys, keys[i])}. vieta`}: <b className="font-semibold text-foreground">{describe(bars[i])}</b>
           </>
         )}
       </p>
@@ -115,7 +116,7 @@ export function ClassChart({
         className={cn("relative mr-16 ml-7", compact ? "h-32" : "h-52", numbers ? "mt-12" : "mt-4")}
         tabIndex={0}
         role="group"
-        aria-label={`Klases rezultāti, ${bars.length} skolēni, no labākā. ${mine >= 0 ? `Tev ${describe(bars[mine])}, ${placeText}. ` : ""}${avg != null ? `Klases vidējais ${avgText}. ` : ""}Ar bultiņām vari apskatīt katru.`}
+        aria-label={`Klases rezultāti, ${bars.length} skolēni, no labākā. ${mine >= 0 ? `${said("Tev", "Bērnam")} ${describe(bars[mine])}, ${placeText}. ` : ""}${avg != null ? `Klases vidējais ${avgText}. ` : ""}Ar bultiņām vari apskatīt katru.`}
         onKeyDown={onKey}
         onBlur={() => setActive(null)}
         onPointerLeave={() => setActive(null)}
@@ -173,7 +174,7 @@ export function ClassChart({
             className="absolute top-0.5 -translate-x-1/2 text-center text-xs leading-tight font-semibold whitespace-nowrap tabular-nums"
             style={{ left: `clamp(1.5rem, ${((mine + 0.5) / bars.length) * 100}%, calc(100% - 1.5rem))` }}
           >
-            tu
+            {said("tu", "bērns")}
             <br />
             <span className="font-normal text-muted-foreground">
               {myPlace}./{bars.length}
@@ -189,7 +190,7 @@ export function ClassChart({
           {bars.map((b, j) => (
             <li key={j}>
               {placeOf(keys, b.key)}. vieta, {describe(b)}
-              {b.mine && ", tu"}
+              {b.mine && `, ${said("tu", "bērns")}`}
             </li>
           ))}
         </ol>
