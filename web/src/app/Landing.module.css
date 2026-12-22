@@ -1,18 +1,234 @@
-/* The landing page (desktop, signed out). Colours are theme tokens, so it follows the theme picked on it. */
+/* The landing page (signed out). It is an exercise book: a coloured cover with the sign-in form as its label,
+   pages inside, the back cover at the end. Colours are theme tokens, so it follows the theme picked on it. */
+
+/* A cover in a theme's accent. Dark themes have pale accents, too bright as a full field, so theirs is a deep mix. */
+.cover,
+.bookLight {
+  --cover: var(--accent);
+  --cover-ink: var(--accent-ink);
+}
+:global([data-dark]) .cover,
+.bookDark {
+  --cover: color-mix(in srgb, var(--accent) 30%, var(--paper));
+  --cover-ink: var(--ink);
+}
+.cover {
+  color: var(--cover-ink);
+  background: var(--cover);
+}
+/* The accent focus ring would vanish on the accent. */
+.cover :is(a, button):focus-visible {
+  outline-color: var(--cover-ink);
+}
+
+/* The app window lies half on the cover, half on the page. */
+.straddle {
+  background: linear-gradient(var(--cover) 200px, var(--paper) 200px);
+}
 
 .hero {
-  font-size: clamp(3rem, 5.2vw, 4.5rem);
-  line-height: 0.98;
+  font-size: clamp(3.75rem, 7.1vw, 6.5rem);
+  line-height: 0.99;
   font-weight: 800;
-  letter-spacing: -0.04em;
-  max-width: 11ch;
-  text-wrap: balance;
+  letter-spacing: -0.042em;
+  text-wrap: initial;
+}
+@media (max-width: 899px) {
+  .hero {
+    font-size: 7vw;
+  }
+  .straddle {
+    background: linear-gradient(var(--cover) 120px, var(--paper) 120px);
+  }
+}
+/* Phones: the longest line fills the width. */
+@media (max-width: 699px) {
+  .hero {
+    font-size: min(15.6vw, 6rem);
+  }
+}
+.hero > span {
+  display: block;
+  white-space: nowrap;
 }
 
 .h2 {
-  font-size: var(--t-2xl);
-  line-height: 1.05;
-  font-weight: 760;
-  letter-spacing: -0.03em;
+  font-size: clamp(2.5rem, 4vw, 3.5rem);
+  line-height: 1;
+  font-weight: 780;
+  letter-spacing: -0.04em;
   text-wrap: balance;
+}
+
+/* ---- Theme picker: a shelf of exercise books ---- */
+
+.book {
+  position: relative;
+  display: block;
+  aspect-ratio: 5 / 6.4;
+  padding: 16% 10% 0 20%;
+  border-radius: 4px 9px 9px 4px;
+  color: var(--ink);
+  /* The spine: a darker strip along the fold. */
+  background: linear-gradient(90deg, color-mix(in srgb, var(--cover) 78%, #000) 9%, var(--cover) 9%);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--cover-ink) 14%, transparent);
+  transition: transform 180ms var(--ease);
+}
+button:hover > .book {
+  transform: translateY(-4px);
+}
+button[aria-pressed="true"] > .book {
+  transform: translateY(-10px);
+}
+.label {
+  display: block;
+  padding: 9% 9% 11%;
+  border-radius: 3px;
+  background: var(--sheet);
+}
+
+/* Phones: two rows of books to swipe through, running off the screen's edge. */
+@media (max-width: 899px) {
+  .shelf {
+    display: grid;
+    grid-template-rows: auto auto;
+    grid-auto-flow: column;
+    grid-auto-columns: 6.25rem;
+    gap: 1.5rem 1rem;
+    /* Room above for a lifted book, which the scroller would cut off. */
+    margin: 1.5rem -1.25rem 0;
+    padding: 1rem 1.25rem;
+    scroll-padding: 0 1.25rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+  .shelf > li {
+    scroll-snap-align: start;
+  }
+}
+
+/* ---- Grade calculator ---- */
+
+.answer {
+  display: grid;
+  place-items: center;
+  border-radius: 22%;
+  aspect-ratio: 1;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  color: var(--chip-ink);
+  background: var(--chip);
+}
+
+/* ---- Theme change: the new colours spread from the click (Landing.tsx, repaint) ---- */
+
+:global(html[data-repaint])::view-transition-old(root),
+:global(html[data-repaint])::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+/* The board's blocks are named for their own transition; here they belong to the page. */
+:global(html[data-repaint]) [data-mini] {
+  view-transition-name: none !important;
+}
+
+/* ---- Motion. Everything is inside the media query: with reduced motion nothing is ever hidden or delayed. ---- */
+
+.ruled {
+  position: relative;
+}
+.ruled::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 1px;
+  background: var(--rule);
+  transform-origin: left;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Page load: the headline is written on the cover line by line, the label is stuck on, the app slides out. */
+  .hero > span {
+    animation: write 620ms cubic-bezier(0.5, 0, 0.3, 1) backwards;
+  }
+  .hero > span:nth-child(2) {
+    animation-delay: 200ms;
+  }
+  .hero > span:nth-child(3) {
+    animation-delay: 420ms;
+  }
+  .sticker {
+    animation: stick 480ms var(--ease) 80ms backwards;
+  }
+  .window {
+    animation: rise 700ms var(--ease) 200ms backwards;
+  }
+
+  /* Inside the app window: lessons, rows and letters land one after another (--i), the chart draws itself and the
+     highlighter is pulled over. --wait holds the first page back until the window has arrived. */
+  .land {
+    animation: pop 340ms var(--ease) calc(var(--wait, 0ms) + var(--i, 0) * 22ms) backwards;
+  }
+  .window mark {
+    animation: write 380ms var(--ease) 260ms backwards;
+  }
+  .draw {
+    animation: write 900ms cubic-bezier(0.5, 0, 0.3, 1) 80ms backwards;
+  }
+
+  /* Calculator: a new answer is stamped, an added grade pops in. */
+  .answer {
+    animation: stamp 380ms cubic-bezier(0.3, 1.5, 0.5, 1) calc(var(--i, 0) * 70ms) backwards;
+  }
+  .added {
+    animation: stamp 260ms cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
+  }
+
+  /* Once, when scrolled to (useSeen): books are put on the shelf, the page gets its ruled lines. */
+  .shelf:not([data-seen]) > li,
+  .lines:not([data-seen]) > div > * {
+    opacity: 0;
+  }
+  .lines:not([data-seen]) .ruled::after {
+    transform: scaleX(0);
+  }
+  .shelf[data-seen] > li {
+    animation: shelve 460ms cubic-bezier(0.3, 1.3, 0.5, 1) calc(var(--i) * 40ms) backwards;
+  }
+  .lines[data-seen] .ruled::after {
+    animation: rule 700ms cubic-bezier(0.5, 0, 0.2, 1) calc(var(--i) * 110ms) backwards;
+  }
+  .lines[data-seen] > div > * {
+    animation: fade 420ms ease-out calc(var(--i) * 110ms + 120ms) backwards;
+  }
+}
+
+/* Generous insets, so diacritics and tails outside the line box aren't cut. */
+@keyframes write {
+  from { clip-path: inset(-20% 100% -20% -5%); }
+  to { clip-path: inset(-20% -5% -20% -5%); }
+}
+@keyframes stick {
+  from { opacity: 0; transform: rotate(-3deg) scale(1.06); }
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(72px); }
+}
+@keyframes pop {
+  from { opacity: 0; transform: translateY(8px) scale(0.96); }
+}
+@keyframes stamp {
+  from { opacity: 0; transform: scale(0.7) rotate(-6deg); }
+}
+@keyframes shelve {
+  from { opacity: 0; transform: translateY(-28px) rotate(-4deg); }
+}
+@keyframes rule {
+  from { transform: scaleX(0); }
+}
+@keyframes fade {
+  from { opacity: 0; }
 }
