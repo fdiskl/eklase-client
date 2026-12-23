@@ -51,7 +51,8 @@ carry the colour and everything else stays quiet.
   (`data-still` = reduced motion). Synced (`ek.appearance`). New themes must pass the contrast check
   (text ≥ 7 on bg/surface, sub ≥ 4.5, accent and grade colours ≥ 3). Telegram's header follows via the `ek-theme` event.
 - **Menu** (`src/app/nav.ts`, Profils `#izvelne`): `useNav()` gives the sections in the user's order without the hidden
-  ones; `splitTabs()` says which are phone tabs and which go under "Vairāk". `NAV` is only the full default list. The
+  ones, and which are phone tabs (`tabs`) and which go under "Vairāk" (`more`): the first four, unless the user arranged
+  the phone bar on its own (`app/DockEditor.tsx`, Profils `#josla`, the "Vairāk" page, or a long press on the bar). `NAV` is only the full default list. The
   start page redirects only when the app is opened at "/" (`Home` in App.tsx). Synced (`ek.nav`).
 - **Name and avatar** (`src/lib/me.ts`, Profils `#vards`): nickname, emoji (`<Avatar>`) and the app's title. Synced (`ek.me`).
 - **No undo toasts from a dialog**: the overlay covers the toast's button. Offer undo inside the dialog (see Izskats).
@@ -76,8 +77,14 @@ carry the colour and everything else stays quiet.
   Today; one is added when there is none.
 - **Goals** (`grades/goals.ts`, synced `ek.goals`): one target average per discipline id, always for the subject's main average.
 - **Links to a lesson**: `lessonLink()` (`diary/link.ts`) gives `/diary?week=…&l=…`, which opens that lesson.
-- **Calendar files** (`src/lib/ics.ts`) and the week's picture (`diary/WeekShare.tsx`, canvas; printing shows only it through
-  `.print-only`). Telegram can't save generated files, so both are hidden there.
+- **Calendar** (`src/lib/calendar.ts`; the text itself in `src/lib/ics.ts`, shared with the server, so no DOM there): `.ics` files, prefilled Google
+  and Outlook event pages (their addresses can't carry a reminder), and subscriptions. The UI is in `features/calendar`:
+  `<AddEvent>` adds one test or homework (day, time and reminder editable), `<CalendarModal kind>` is for all tests or the lessons. Anything
+  new for calendars goes through one of them, so the user always picks the calendar. Subscriptions are opt-in: `CalendarSync` in the
+  shell sends upcoming tests, or three weeks of lessons, to `/api/calendar` (D1 `calendars`) whenever the app is open, and
+  calendars read `/api/calendar/<token>.ics`. The server never asks E-klase itself, so nothing changes while the app stays closed.
+- **The week's picture** (`diary/WeekShare.tsx`, canvas; printing shows only it through `.print-only`). Telegram can't save
+  generated files, so `.ics` files are hidden there.
 - **Skolas ziņas** (`features/news`): news, surveys, meetings, read only. The menus list it only when the school has something there
   (`optional` in `NAV`). Shapes are unverified: no real answer has been seen yet. The same goes for homework answers (`diary/Answers.tsx`).
 - **Installing**: `public/manifest.webmanifest`, icons in `public/icons` (made from `favicon.svg`), `src/lib/install.ts`.

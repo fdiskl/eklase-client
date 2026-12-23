@@ -1,4 +1,5 @@
-import { ChevronRight, Search } from "lucide-react";
+import { ChevronRight, PanelBottom, Search } from "lucide-react";
+import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { defaultPeriod, flatten, usePeriods, useStats } from "../features/attendance/data";
@@ -7,8 +8,9 @@ import { plural } from "../lib/format";
 import { isParentUser } from "../lib/children";
 import { useUser } from "../lib/queries";
 import { Page } from "../ui/Page";
+import { DockEditor } from "./DockEditor";
 import { icons } from "./icons";
-import { splitTabs, useNav } from "./nav";
+import { useNav } from "./nav";
 import { openSearch } from "./Shell";
 import { intent, preloadRoute } from "./preload";
 
@@ -16,7 +18,8 @@ import { intent, preloadRoute } from "./preload";
 export default function More() {
   const qc = useQueryClient();
   const notes = useNotes();
-  const { more } = splitTabs(useNav().visible);
+  const { more } = useNav();
+  const [editing, setEditing] = useState(false);
   return (
     <Page title="Vairāk">
       <button
@@ -27,7 +30,7 @@ export default function More() {
         <Search aria-hidden size={20} />
         <span>Meklēt</span>
       </button>
-      <ul className="overflow-hidden rounded-xl bg-card ring-1 ring-border">
+      {more.length > 0 && <ul className="overflow-hidden rounded-xl bg-card ring-1 ring-border">
         {more.map((n) => (
           <li key={n.to} className="border-b last:border-b-0">
             <Link to={n.to} {...intent(() => preloadRoute(qc, n.to))} className="flex min-h-16 items-center gap-3.5 px-4 py-2.5 hover:bg-accent focus-visible:-outline-offset-2">
@@ -35,13 +38,18 @@ export default function More() {
               <span className="min-w-0 flex-1">
                 <span className="block font-medium">{n.label}</span>
                 {/* Held open while loading (or when it failed), so rows don't move. */}
-                <span className="line-clamp-2 text-sm text-muted-foreground">{notes[n.to] ?? " "}</span>
+                {n.to in notes && <span className="line-clamp-2 text-sm text-muted-foreground">{notes[n.to] ?? " "}</span>}
               </span>
               <ChevronRight aria-hidden size={18} className="shrink-0 text-muted-foreground" />
             </Link>
           </li>
         ))}
-      </ul>
+      </ul>}
+      <button type="button" aria-haspopup="dialog" onClick={() => setEditing(true)} className="mt-5 flex min-h-12 w-full items-center gap-3 rounded-xl px-4 text-left text-muted-foreground hover:bg-accent min-[900px]:hidden">
+        <PanelBottom aria-hidden size={20} />
+        <span>Pielāgot apakšējo joslu</span>
+      </button>
+      <DockEditor open={editing} onClose={() => setEditing(false)} />
     </Page>
   );
 }

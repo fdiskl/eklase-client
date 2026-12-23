@@ -28,11 +28,14 @@ export const NAV: NavItem[] = [
 
 /** Can't be hidden: the settings live there. */
 export const PINNED = "/profile";
-const TABS = 4;
+/** Phone tabs that fit beside "Vairāk". */
+export const TABS = 4;
 
 interface NavPrefs {
   order: string[];
   hidden: string[];
+  /** Phone tab bar, when arranged on its own; otherwise it takes the first of `order`. */
+  tabs?: string[];
   /** The page the app opens on. */
   start: string;
   /** Desktop rail with icons only. */
@@ -41,7 +44,8 @@ interface NavPrefs {
 
 const saved = store<Partial<NavPrefs>>("ek.nav", {}, { sync: true });
 export const setNav = (patch: Partial<NavPrefs>) => saved.set({ ...saved.get(), ...patch });
-export const resetNav = () => saved.set({});
+/** Resets the menu; the phone tab bar has its own reset. */
+export const resetNav = () => saved.set({ tabs: saved.get()?.tabs });
 
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const startOf = (p: Partial<NavPrefs> | null) => (NAV.some((n) => n.to === p?.start) ? p!.start! : "/");
@@ -57,11 +61,22 @@ export function useNav() {
   const all = [...sections].sort((a, b) => at(a) - at(b));
   const hidden = new Set(NAV.map((n) => n.to).filter((to) => to !== PINNED && list(p?.hidden).includes(to)));
   const compact = p?.compact === true;
-  return { all, visible: all.filter((n) => !hidden.has(n.to)), hidden, start, compact, changed: compact || start !== "/" || hidden.size > 0 || all.some((n, i) => n !== sections[i]) };
+  const visible = all.filter((n) => !hidden.has(n.to));
+  const picked = list(p?.tabs);
+  const own = visible.filter((n) => picked.includes(n.to)).sort((a, b) => picked.indexOf(a.to) - picked.indexOf(b.to));
+  return { all, visible, ...splitTabs(visible, own), ownTabs: own.length > 0, hidden, start, compact, changed: compact || start !== "/" || hidden.size > 0 || all.some((n, i) => n !== sections[i]) };
 }
 
-/** Phone tab bar: the first four, the rest under "Vairāk"; five fit without it. */
-export const splitTabs = (visible: NavItem[]) => (visible.length <= TABS + 1 ? { tabs: visible, more: [] } : { tabs: visible.slice(0, TABS), more: visible.slice(TABS) });
+/** Phone tab bar: the user's own tabs, else the first four; the rest go under "Vairāk". Five fit without it. */
+function splitTabs(visible: NavItem[], own: NavItem[]) {
+  const wanted = own.length ? own : visible;
+  const fits = wanted.length === visible.length && visible.length <= TABS + 1;
+  const tabs = fits ? wanted : wanted.slice(0, TABS);
+  return { tabs, more: visible.filter((n) => !tabs.includes(n)) };
+}
+
+/** Room for one more tab: a fifth only when it is the last one, as "Vairāk" then goes away. */
+export const canAddTab = (tabs: NavItem[], more: NavItem[]) => tabs.length < TABS || (tabs.length === TABS && more.length === 1);
 
 export const startPage = () => startOf(saved.get());
 export const isAt = (n: NavItem, pathname: string) => (n.to === "/" ? pathname === "/" : pathname.startsWith(n.to));

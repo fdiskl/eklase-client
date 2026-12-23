@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Search } from "lucide-react";
+import { CalendarSync } from "../features/calendar/CalendarSync";
 import { useFolderIds } from "../features/mail/queries";
 import { currentChildren, isChild, isParentUser, profileKey, profilesQuery } from "../lib/children";
 import { plural } from "../lib/format";
@@ -15,11 +16,12 @@ import { ChildBar, RailChild, useSwitchProfile } from "./ChildMenu";
 import { FocusWatcher } from "./FocusWatcher";
 import { Avatar } from "../ui/Avatar";
 import { icons } from "./icons";
-import { isAt, NAV, splitTabs, useNav } from "./nav";
+import { isAt, NAV, useNav } from "./nav";
 import { intent, preloadRoute } from "./preload";
 import { bindings, useShortcutOverrides, useShortcuts } from "./shortcuts";
 import { Keys, ShortcutsHelp } from "./ShortcutsHelp";
 import { TelegramBack } from "./TelegramBack";
+import { useLongPress } from "./useLongPress";
 
 /**
  * One scroll position per section (/grades, /mail…), not per URL: opening a grade (?g=), a message (/mail/12) or
@@ -38,6 +40,7 @@ function toTop(to: string, l: Location) {
 }
 
 const CommandPalette = lazy(() => import("./CommandPalette"));
+const DockEditor = lazy(() => import("./DockEditor").then((m) => ({ default: m.DockEditor })));
 
 /** Opens the palette from anywhere (Shell listens). */
 export const openSearch = () => window.dispatchEvent(new Event("ek-search"));
@@ -54,8 +57,7 @@ export function Shell() {
   const location = useLocation();
   const { pathname } = location;
   const unread = useFolderIds("standardType_fmft_unread").data?.length ?? 0;
-  const { visible, compact } = useNav();
-  const { tabs, more } = splitTabs(visible);
+  const { visible, tabs, more, compact } = useNav();
   const moreActive = more.length > 0 && !tabs.some((n) => isAt(n, pathname));
   const me = useMe();
   const appName = me.app.trim() || APP_NAME;
@@ -71,6 +73,9 @@ export function Shell() {
   const tabIndex = moreActive ? tabs.length : tabs.findIndex((n) => isAt(n, pathname));
   const tabbar = useRef<HTMLElement>(null);
   const slider = useTabSlider(tabbar, tabIndex, tabs.map((n) => n.to).join());
+  // Undefined until first opened; stays mounted after, so closing can animate.
+  const [dock, setDock] = useState<boolean>();
+  const hold = useLongPress(() => setDock(true));
   const [search, setSearch] = useState(false);
   const searchKey = bindings(useShortcutOverrides()).search;
   useEffect(() => {
@@ -186,9 +191,11 @@ export function Shell() {
       </div>
 
       <nav
-        className="fixed inset-x-[max(10px,env(safe-area-inset-left))] bottom-[calc(var(--tabbar-gap)+env(safe-area-inset-bottom))] z-20 mx-auto grid h-(--tabbar-h) max-w-[520px] gap-1 rounded-[24px] bg-card/85 p-1 shadow-(--shadow-pop) ring-1 ring-border backdrop-blur-xl backdrop-saturate-150 min-[900px]:hidden"
+        className="fixed inset-x-[max(10px,env(safe-area-inset-left))] bottom-[calc(var(--tabbar-gap)+env(safe-area-inset-bottom))] z-20 mx-auto grid h-(--tabbar-h) max-w-[520px] gap-1 rounded-[24px] bg-card/85 p-1 shadow-(--shadow-pop) ring-1 ring-border backdrop-blur-xl backdrop-saturate-150 select-none [-webkit-touch-callout:none] min-[900px]:hidden"
         aria-label="Galvenā navigācija"
         ref={tabbar}
+        {...hold}
+        onDragStart={(e) => e.preventDefault()}
         style={{ gridTemplateColumns: `repeat(${tabs.length + (more.length ? 1 : 0)}, minmax(0, 1fr))` }}
       >
         <span ref={slider} aria-hidden className="pointer-events-none absolute top-0 left-0 h-7 w-12 rounded-full bg-primary/12 opacity-0 transition-transform duration-300 ease-[cubic-bezier(0.3,0.9,0.3,1)] motion-reduce:transition-none" />
@@ -211,8 +218,14 @@ export function Shell() {
           <CommandPalette onClose={() => setSearch(false)} />
         </Suspense>
       )}
+      {dock !== undefined && (
+        <Suspense fallback={null}>
+          <DockEditor open={dock} onClose={() => setDock(false)} />
+        </Suspense>
+      )}
       <ShortcutsHelp open={help} onClose={() => setHelp(false)} />
       <FocusWatcher />
+      {u && !u.isArchived && <CalendarSync key={profileKey(u)} />}
       <FileViewer />
     </div>
   );

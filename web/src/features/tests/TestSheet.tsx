@@ -15,6 +15,9 @@ import { ClassChart } from "../grades/ClassChart";
 import { scaleOf } from "../grades/stats";
 import { TestQuestions, TestResults } from "../grades/TestReportView";
 import { StudyPlan } from "./StudyPlan";
+import { AddEvent } from "../calendar/AddEvent";
+import { testEvent } from "../calendar/sync";
+import { useBells } from "../../lib/local";
 import type { EvaluationDetail, PastTest, TestReport, UpcomingTest } from "./types";
 
 /** Details of an upcoming or a past test. */
@@ -65,6 +68,7 @@ function Topic({ text, missing }: { text: UpcomingTest["description"]; missing: 
 }
 
 function UpcomingDetail({ t }: { t: UpcomingTest }) {
+  const bells = useBells();
   const facts: Fact[] = [];
   if (t.lessonNumber) facts.push(["Stunda", `${t.lessonNumber}. stunda`]);
   if (t.teachers.length) facts.push([t.teachers.length > 1 ? "Skolotāji" : "Skolotājs", t.teachers.join(", ")]);
@@ -72,6 +76,10 @@ function UpcomingDetail({ t }: { t: UpcomingTest }) {
     <>
       <Topic text={t.description} missing="Skolotājs tēmu nav norādījis." />
       <StudyPlan key={t.key} t={t} />
+      <section className="grid">
+        <h3 className="mb-1.5">Kalendārs</h3>
+        <AddEvent key={t.key} suggested={testEvent(t, bells)} file="parbaudes-darbs.ics" />
+      </section>
       {!!facts.length && <Facts items={facts} />}
       {t.lastModification && (
         <p className="text-sm text-muted-foreground">
