@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { isChild, isParentUser, useChildren } from "../lib/children";
 import { useUser } from "../lib/queries";
 import { ChildBadge, useSwitchProfile } from "./ChildMenu";
-import { BellRing, BookCheck, BookOpen, CalendarArrowDown, CalendarArrowUp, CalendarX2, ClipboardCheck, Keyboard, Mail, Moon, NotebookText, Search, Sun, SunMoon } from "lucide-react";
+import { BellRing, BookCheck, BookOpen, CalendarArrowDown, CalendarArrowUp, CalendarPlus, CalendarX2, ClipboardCheck, Keyboard, Mail, Moon, NotebookText, Search, Sun, SunMoon } from "lucide-react";
 import { useDeferredValue, useMemo, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -180,6 +180,7 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
               {item("act:week.next", "Nākamā nedēļa", week(1), <CalendarArrowDown aria-hidden />, "dienasgrāmata")}
               {item("act:week.prev", "Iepriekšējā nedēļa", week(-1), <CalendarArrowUp aria-hidden />, "dienasgrāmata")}
               {item("act:week.now", "Šīs nedēļas dienasgrāmata", go("/diary"), <BookOpen aria-hidden />, "šodiena")}
+              {user && !user.isArchived && item("act:calendar", "Pārbaudes darbi manā kalendārā", go("/tests?calendar=1"), <CalendarPlus aria-hidden />, "google outlook apple sinhronizēt ics")}
               {item("act:light", "Gaišā tēma", theme(a.light), <Sun aria-hidden />, "izskats režīms")}
               {item("act:dark", "Tumšā tēma", theme(a.dark), <Moon aria-hidden />, "izskats režīms nakts")}
               {item("act:auto", "Tēma pēc sistēmas", theme("auto"), <SunMoon aria-hidden />, "izskats režīms automātiski")}

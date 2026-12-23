@@ -277,6 +277,7 @@ function MiniBody({ type }: { type: Mini["type"] }) {
 
 const MORE: { title: string; text: ReactNode; /** Not for phones. */ wide?: boolean }[] = [
   { title: "Statistika bez Ģimenes komplekta", text: "Vidējās saliekam no dienasgrāmatas. Ar klasi salīdzinām, ja kāds klasesbiedrs ar komplektu arī lieto lietotni." },
+  { title: "Sinhronizē ar savu kalendāru", text: "Stundas un pārbaudes darbi paši nonāk Google, Outlook vai Apple kalendārā un atjaunojas ikreiz, kad atver lietotni. Atsevišķu mājasdarbu vai pārbaudes darbu vari pievienot ar savu laiku un atgādinājumu." },
   { title: "Atzīmju kalkulators", text: "Parāda, kāda atzīme vajadzīga nākamajā darbā, lai tiktu pie vidējās, ko gribi." },
   { title: "Atveras uzreiz", text: "Lapas un dati tiek ielādēti, pirms tos atver, un paliek atmiņā arī pēc pārlādes." },
   { title: "Bez peles", text: "Katrai lapai ir savs taustiņš, nedēļas pāršķir ar bultiņām, un katru taustiņu var mainīt.", wide: true },

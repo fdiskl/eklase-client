@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Search } from "lucide-react";
+import { CalendarSync } from "../features/calendar/CalendarSync";
 import { useFolderIds } from "../features/mail/queries";
 import { currentChildren, isChild, isParentUser, profileKey, profilesQuery } from "../lib/children";
 import { plural } from "../lib/format";
@@ -224,6 +225,7 @@ export function Shell() {
       )}
       <ShortcutsHelp open={help} onClose={() => setHelp(false)} />
       <FocusWatcher />
+      {u && !u.isArchived && <CalendarSync key={profileKey(u)} />}
       <FileViewer />
     </div>
   );

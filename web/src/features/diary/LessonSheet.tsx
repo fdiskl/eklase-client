@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ExternalLink } from "lucide-react";
-import { dayMonth, fullDate, parseDate, sameDay, time } from "../../lib/format";
+import { dayMonth, fullDate, parseDate, sameDay, startOfDay, time } from "../../lib/format";
 import { lessonTimeLabel, useBells } from "../../lib/local";
 import { useSubjectColors } from "../../lib/subjects";
 import { SubjectDot } from "../../ui/Card";
@@ -10,6 +10,8 @@ import { Rich } from "../../ui/Rich";
 import { Modal } from "../../ui/Modal";
 import type { Attachment } from "../../lib/types";
 import { useGradeParam, useGradePreload } from "../grades/GradeSheet";
+import { AddEvent } from "../calendar/AddEvent";
+import { homeworkEvent } from "../calendar/sync";
 import { Answers } from "./Answers";
 import { eventsOf, eventUrl, isNoLesson } from "./data";
 import { eventSource } from "./LessonCard";
@@ -102,6 +104,7 @@ function LessonDetail({ lesson: l, date, test, scheduled, homework: hw }: OpenLe
     (d, i, all) => (d.text || d.attachments?.length) && all.findIndex((x) => x.text === d.text) === i,
   );
   const events = eventsOf(l);
+  const bells = useBells();
 
   const teachers = [...new Set([...subjects.map((x) => x.creation?.authorName), ...homework.map((h) => h.authorName), ...(scheduled?.discipline.teacherNames ?? [])].filter(Boolean))] as string[];
   const mods: Modification[] = [
@@ -152,6 +155,11 @@ function LessonDetail({ lesson: l, date, test, scheduled, homework: hw }: OpenLe
                     Uzdeva {h.authorName}, {stamp(h.timeCreated)}
                   </Quiet>
                   {h.areAnswersEnabled && <Answers h={h} />}
+                  {parseDate(h.lessonDate) >= startOfDay(new Date()) && (
+                    <div className="mt-3 grid">
+                      <AddEvent suggested={homeworkEvent(h, bells)} file="majasdarbs.ics" />
+                    </div>
+                  )}
                 </li>
               );
             })}
