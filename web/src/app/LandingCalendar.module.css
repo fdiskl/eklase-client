@@ -103,6 +103,12 @@
   transition: background-color 150ms, box-shadow 150ms;
 }
 
+@media (max-width: 899px) {
+  .frame:not([data-look="app"]) .event {
+    padding: 1px 2px 1px 5px;
+  }
+}
+
 /* With reduced motion the calendar simply changes. */
 @media (prefers-reduced-motion: no-preference) {
   .frame {
@@ -116,18 +122,12 @@
   .event[data-kind="own"] {
     transition: opacity 250ms;
   }
-  .busy .event {
-    animation: lift 650ms ease-in-out calc(var(--i) * 12ms);
-  }
   .swap {
     animation: swap 380ms ease-out backwards;
   }
   .toast {
-    animation: toast 3600ms ease-out 700ms both;
+    animation: toast 3600ms ease-out 500ms both;
   }
-}
-@keyframes lift {
-  50% { transform: translateY(-5px) scale(1.03); }
 }
 @keyframes swap {
   from { opacity: 0; }
