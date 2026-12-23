@@ -1,0 +1,139 @@
+/* The landing page's sync demo (LandingCalendar.tsx). One frame that is dressed as Noteklase's diary (the theme's own
+   tokens) or, once "synced", as Google Calendar, Outlook or Apple Calendar. Those three keep their own colours whatever
+   the theme is; only light or dark follows it. The lessons are the same elements throughout, so they travel. */
+
+.frame {
+  /* Named apart from the theme's tokens, which the diary's look takes them from. */
+  --k-bg: var(--paper);
+  --k-grid: var(--paper);
+  --k-ink: var(--color-foreground);
+  --k-sub: var(--color-muted-foreground);
+  --k-line: transparent;
+  --k-mark: var(--color-urgent);
+  --k-mark-ink: var(--color-urgent-foreground);
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--r-xl);
+  color: var(--k-ink);
+  background: var(--k-bg);
+}
+.frame[data-look="google"] {
+  --k-bg: #f8fafd; --k-grid: #fff; --k-ink: #1f1f1f; --k-sub: #5f6368; --k-line: #dde3ea; --k-mark: #0b57d0; --k-mark-ink: #fff;
+  --k-lesson: #3f51b5; --k-test: #d50000; --k-own: #0b8043; --k-event-ink: #fff;
+  font-family: "Google Sans", Roboto, Arial, sans-serif;
+}
+.frame[data-look="outlook"] {
+  --k-bg: #fff; --k-grid: #fff; --k-ink: #242424; --k-sub: #616161; --k-line: #e0e0e0; --k-mark: #0f6cbd; --k-mark-ink: #fff;
+  --k-lesson: #cfe4fa; --k-test: #f9d9dc; --k-own: #d5ecd5; --k-event-ink: #242424;
+  --k-lesson-bar: #0f6cbd; --k-test-bar: #c50f1f; --k-own-bar: #107c10;
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+.frame[data-look="apple"] {
+  --k-bg: #fff; --k-grid: #fff; --k-ink: #1d1d1f; --k-sub: #7a7a80; --k-line: #e5e5ea; --k-mark: #ff3b30; --k-mark-ink: #fff;
+  --k-lesson: #d3ebfd; --k-test: #ffdcda; --k-own: #dbf5e1; --k-event-ink: #14415f; --k-test-ink: #8a1a14; --k-own-ink: #17592a;
+  --k-lesson-bar: #1badf8; --k-test-bar: #ff3b30; --k-own-bar: #34c759;
+  font-family: -apple-system, "SF Pro Text", "Helvetica Neue", Inter, Arial, sans-serif;
+}
+:global([data-dark]) .frame[data-look="google"] {
+  --k-bg: #1b1b1b; --k-grid: #131314; --k-ink: #e3e3e3; --k-sub: #b0b3b8; --k-line: #333537; --k-mark: #a8c7fa; --k-mark-ink: #062e6f;
+}
+:global([data-dark]) .frame[data-look="outlook"] {
+  --k-bg: #1f1f1f; --k-grid: #1f1f1f; --k-ink: #fff; --k-sub: #adadad; --k-line: #3a3a3a; --k-mark: #479ef5; --k-mark-ink: #0a2e4a;
+  --k-lesson: #0e3a5c; --k-test: #571d22; --k-own: #1c401c; --k-event-ink: #fff; --k-lesson-bar: #479ef5; --k-test-bar: #dc626d; --k-own-bar: #54b054;
+}
+:global([data-dark]) .frame[data-look="apple"] {
+  --k-bg: #1e1e1e; --k-grid: #1e1e1e; --k-ink: #f5f5f7; --k-sub: #98989d; --k-line: #38383a; --k-mark: #ff453a;
+  --k-lesson: #12394f; --k-test: #56211e; --k-own: #1d4428; --k-event-ink: #a9defc; --k-test-ink: #ffb8b3; --k-own-ink: #a8ebb8;
+}
+
+.grid {
+  background: var(--k-grid);
+}
+.line {
+  border-color: var(--k-line);
+}
+
+/* ---- Events ---- */
+
+.event {
+  position: absolute;
+  overflow: hidden;
+  inset-inline: 3px;
+  padding: 0.375rem 0.4375rem;
+  border-radius: 8px;
+  line-height: 1.2;
+  background: color-mix(in srgb, var(--subj) 17%, var(--sheet));
+}
+.frame:not([data-look="app"]) .event {
+  inset-inline: 1px 4px;
+  padding: 2px 6px;
+  font-size: 0.6875rem;
+  line-height: 1.15;
+  color: var(--k-event-ink);
+  background: var(--k-lesson);
+  box-shadow: inset 3px 0 var(--k-lesson-bar, transparent);
+}
+.frame:not([data-look="app"]) .event[data-kind="test"] {
+  color: var(--k-test-ink, var(--k-event-ink));
+  background: var(--k-test);
+  box-shadow: inset 3px 0 var(--k-test-bar, transparent);
+}
+.frame:not([data-look="app"]) .event[data-kind="own"] {
+  color: var(--k-own-ink, var(--k-event-ink));
+  background: var(--k-own);
+  box-shadow: inset 3px 0 var(--k-own-bar, transparent);
+}
+.frame[data-look="google"] .event {
+  border-radius: 5px;
+}
+.frame[data-look="outlook"] .event {
+  padding-left: 9px;
+  border-radius: 4px;
+}
+.frame[data-look="apple"] .event {
+  padding-left: 9px;
+  border-radius: 5px;
+  font-weight: 600;
+}
+.frame[data-look="app"] .event[data-kind="own"] {
+  opacity: 0;
+}
+
+.button {
+  transition: background-color 150ms, box-shadow 150ms;
+}
+
+/* With reduced motion the calendar simply changes. */
+@media (prefers-reduced-motion: no-preference) {
+  .frame {
+    transition: background-color 400ms;
+  }
+  .event {
+    transition: 620ms cubic-bezier(0.3, 1.15, 0.4, 1) calc(var(--i) * 18ms);
+    transition-property: top, height, left, right, padding, border-radius, background-color, color, box-shadow, opacity;
+  }
+  /* Own plans were already in that calendar: they are there as soon as it is. */
+  .event[data-kind="own"] {
+    transition: opacity 250ms;
+  }
+  .busy .event {
+    animation: lift 650ms ease-in-out calc(var(--i) * 12ms);
+  }
+  .swap {
+    animation: swap 380ms ease-out backwards;
+  }
+  .toast {
+    animation: toast 3600ms ease-out 700ms both;
+  }
+}
+@keyframes lift {
+  50% { transform: translateY(-5px) scale(1.03); }
+}
+@keyframes swap {
+  from { opacity: 0; }
+}
+@keyframes toast {
+  0% { opacity: 0; transform: translateY(16px); }
+  8%, 88% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: none; visibility: hidden; }
+}

@@ -27,7 +27,8 @@ API reference: `../docs/API.md`. Sample responses (personal data, git-ignored) l
   chunk, preloaded from main.tsx so the bare form never flashes first); Telegram gets the form alone. It is
   drawn as an exercise book: a cover in the theme's accent (`.cover` in `Landing.module.css`; dark themes get a deep
   mix) with the form as its label, and a back cover. `LandingDemo.tsx` is the app window in the hero: four `NAV` pages
-  with invented data, switched by click or by their number keys; below 900px (`PHONE`) it is the app's phone layout. The theme
+  with invented data, switched by click or by their number keys; below 900px (`PHONE`) it is the app's phone layout. `LandingCalendar.tsx`
+  is the diary's week that, on a click, turns into a Google, Outlook or Apple lookalike (no logos), the lessons moving to their times. The theme
   shelf calls `setAppearance` (the choice is kept and syncs after login), and the board copies the Today `PRESETS`
   (keep in step). Update it when a section gains something worth telling.
 - Routes are `/`, `/diary/*`, `/grades/*`, `/tests/*`, `/attendance/*`, `/mail/*`, `/profile/*`, so a feature may use

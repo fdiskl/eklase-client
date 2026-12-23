@@ -24,7 +24,7 @@ const SUBJECTS = {
 } as const;
 export type SubjectKey = keyof typeof SUBJECTS;
 export const subjectName = (k: SubjectKey) => SUBJECTS[k][0];
-const subj = (k: SubjectKey) => ({ "--subj": `var(--s-${SUBJECTS[k][1]})` }) as CSSProperties;
+export const subj = (k: SubjectKey) => ({ "--subj": `var(--s-${SUBJECTS[k][1]})` }) as CSSProperties;
 
 export function Dot({ k, className }: { k: SubjectKey; className?: string }) {
   return <span aria-hidden className={cn("inline-block size-2 shrink-0 rounded-full bg-(--subj)", className)} style={subj(k)} />;
@@ -119,7 +119,7 @@ export default function AppWindow() {
 }
 
 /** This week and today's place in it; at a weekend, next week with Monday as today. */
-function schoolWeek() {
+export function schoolWeek() {
   const now = new Date();
   const weekend = now.getDay() === 0 || now.getDay() === 6;
   return { monday: addDays(startOfWeek(now), weekend ? 7 : 0), today: weekend ? 0 : now.getDay() - 1 };
