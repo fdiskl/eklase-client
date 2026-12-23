@@ -19,7 +19,7 @@ import { BellsSetting } from "./Bells";
 import { AppearanceSetting } from "./Appearance";
 import { ColorsSetting } from "./Colors";
 import { MeSetting } from "./Me";
-import { MenuSetting } from "./Menu";
+import { DockSetting, MenuSetting } from "./Menu";
 import { useMe } from "../../lib/me";
 import { Avatar } from "../../ui/Avatar";
 import { Group, SettingRow, SwitchRow } from "./Settings";
@@ -68,6 +68,7 @@ export default function Profile() {
                 <Group title="Pielāgošana">
                   <AppearanceSetting {...modal("izskats")} />
                   <MenuSetting {...modal("izvelne")} />
+                  <DockSetting {...modal("josla")} />
                   <ColorsSetting {...modal("krasas")} />
                   <MeSetting u={u} {...modal("vards")} />
                 </Group>

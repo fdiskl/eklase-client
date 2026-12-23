@@ -1,19 +1,31 @@
 // "Izvēlne": order and visibility of the sections, the page the app opens on, icon-only rail (src/app/nav.ts).
-import { ArrowDown, ArrowUp, Eye, EyeOff, PanelLeft } from "lucide-react";
+import { ArrowDown, ArrowUp, Eye, EyeOff, PanelBottom, PanelLeft } from "lucide-react";
 import { Fragment } from "react";
 import { cn } from "@/lib/utils";
+import { DockEditor } from "../../app/DockEditor";
 import { icons } from "../../app/icons";
-import { NAV, PINNED, resetNav, setNav, splitTabs, useNav } from "../../app/nav";
+import { NAV, PINNED, resetNav, setNav, useNav } from "../../app/nav";
 import { Button, Switch } from "../../ui/Controls";
 import { Modal } from "../../ui/Modal";
 import { SettingRow } from "./Settings";
 
 const TOOL = "grid size-9 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-30 pointer-coarse:size-11";
 
+/** "Apakšējā josla": the phone tab bar, arranged apart from the menu's order. */
+export function DockSetting({ open, onOpen, onClose }: { open: boolean; onOpen: () => void; onClose: () => void }) {
+  const { ownTabs } = useNav();
+  return (
+    <>
+      <SettingRow icon={PanelBottom} label="Apakšējā josla telefonā" value={ownTabs ? "Pielāgota" : "Sākotnējā"} onClick={onOpen} />
+      <DockEditor open={open} onClose={onClose} />
+    </>
+  );
+}
+
 export function MenuSetting({ open, onOpen, onClose }: { open: boolean; onOpen: () => void; onClose: () => void }) {
-  const { all, visible, hidden, start, compact, changed } = useNav();
-  const { tabs, more } = splitTabs(visible);
-  const lastTab = more.length ? tabs.at(-1)?.to : undefined;
+  const { all, tabs, more, ownTabs, hidden, start, compact, changed } = useNav();
+  // Only while the phone tab bar follows this order.
+  const lastTab = more.length && !ownTabs ? tabs.at(-1)?.to : undefined;
   const order = all.map((n) => n.to);
   const move = (i: number, by: number) => {
     const next = [...order];
