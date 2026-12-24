@@ -1,7 +1,7 @@
 import { MonitorSmartphone, Share, SquarePlus } from "lucide-react";
 import { install, isApple, useInstallState } from "../../lib/install";
 import { Modal } from "../../ui/Modal";
-import { Group, SettingRow } from "./Settings";
+import { SettingRow } from "./Settings";
 
 /** Adding the app to the home screen: the browser's own question where there is one, else how to do it by hand. */
 export function InstallSetting({ open, onOpen, onClose }: { open: boolean; onOpen: () => void; onClose: () => void }) {
@@ -9,9 +9,7 @@ export function InstallSetting({ open, onOpen, onClose }: { open: boolean; onOpe
   if (state === "none") return null;
   return (
     <>
-      <Group title="Lietotne">
-        <SettingRow icon={MonitorSmartphone} label="Pievienot sākuma ekrānam" onClick={() => (state === "ready" ? void install() : onOpen())} />
-      </Group>
+      <SettingRow icon={MonitorSmartphone} label="Pievienot sākuma ekrānam" onClick={() => (state === "ready" ? void install() : onOpen())} />
       <Modal open={open} onClose={onClose} title="Pievienot sākuma ekrānam" size="sm">
         {isApple() ? (
           <ol className="grid list-decimal gap-3 pl-5">

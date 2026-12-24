@@ -53,7 +53,7 @@ carry the colour and everything else stays quiet.
   (text ≥ 7 on bg/surface, sub ≥ 4.5, accent and grade colours ≥ 3). Telegram's header follows via the `ek-theme` event.
 - **Menu** (`src/app/nav.ts`, Profils `#izvelne`): `useNav()` gives the sections in the user's order without the hidden
   ones, and which are phone tabs (`tabs`) and which go under "Vairāk" (`more`): the first four, unless the user arranged
-  the phone bar on its own (`app/DockEditor.tsx`, Profils `#josla`, the "Vairāk" page, or a long press on the bar). `NAV` is only the full default list. The
+  the phone bar on its own (`app/DockEditor.tsx`, Profils `#josla` via the Izvēlne dialog, the "Vairāk" page, or a long press on the bar). `NAV` is only the full default list. The
   start page redirects only when the app is opened at "/" (`Home` in App.tsx). Synced (`ek.nav`).
 - **Name and avatar** (`src/lib/me.ts`, Profils `#vards`): nickname, emoji (`<Avatar>`) and the app's title. Synced (`ek.me`).
 - **No undo toasts from a dialog**: the overlay covers the toast's button. Offer undo inside the dialog (see Izskats).

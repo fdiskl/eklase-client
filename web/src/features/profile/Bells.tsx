@@ -48,14 +48,13 @@ function nowLine(b: BellSchedule): string | null {
   return "Šodienas stundas ir beigušās.";
 }
 
-const SOURCE: Record<BellSource, string> = { eklase: "No E-klases", default: "Parastais grafiks", custom: "Pašu iestatīti" };
 
 export function BellsSetting({ open, onOpen, onClose }: { open: boolean; onOpen: () => void; onClose: () => void }) {
   const { bells: inUse, source, auto } = useBellSource();
   const times = Object.values(inUse);
   return (
     <>
-      <SettingRow icon={BellRing} label="Zvanu laiki" value={times.length ? `${SOURCE[source]}, ${times[0][0]}–${times[times.length - 1][1]}` : "Nav iestatīti"} onClick={onOpen} />
+      <SettingRow icon={BellRing} label="Zvanu laiki" value={times.length ? `${times[0][0]}–${times[times.length - 1][1]}` : "Nav iestatīti"} onClick={onOpen} />
       {open && <BellsModal inUse={inUse} source={source} auto={auto} onClose={onClose} />}
     </>
   );

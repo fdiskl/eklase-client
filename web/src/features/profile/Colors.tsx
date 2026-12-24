@@ -41,7 +41,6 @@ function useSubjects() {
   };
 }
 
-const PREVIEW = 6;
 const ICONS = ["📐", "🧮", "📖", "✍️", "🧪", "⚛️", "🌿", "🌍", "🏛️", "💻", "🎨", "🎵", "🏃", "🗣️"];
 
 export function ColorsSetting({ open, onOpen, onClose }: { open: boolean; onOpen: () => void; onClose: () => void }) {
@@ -51,18 +50,7 @@ export function ColorsSetting({ open, onOpen, onClose }: { open: boolean; onOpen
 
   return (
     <>
-      <SettingRow
-        icon={Palette}
-        label="Priekšmetu krāsas un ikonas"
-        value={
-          <span className="flex gap-1" aria-hidden>
-            {subjects.slice(0, PREVIEW).map((name) => (
-              <SubjectDot key={name} name={name} size={12} />
-            ))}
-          </span>
-        }
-        onClick={onOpen}
-      />
+      <SettingRow icon={Palette} label="Priekšmetu krāsas" onClick={onOpen} />
       <Modal open={open} onClose={onClose} title="Priekšmetu krāsas un ikonas">
         {pending ? (
           <Loading lines={6} />

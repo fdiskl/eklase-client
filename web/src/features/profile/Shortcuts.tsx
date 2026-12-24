@@ -44,7 +44,7 @@ export function ShortcutsSetting({ open, onOpen, onClose }: { open: boolean; onO
 
   return (
     <>
-      <SettingRow icon={Keyboard} label="Īsinājumtaustiņi" value={changed ? "Mainīti" : "Noklusētie"} onClick={onOpen} />
+      <SettingRow icon={Keyboard} label="Īsinājumtaustiņi" value={changed ? "Mainīti" : undefined} onClick={onOpen} />
       <Modal
         open={open}
         onClose={close}

@@ -14,7 +14,7 @@ import { SettingRow } from "./Settings";
 const AVATARS = ["😀", "😎", "🤓", "🥷", "🦊", "🐱", "🐶", "🐸", "🦉", "🐝", "🌻", "🍀", "⚽", "🎧", "🎨", "🚀"];
 export const INPUT = "h-11 w-full rounded-lg bg-card px-3 text-base ring-1 ring-input outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring";
 
-export function MeSetting({ u, open, onOpen, onClose }: { u: User; open: boolean; onOpen: () => void; onClose: () => void }) {
+export function MeSetting({ u, row, open, onOpen, onClose }: { u: User; row: boolean; open: boolean; onOpen: () => void; onClose: () => void }) {
   const me = useMe();
   const name = me.name.trim();
   const changed = !!(name || me.emoji || me.app.trim());
@@ -22,7 +22,8 @@ export function MeSetting({ u, open, onOpen, onClose }: { u: User; open: boolean
   const parent = isParentUser(u);
   return (
     <>
-      <SettingRow icon={Smile} label={parent ? "Lietotnes nosaukums" : "Vārds un avatārs"} value={parent ? me.app.trim() || APP_NAME : [me.emoji, name].filter(Boolean).join(" ") || "Kā E-klasē"} onClick={onOpen} />
+      {/* On a desktop a student opens this from the pencil beside their name instead. */}
+      {row && <SettingRow icon={Smile} label={parent ? "Lietotnes nosaukums" : "Vārds un avatārs"} value={parent ? me.app.trim() || APP_NAME : [me.emoji, name].filter(Boolean).join(" ") || undefined} onClick={onOpen} />}
       <Modal
         open={open}
         onClose={onClose}
