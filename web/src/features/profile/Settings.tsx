@@ -2,10 +2,10 @@
 import { ChevronRight, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
-export function Group({ title, children }: { title: string; children: ReactNode }) {
+export function Group({ title, children }: { title?: string; children: ReactNode }) {
   return (
     <section>
-      <h2 className="mb-2 text-base">{title}</h2>
+      {title && <h2 className="mb-2 text-base">{title}</h2>}
       <ul className="overflow-hidden rounded-xl bg-card ring-1 ring-border [&>li]:border-b [&>li:last-child]:border-b-0">{children}</ul>
     </section>
   );

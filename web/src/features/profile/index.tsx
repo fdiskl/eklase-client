@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Baby, Bell, CalendarRange, Check, EllipsisVertical, ExternalLink, Home, Link2, LogOut, Pin, Scale } from "lucide-react";
+import { Baby, Bell, CalendarRange, Check, ChevronRight, ChevronsUpDown, EllipsisVertical, ExternalLink, Home, Link2, LogOut, Pencil, Pin, Scale, SlidersHorizontal, UserRound } from "lucide-react";
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
@@ -39,103 +39,165 @@ const numDate = (x: string) => {
 
 const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 
-/** The open setting lives in the URL hash: /profile#zvani opens the bell times. */
-function useHashModal() {
-  const { hash } = useLocation();
+/**
+ * The open setting lives in the URL hash: /profile#zvani opens the bell times. `under` names the dialog a setting is
+ * reached from, which stays open beneath it.
+ */
+function useHashModal(under: Record<string, string>) {
+  const { hash, state } = useLocation();
   const navigate = useNavigate();
+  const now = hash.slice(1);
   return (id: string) => ({
-    open: hash === `#${id}`,
-    onOpen: () => navigate({ hash: id }),
-    onClose: () => navigate({ hash: "" }, { replace: true }),
+    open: now === id || under[now] === id,
+    onOpen: () => navigate({ hash: id }, { state: { opened: true } }),
+    // Back to where it was opened from; a link straight here has nothing to go back to.
+    onClose: () => void (state?.opened ? navigate(-1) : navigate({ hash: under[id] ?? "" }, { replace: true })),
   });
 }
 
 export default function Profile() {
   const user = useUser();
-  const modal = useHashModal();
+  return (
+    <Page title="Profils">
+      <Query q={user}>{(u) => <Sections u={u} />}</Query>
+    </Page>
+  );
+}
+
+/** On a phone the look of the app sits behind one "Pielāgošana" row, and the account behind the name. */
+function Sections({ u }: { u: User }) {
+  const phone = useMedia("(max-width: 899px)");
+  const parent = isParentUser(u);
+  const look = ["izskats", "krasas", "izvelne", "josla", "isinajumi", "instalet", ...(parent ? ["vards"] : [])];
+  const account = ["konts", "pazinojumi", parent ? "berns" : "vards"];
+  const modal = useHashModal(phone ? Object.fromEntries([...look.map((id) => [id, "pielagot"]), ...account.map((id) => [id, "profils"])]) : {});
   // Keyboard shortcuts only matter where there's a keyboard (a fine pointer is the closest signal).
   const keyboard = useMedia("(any-pointer: fine)");
   const showPlain = useShowPlainAvg();
+  const custom = modal("pielagot");
+  const profile = modal("profils");
+
+  const me = <MeSetting u={u} row={parent || phone} {...modal("vards")} />;
+  const child = parent && <ChildSetting u={u} row={phone} {...modal("berns")} />;
+  const lookRows = (
+    <>
+      <AppearanceSetting {...modal("izskats")} />
+      <ColorsSetting {...modal("krasas")} />
+      <MenuSetting {...modal("izvelne")} onDock={modal("josla").onOpen} />
+      <DockSetting {...modal("josla")} />
+      {keyboard && <ShortcutsSetting {...modal("isinajumi")} />}
+      {parent && me}
+      <InstallSetting {...modal("instalet")} />
+    </>
+  );
+  const accountRows = (
+    <>
+      {!parent && me}
+      {child}
+      <AccountRows u={u} details={modal("konts")} notifications={modal("pazinojumi")} />
+    </>
+  );
+  const study = (
+    <Group title="Mācības">
+      <YearSetting u={u} {...modal("gads")} />
+      <BellsSetting {...modal("zvani")} />
+      <SwitchRow icon={Scale} label="Parastā vidējā" hint="Rādīt līdzās svērtajai." checked={showPlain} onChange={setShowPlainAvg} />
+    </Group>
+  );
+  const links = <LinksGroup {...modal("saites")} />;
+  const note = <p className="text-sm text-muted-foreground">Neoficiāla E-klases lietotne. Ja kaut kas izskatās nepareizi, pārbaudi oficiālajā E-klasē.</p>;
+
+  if (phone)
+    return (
+      <>
+        <Identity u={u} phone onOpen={profile.onOpen} />
+        <div className="grid gap-6">
+          {study}
+          <Group>
+            <SettingRow icon={SlidersHorizontal} label="Pielāgošana" onClick={custom.onOpen} />
+          </Group>
+          {links}
+          {note}
+        </div>
+        <Modal open={custom.open} onClose={custom.onClose} title="Pielāgošana">
+          <Group>{lookRows}</Group>
+        </Modal>
+        <Modal open={profile.open} onClose={profile.onClose} title="Profils">
+          <Group>{accountRows}</Group>
+        </Modal>
+      </>
+    );
+
   return (
-    <Page title="Profils">
-      <Query q={user}>
-        {(u) => (
-          <>
-            <Identity u={u} />
-            <PinnedLinks />
-            <div className="grid items-start gap-x-10 gap-y-8 min-[1100px]:grid-cols-2">
-              <div className="grid gap-8">
-                <Group title="Pielāgošana">
-                  <AppearanceSetting {...modal("izskats")} />
-                  <MenuSetting {...modal("izvelne")} />
-                  <DockSetting {...modal("josla")} />
-                  <ColorsSetting {...modal("krasas")} />
-                  <MeSetting u={u} {...modal("vards")} />
-                </Group>
-                <Group title="Iestatījumi">
-                  {isParentUser(u) && <ChildSetting u={u} {...modal("berns")} />}
-                  <YearSetting u={u} {...modal("gads")} />
-                  <BellsSetting {...modal("zvani")} />
-                  <SwitchRow icon={Scale} label="Parastā vidējā" hint="Rādīt līdzās svērtajai." checked={showPlain} onChange={setShowPlainAvg} />
-                  {keyboard && <ShortcutsSetting {...modal("isinajumi")} />}
-                </Group>
-                <Account u={u} notifications={modal("pazinojumi")} />
-              </div>
-              <div className="grid gap-8">
-                <InstallSetting {...modal("instalet")} />
-                <LinksGroup {...modal("saites")} />
-                <About />
-              </div>
-            </div>
-          </>
-        )}
-      </Query>
-    </Page>
+    <>
+      <Identity u={u} onOpen={modal(parent ? "berns" : "vards").onOpen} />
+      {!parent && me}
+      {child}
+      <div className="grid items-start gap-x-10 gap-y-6 min-[1100px]:grid-cols-2">
+        <div className="grid gap-6">
+          {study}
+          <Group title="Pielāgošana">{lookRows}</Group>
+        </div>
+        <div className="grid gap-6">
+          {links}
+          <section>
+            <Group title="Konts">
+              <AccountRows u={u} details={modal("konts")} notifications={modal("pazinojumi")} />
+            </Group>
+            <div className="mt-3">{note}</div>
+          </section>
+        </div>
+      </div>
+    </>
   );
 }
 
 type ModalState = { open: boolean; onOpen: () => void; onClose: () => void };
 
-function Identity({ u }: { u: User }) {
+/** Who this is. A phone taps it for the account; a desktop has a button to change the name or the child. */
+function Identity({ u, phone, onOpen }: { u: User; phone?: boolean; onOpen: () => void }) {
   const nick = useMe().name.trim();
   const full = `${u.firstName} ${u.lastName}`;
-  // The name is the child's, the role the parent's own.
-  if (isParentUser(u))
-    return (
-      <div className="mb-8 flex items-center gap-4">
-        <ChildBadge first={u.firstName} last={u.lastName} className="size-16 text-xl font-bold" />
-        <div className="min-w-0">
-          <h2 className="text-xl font-bold wrap-anywhere">{full}</h2>
-          <p>
-            {u.class.name} klase, {u.school.name.trim()}
-          </p>
-          <p className="text-sm text-muted-foreground">Tava loma E-klasē: {u.personTypeName}</p>
-        </div>
-      </div>
-    );
+  // The name is the child's, the role the parent's own (under "Konta dati").
+  const parent = isParentUser(u);
+  const action = phone ? "Profils" : parent ? "Mainīt bērnu" : "Vārds un avatārs";
+  const Icon = parent ? ChevronsUpDown : Pencil;
   return (
-    <div className="mb-8 flex items-center gap-4">
-      <Avatar first={u.firstName} last={u.lastName} className="size-16 bg-primary/8 text-xl font-bold text-primary" emojiClass="text-4xl" />
-      <div className="min-w-0">
-        <h2 className="text-xl font-bold wrap-anywhere">{nick || full}</h2>
-        {nick && <p>{full}</p>}
-        <p>
-          {cap(u.personTypeName)}, {u.class.name}
+    <div className={cn("relative mb-6 flex items-center gap-4", phone && "rounded-xl bg-card p-3 ring-1 ring-border")}>
+      {parent ? (
+        <ChildBadge first={u.firstName} last={u.lastName} className="size-14 text-lg font-bold" />
+      ) : (
+        <Avatar first={u.firstName} last={u.lastName} className="size-14 bg-primary/8 text-lg font-bold text-primary" emojiClass="text-3xl" />
+      )}
+      <div className={cn("min-w-0", phone && "flex-1")}>
+        <h2 className="text-xl font-bold wrap-anywhere">{(!parent && nick) || full}</h2>
+        <p className="text-sm text-muted-foreground">
+          {!parent && nick && `${full}, `}
+          {u.class.name}, {u.school.name.trim()}
         </p>
-        <p className="text-sm text-muted-foreground">{u.school.name.trim()}</p>
       </div>
+      {phone ? (
+        <>
+          <ChevronRight aria-hidden size={18} className="shrink-0 text-muted-foreground" />
+          <button type="button" className="absolute inset-0 rounded-xl active:bg-foreground/5" aria-haspopup="dialog" aria-label={`${action}: ${full}`} onClick={onOpen} />
+        </>
+      ) : (
+        <button type="button" className="grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground ring-1 ring-border hover:bg-accent" aria-haspopup="dialog" aria-label={action} title={action} onClick={onOpen}>
+          <Icon aria-hidden size={18} />
+        </button>
+      )}
     </div>
   );
 }
 
 // ---- Children (parents) ----
 
-function ChildSetting({ u, open, onOpen, onClose }: { u: User } & ModalState) {
+function ChildSetting({ u, row, open, onOpen, onClose }: { u: User; row: boolean } & ModalState) {
   const { go, busy } = useSwitchProfile();
   const q = useQuery(profilesQuery);
   return (
     <>
-      <SettingRow icon={Baby} label="Bērns" value={`${u.firstName}, ${u.class.name}`} onClick={onOpen} />
+      {row && <SettingRow icon={Baby} label="Bērns" value={u.firstName} onClick={onOpen} />}
       <Modal open={open} onClose={onClose} title="Bērns" size="sm">
         <Query q={q} lines={3}>
           {(data) => (
@@ -183,7 +245,7 @@ function YearSetting({ u, open, onOpen, onClose }: { u: User } & ModalState) {
 
   return (
     <>
-      <SettingRow icon={CalendarRange} label="Mācību gads" value={`${u.studyYear.name}, ${u.class.name}`} onClick={onOpen} />
+      <SettingRow icon={CalendarRange} label="Mācību gads" value={u.studyYear.name} onClick={onOpen} />
       <Modal open={open} onClose={onClose} title="Mācību gads" size="sm">
         <Query q={q} lines={4}>
           {(data) => {
@@ -226,28 +288,31 @@ function YearSetting({ u, open, onOpen, onClose }: { u: User } & ModalState) {
 
 // ---- Account ----
 
-function Account({ u, notifications }: { u: User; notifications: ModalState }) {
+function AccountRows({ u, details, notifications }: { u: User; details: ModalState; notifications: ModalState }) {
   const p = u.premiumSubscription;
   const facts = [
     ["Lietotājvārds", u.username],
+    ["Tava loma E-klasē", isParentUser(u) ? u.personTypeName : cap(u.personTypeName)],
     ["E-pasts", u.emailAddress],
     ["Tālrunis", u.phoneNumber],
     ["Ģimenes komplekts", p?.isActive ? `Aktīvs${p.endDate ? ` līdz ${numDate(p.endDate)}` : ""}` : "Nav aktīvs"],
   ].filter(([, v]) => v);
   return (
-    <section>
-      <h2 className="mb-2 text-base">Konts</h2>
-      {/* Plain text, not rows in a card: nothing here opens anything. */}
-      <dl className="mb-3 grid gap-2">
-        {facts.map(([name, v]) => (
-          <div key={name} className="flex flex-wrap items-baseline justify-between gap-x-4 px-4">
-            <dt className="text-sm text-muted-foreground">{name}</dt>
-            <dd className="min-w-0 wrap-anywhere">{v}</dd>
-          </div>
-        ))}
-      </dl>
+    <>
+      <SettingRow icon={UserRound} label="Konta dati" onClick={details.onOpen} />
       <NotificationSetting id={u.userPublicId} {...notifications} />
-    </section>
+      <Logout />
+      <Modal open={details.open} onClose={details.onClose} title="Konta dati" size="sm">
+        <dl className="grid gap-4">
+          {facts.map(([name, v]) => (
+            <div key={name}>
+              <dt className="text-sm text-muted-foreground">{name}</dt>
+              <dd className="wrap-anywhere">{v}</dd>
+            </div>
+          ))}
+        </dl>
+      </Modal>
+    </>
   );
 }
 
@@ -282,9 +347,7 @@ function NotificationSetting({ id, open, onOpen, onClose }: { id: string } & Mod
   const active = channels.filter((c) => c.on.length).map((c) => c.name);
   return (
     <>
-      <ul className="overflow-hidden rounded-xl bg-card ring-1 ring-border">
-        <SettingRow icon={Bell} label="Paziņojumi" value={q.data && (active.join(", ") || "Izslēgti")} onClick={onOpen} />
-      </ul>
+      <SettingRow icon={Bell} label="Paziņojumi" value={q.data && (active.join(", ") || "Izslēgti")} onClick={onOpen} />
       <Modal open={open} onClose={onClose} title="Paziņojumi" description="Paziņojumus var mainīt oficiālajā E-klases lietotnē." size="sm">
         <Query q={q} lines={3}>
           {() => (
@@ -315,45 +378,45 @@ function NotificationSetting({ id, open, onOpen, onClose }: { id: string } & Mod
 
 // ---- Links ----
 
-const SHOWN = 5;
+const SHOWN = 3;
 
-/** The first few school links on the page, everything in a modal. */
+/** Pinned links, then school links up to SHOWN, everything in a modal. */
 function LinksGroup({ open, onOpen, onClose }: ModalState) {
   const q = useQuery({ queryKey: ["profile", "links"], queryFn: () => ek<Links>("/links"), staleTime: 30 * 60_000 });
+  const pins = usePinned();
+  // Pins are kept on the account, so they show even while the school's list can't be had.
+  if (!q.data && !pins.length) return <Query q={q} lines={3}>{() => null}</Query>;
+  const school = q.data?.schoolLinks ?? [];
+  const remote = q.data?.remoteSystemsLinks ?? [];
+  // SSO links need a one-time token from POST /links/tokenize; opened directly they show a blank page.
+  const direct = remote.filter((x) => !x.isSingleSignOn);
+  const sso = remote.filter((x) => x.isSingleSignOn);
+  const all = [...school, ...direct];
+  if (!pins.length && !all.length && !sso.length) return null;
+  const rest = all.filter((x) => !isPinned(pins, x));
+  const shown = [...pins.map((x) => ({ ...x, isSingleSignOn: false })), ...rest.slice(0, Math.max(0, SHOWN - pins.length))];
+  const hidden = all.some((x) => !isPinned(shown, x));
+  const more = hidden || sso.length > 0;
   return (
-    <Query q={q} lines={5}>
-      {(l) => {
-        const school = l.schoolLinks ?? [];
-        const remote = l.remoteSystemsLinks ?? [];
-        // SSO links need a one-time token from POST /links/tokenize; opened directly they show a blank page.
-        const direct = remote.filter((x) => !x.isSingleSignOn);
-        const sso = remote.filter((x) => x.isSingleSignOn);
-        const all = [...school, ...direct];
-        if (!all.length && !sso.length) return null;
-        const more = all.length > SHOWN || sso.length > 0;
-        return (
-          <>
-            <Group title="Saites">
-              {all.slice(0, SHOWN).map((x) => (
-                <LinkRow key={x.url + x.name} x={x} />
-              ))}
-              {more && <SettingRow icon={Link2} label="Visas saites" value={all.length ? String(all.length) : undefined} onClick={onOpen} />}
-            </Group>
-            <Modal open={open} onClose={onClose} title="Saites">
-              <div className="grid gap-6">
-                {!!school.length && <LinkList title="No skolas" items={school} />}
-                {!!direct.length && <LinkList title="Citas sistēmas" items={direct} />}
-                {!!sso.length && (
-                  <p className="text-sm text-muted-foreground">
-                    {sso.map((x) => x.name.trim()).join(", ")} atveras ar E-klases pieslēgšanos tikai oficiālajā lietotnē, tāpēc šeit tās nav.
-                  </p>
-                )}
-              </div>
-            </Modal>
-          </>
-        );
-      }}
-    </Query>
+    <>
+      <Group title="Saites">
+        {shown.map((x) => (
+          <LinkRow key={x.url + x.name} x={x} />
+        ))}
+        {more && <SettingRow icon={Link2} label="Visas saites" value={hidden ? String(all.length) : undefined} onClick={onOpen} />}
+      </Group>
+      <Modal open={open} onClose={onClose} title="Saites">
+        <div className="grid gap-6">
+          {!!school.length && <LinkList title="No skolas" items={school} />}
+          {!!direct.length && <LinkList title="Citas sistēmas" items={direct} />}
+          {!!sso.length && (
+            <p className="text-sm text-muted-foreground">
+              {sso.map((x) => x.name.trim()).join(", ")} atveras ar E-klases pieslēgšanos tikai oficiālajā lietotnē, tāpēc šeit tās nav.
+            </p>
+          )}
+        </div>
+      </Modal>
+    </>
   );
 }
 
@@ -384,7 +447,6 @@ function LinkRow({ x }: { x: Link }) {
             <span className="sr-only">(piesprausta)</span>
           </span>
         )}
-        <span className="hidden max-w-[34%] truncate text-sm text-muted-foreground sm:inline">{host(x.url)}</span>
         <ExternalLink aria-hidden size={16} className="shrink-0 text-muted-foreground" />
         <span className="sr-only">(atveras jaunā cilnē)</span>
       </a>
@@ -414,43 +476,16 @@ function LinkRow({ x }: { x: Link }) {
   );
 }
 
-/** Pinned links, right under the name so they're the first thing on the Profile tab. */
-function PinnedLinks() {
-  const pins = usePinned();
-  if (!pins.length) return null;
-  return (
-    <div className="mb-8">
-      <Group title="Piespraustās saites">
-        {pins.map((x) => (
-          <LinkRow key={x.url} x={{ ...x, isSingleSignOn: false }} />
-        ))}
-      </Group>
-    </div>
-  );
-}
+// ---- Logout ----
 
-function host(url: string) {
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return "";
-  }
-}
-
-// ---- About + logout ----
-
-function About() {
+function Logout() {
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
   return (
-    <section>
-      <h2 className="mb-2 text-base">Par lietotni</h2>
-      <p className="max-w-[60ch] text-sm text-muted-foreground">
-        Neoficiāla E-klases lietotne. Ja kaut kas izskatās nepareizi, pārbaudi oficiālajā E-klasē.
-      </p>
+    <li>
       <button
         type="button"
-        className="mt-4 flex min-h-14 w-full items-center gap-3.5 rounded-xl px-4 font-medium text-destructive ring-1 ring-border hover:bg-destructive/8 disabled:opacity-60"
+        className="flex min-h-14 w-full items-center gap-3.5 px-4 text-left font-medium text-destructive hover:bg-destructive/8 focus-visible:-outline-offset-2 disabled:opacity-60"
         disabled={busy}
         onClick={async () => {
           setBusy(true);
@@ -465,6 +500,6 @@ function About() {
         <LogOut aria-hidden size={20} strokeWidth={1.9} />
         {busy ? "Iziet…" : "Iziet"}
       </button>
-    </section>
+    </li>
   );
 }
