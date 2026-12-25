@@ -1,0 +1,14 @@
+name = "eklase-web"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-11-01"
+
+# User settings, calendar subscriptions, and shared class statistics (Cloudflare D1).
+# 1. Run: npx wrangler d1 create eklase-prefs
+# 2. Paste the returned database_id below.
+# 3. Apply migrations: npx wrangler d1 migrations apply eklase-prefs --remote
+# 4. Set secret: npx wrangler pages secret put PREFS_SECRET
+[[d1_databases]]
+binding = "DB"
+database_name = "eklase-prefs"
+database_id = "YOUR_D1_DATABASE_ID"
+migrations_dir = "migrations"

@@ -2,8 +2,8 @@
 
 React 19 + TS + Vite, react-router, TanStack Query. Cloudflare Pages Functions in `functions/` do login and proxy
 `/api/ek/<path>` (GET, plus an allowlist of mail and absence-application writes) → `https://my.e-klase.lv/family/api/<path>` (with automatic token refresh).
-API reference: `../docs/API.md`. Sample responses (personal data, git-ignored) live only in the main checkout:
-`/home/mmss/eklase/explore/samples/*.json`.
+API reference: `../docs/API.md`. Sample responses (personal data, git-ignored) live locally under
+`../explore/samples/*.json`.
 
 ## Layout
 - `src/lib/api.ts` — `ek<T>(path, params)` GET JSON, `download()`, `downloadAttachment()`, profile/year selection.
@@ -23,8 +23,9 @@ API reference: `../docs/API.md`. Sample responses (personal data, git-ignored) l
 - `src/ui/` — shared components: `Grade`, `Page`/`Section`, `Ruled`/`Row`, `Rich`/`Attachments`,
   `Loading`/`Empty`/`ErrorState`/`Query`, `Modal`, `Segmented`/`Button`/`Mark`/`Tag`/`Chevron`.
 - `src/app/` — shell, nav, login, routes. `src/features/<name>/index.tsx` default-exports each page.
-- `src/app/Landing.tsx` — signed out in a browser, phones included, Login shows this landing page (lazy
-  chunk, preloaded from main.tsx so the bare form never flashes first); Telegram gets the form alone. It is
+- `src/app/Landing.tsx` — signed out in a browser, phones included, Login shows this landing page unless disabled
+  (`VITE_DISABLE_LANDING=1` at build time or `DISABLE_LANDING=1` on the standalone server); it is a lazy
+  chunk, preloaded from main.tsx so the bare form never flashes first; Telegram gets the form alone. It is
   drawn as an exercise book: a cover in the theme's accent (`.cover` in `Landing.module.css`; dark themes get a deep
   mix) with the form as its label, and a back cover. `LandingDemo.tsx` is the app window in the hero: four `NAV` pages
   with invented data, switched by click or by their number keys; below 900px (`PHONE`) it is the app's phone layout. `LandingCalendar.tsx`
@@ -199,6 +200,6 @@ Telegram's SDK before rendering; the plain website never downloads it. Check wit
   and a school that takes no applications. A reason containing `kļūda` makes the meal refusal fail.
 
 ## Checking your work
-`npm run build` must pass (tsc strict). When several builds run in parallel (worktrees sharing node_modules), use `npx tsc -p tsconfig.app.json --noEmit && npx vite build` instead. Run locally: `npx wrangler pages dev dist --port <yourPort>`, then
+`npm run build:all` must pass (tsc strict across app, functions, and standalone server). When several builds run in parallel (worktrees sharing node_modules), use `npx tsc -p tsconfig.app.json --noEmit && npx vite build` instead. Run locally without Cloudflare Workers via `npm run build:all && PORT=<yourPort> npm start` (or with Wrangler: `npx wrangler pages dev dist --port <yourPort>`), then
 `EKLASE_USER=.. EKLASE_PASS=.. node scripts/shot.mjs http://localhost:<port> <outDir> /path ...` (phone + desktop;
-`SHOT_DARK=1` for dark) and look at the PNGs. Rebuild after changes; wrangler serves `dist/`.
+`SHOT_DARK=1` for dark) and look at the PNGs. Rebuild after changes; both servers serve `dist/`.
