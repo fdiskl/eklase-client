@@ -10,6 +10,7 @@ import { Toaster as Sonner, type ToasterProps } from "sonner"
 const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
+      containerAriaLabel="Paziņojumi"
       theme="system"
       className="toaster group"
       offset={{ bottom: "var(--toast-bottom)" }}
