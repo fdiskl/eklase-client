@@ -9,9 +9,20 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0e1326" media="(prefers-color-scheme: dark)" />
+    <style>
+      @media (prefers-color-scheme: dark) { html { background: #0e1326; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- Shown until the app draws, and only if that takes a moment (a first visit, a slow network). -->
+    <div id="root">
+      <style>
+        .boot { max-width: 480px; margin: 20vh auto; padding: 24px; opacity: 0; animation: boot 0.2s 0.4s forwards; }
+        .boot i { display: block; height: 16px; margin-bottom: 16px; border-radius: 8px; background: rgb(127 127 127 / 0.18); }
+        @keyframes boot { to { opacity: 1; } }
+      </style>
+      <div class="boot" role="status" aria-label="Ielādē"><i style="width: 92%"></i><i style="width: 69%"></i><i style="width: 86%"></i></div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
