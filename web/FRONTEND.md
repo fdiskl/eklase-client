@@ -134,6 +134,13 @@ carry the colour and everything else stays quiet.
 - Copy is Latvian, plain and specific. No captions that restate the title, the control or the chart; keep a line only when it
   says something the screen doesn't (limits, privacy, errors, why two numbers differ).
 
+## Speed
+- A page should be ready once the calls it needs have answered; check with `node scripts/bench.mjs` (see `PERF.md`).
+- Lazy components that may be preloaded go through `preloadable()` (`lib/preloadable.tsx`), never bare `React.lazy`, which
+  holds the fallback ~300 ms even when the code is already there. A new page is added in `ROUTES` (`app/preload.ts`).
+- Requests queue behind the first one (token refresh) only when the `ek_ok` cookie is gone; with it, page data starts
+  together with `/user`.
+
 ## Telegram Mini App
 The same build runs inside Telegram (`src/lib/telegram.ts`). A launch from Telegram (`#tgWebApp…` in the URL) loads
 Telegram's SDK before rendering; the plain website never downloads it. Check with `inTelegram()` / `tg`.

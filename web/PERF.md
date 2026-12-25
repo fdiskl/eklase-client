@@ -22,5 +22,19 @@ Warm loads already paint stored data without waiting for any call; only the refr
 - [x] 3. Grades: remember that the subscription answers, so reports don't wait for a probe (`ek.premium`)
 - [x] 4. Mail: composer/editor loaded only when used (Codex Luna): mail chunk 455 KB → 11 KB
 - [x] 5. No 300 ms Suspense hold-back once code is downloaded (`lib/preloadable.tsx`); no landing download when signed in
-- [ ] 6. Loading screens: fix what LOADING.md lists (audit by Codex Luna)
+- [ ] 6. Loading screens (LOADING.md): boot placeholder done; diary/grades skeletons and dialogs with Codex Luna
 - [ ] 7. Re-measure, record the numbers here
+
+## After steps 1-5 (same settings)
+| page | cold | depth | warm (baseline warm ≈ 500, grades 500) |
+|---|---|---|---|
+| / | 957 → 701 | 2 → 1 | 164 |
+| /diary | 886 → 615 | 2 → 1 | 135 |
+| /grades | 1603 → 1275 (974 once the subscription is known) | 4 → 3 (2) | 137 |
+| /tests | 851 → 679 | 2 → 1 | 126 |
+| /attendance | 1151 → 937 | 3 → 2 | 108 |
+| /mail | 1182 → 892 | 3 → 2 | 120 |
+| /news | 839 → 591 | 2 → 1 | 103 |
+
+The calls left in a row are real dependencies (journal list before reports, periods before attendance, ids before mail).
+Cold "extra" is mostly downloading files at 40 ms each, which the service worker removes after the first visit.
