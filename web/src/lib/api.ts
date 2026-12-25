@@ -1,4 +1,4 @@
-import { closeAccount, currentAccount, idFromUsername, openAccount } from "./account";
+import { closeAccount, currentAccount, idFromUsername, keyFor, openAccount } from "./account";
 import { forgetCache } from "./persist";
 import { canDownloadFiles, embedHeaders, telegramDownload } from "./telegram";
 
@@ -24,13 +24,19 @@ export const isPremiumError = (e: unknown) => e instanceof ApiError && (e.code =
 // is out, the rest wait for it, so a free account gets one 403 per endpoint, not one per subject.
 const premiumOnly = new Map<string, boolean | Promise<boolean>>();
 
+// It is one subscription behind all of them, so once any has answered, the profile is remembered as having it and later
+// page loads ask for everything at once instead of waiting for a first answer.
+const PREMIUM_KEY = "ek.premium";
+const profileId = () => (profile ? `${profile.profileId}:${profile.classId}` : "");
+const hadPremium = () => localStorage.getItem(keyFor(PREMIUM_KEY)) === profileId();
+
 /**
  * GET `path` unless this account already turned out to lack the subscription for it; then (or on that error) answer
  * with `fallback()`. Other errors still throw.
  */
 export async function ekOr<T>(path: string, params: Params | undefined, fallback: () => Promise<T>): Promise<T> {
   // Claim the probe before any await, or every caller would get past this check at once.
-  const seen = premiumOnly.get(path);
+  const seen = premiumOnly.get(path) ?? (hadPremium() ? false : undefined);
   let settle: ((locked: boolean) => void) | undefined;
   if (seen === undefined) premiumOnly.set(path, new Promise<boolean>((r) => (settle = r)));
   const known = await seen;
@@ -39,12 +45,15 @@ export async function ekOr<T>(path: string, params: Params | undefined, fallback
     const data = await ek<T>(path, params);
     if (settle) premiumOnly.set(path, false);
     settle?.(false);
+    localStorage.setItem(keyFor(PREMIUM_KEY), profileId());
     return data;
   } catch (e) {
     const locked = isPremiumError(e);
     // Another error tells nothing about the subscription: let the next request find out.
-    if (locked) premiumOnly.set(path, true);
-    else if (settle) premiumOnly.delete(path);
+    if (locked) {
+      premiumOnly.set(path, true);
+      localStorage.removeItem(keyFor(PREMIUM_KEY));
+    } else if (settle) premiumOnly.delete(path);
     settle?.(locked);
     if (!locked) throw e;
     return fallback();
