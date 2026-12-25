@@ -40,7 +40,7 @@ export function DockEditor({ open, onClose }: { open: boolean; onClose: () => vo
         </section>
         {more.length > 0 && (
           <section>
-            <h3 className="mb-1">Zem “Vairāk”</h3>
+            <h3 className="mb-1">Zem „Vairāk”</h3>
             {full && <p className="text-sm text-muted-foreground">Joslā ietilpst {TABS}. Lai pievienotu citu, vispirms kādu izņem.</p>}
             <ul className="-mx-2">
               {more.map((n) => (
