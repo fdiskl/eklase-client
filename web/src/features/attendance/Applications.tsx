@@ -250,7 +250,7 @@ function Form({ id, rules, busy, setBusy, onDone }: { id: string; rules: Applica
             </Button>
           ))}
         </div>
-        <div className="mt-1 grid grid-cols-2 gap-3">
+        <div className="mt-1 grid grid-cols-2 gap-3 max-[359px]:grid-cols-1">
           <div className="grid content-start gap-2">
             <Label htmlFor={`${id}-from`}>No</Label>
             <Input type="date" className="h-11 md:text-base" min={first} max={rules.validPeriod.to.slice(0, 10)} value={d.from} onChange={(e) => setFrom(e.target.value)} {...field("from")} />
