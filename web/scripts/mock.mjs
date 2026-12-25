@@ -16,7 +16,7 @@ const SAMPLE_WEEK_START = "2026-11-30"; // the diary.json sample covers 2026-11-
 
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".woff": "font/woff", ".ico": "image/x-icon", ".webmanifest": "application/manifest+json", ".map": "application/json" };
 
-function serveDist() {
+export function serveDist() {
   const server = createServer((req, res) => {
     const url = new URL(req.url, "http://x");
     let f = normalize(join(DIST, decodeURIComponent(url.pathname)));
@@ -42,7 +42,7 @@ function shiftDiary(data, d) {
 }
 
 const unknown = new Set();
-function answer(method, path, q, headers) {
+export function answer(method, path, q, headers) {
   const prev = !!headers["x-profile-id"] && headers["x-profile-id"] !== sample("user").profileId?.toString();
   if (method !== "GET") return { json: {} };
   let m;

@@ -1,0 +1,26 @@
+# Speed work ("each page as fast as the API"), branch `perf/pages`
+
+Goal: a page is ready as soon as the calls it really needs have answered. One commit per step.
+Measure: `npx vite build && node scripts/bench.mjs` (`V=1` shows the request waterfall; see the script's header).
+
+## Baseline (API 300 ms, 40 ms per file; ready in ms, depth = calls in a row)
+| page | cold ready | depth |
+|---|---|---|
+| / | 957 | 2 (/user, then data) |
+| /diary | 886 | 2 |
+| /grades | 1603 | 4 (/user, journals, one report as subscription probe, the rest) |
+| /tests | 851 | 2 |
+| /attendance | 1151 | 3 (/user, periods, stats) |
+| /mail | 1182 | 3 (/user, ids, messages) |
+| /news | 839 | 2 |
+
+Warm loads already paint stored data without waiting for any call; only the refresh waits behind /user.
+
+## Steps
+- [x] 1. Bench script
+- [ ] 2. Send /user and the page's data together when the access token is known to be valid
+- [ ] 3. Grades: remember that the subscription answers, so reports don't wait for a probe
+- [ ] 4. Mail: load the composer/editor only when used (delegated to Codex Luna, own worktree)
+- [ ] 5. Other bundle weight on first load
+- [ ] 6. Loading screens: fix what LOADING.md lists (audit by Codex Luna)
+- [ ] 7. Re-measure, record the numbers here
