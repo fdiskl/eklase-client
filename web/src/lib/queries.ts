@@ -1,5 +1,5 @@
 import { QueryClient, queryOptions, useQuery } from "@tanstack/react-query";
-import { AuthError, ek } from "./api";
+import { AuthError, ek, hintSubscription } from "./api";
 import { MAX_AGE } from "./persist";
 import type { DatePeriod, User } from "./types";
 
@@ -18,7 +18,15 @@ export const queryClient = new QueryClient({
 // Queries several features share. One cache entry per endpoint, so whichever page asks first fills it for the rest
 // (and the preloader can fill it before any of them asks).
 
-export const userQuery = queryOptions({ queryKey: ["user"], queryFn: () => ek<User>("/user"), staleTime: 5 * 60_000 });
+export const userQuery = queryOptions({
+  queryKey: ["user"],
+  queryFn: async () => {
+    const user = await ek<User>("/user");
+    hintSubscription(!!user.premiumSubscription?.isActive);
+    return user;
+  },
+  staleTime: 5 * 60_000,
+});
 
 /** The logged-in user (for the selected profile/year). Used by the shell for auth state. */
 export const useUser = () => useQuery(userQuery);

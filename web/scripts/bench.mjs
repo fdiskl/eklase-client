@@ -1,6 +1,7 @@
 // How long each page takes compared with the API calls it waits for. Build first (`npx vite build`), then:
 //   node scripts/bench.mjs [path ...]          env: LATENCY=300 (ms per API call), ASSET=40 (ms per file),
-//                                              MODE=cold|warm|both, FREE=1 (account without the subscription), V=1 (waterfall)
+//                                              MODE=cold|warm|both, FREE=1 (account without the subscription), V=1 (waterfall),
+//                                              CPU=4 (slow the processor that many times, like a cheap phone)
 // cold = nothing stored; warm = same browser again (IndexedDB holds the last data; the service worker is off here).
 // ready = no skeleton left in the page; depth = API calls that had to wait for one another; extra = ready − depth × LATENCY.
 import { chromium } from "playwright";
@@ -41,6 +42,7 @@ async function run(path, mode) {
       static now() { return Real.now() + offset; }
     };
   }, Date.parse(NOW) - Date.now());
+  if (process.env.CPU) await (await ctx.newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: Number(process.env.CPU) });
   page.on("pageerror", (e) => console.log("[pageerror]", e.message));
   let warmed = false;
   let calls = [];
@@ -60,6 +62,7 @@ async function run(path, mode) {
     if (!url.pathname.startsWith("/api/ek/")) return route.fulfill({ status: 404, json: {} }).catch(() => {});
     if (process.env.FREE && PREMIUM.test(p)) return route.fulfill({ status: 403, json: { code: "PremiumSubscriptionRequired", type: "SecurityError" } }).catch(() => {});
     const r = answer(req.method(), p, url.searchParams, req.headers());
+    if (process.env.FREE && p === "/user") r.json = { ...r.json, premiumSubscription: { isActive: false } };
     if (r.body) return route.fulfill({ status: 200, body: r.body, contentType: r.type }).catch(() => {});
     return route.fulfill({ status: r.status ?? 200, json: r.json }).catch(() => {});
   });

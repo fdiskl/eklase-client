@@ -29,6 +29,10 @@ const premiumOnly = new Map<string, boolean | Promise<boolean>>();
 const PREMIUM_KEY = "ek.premium";
 const profileId = () => (profile ? `${profile.profileId}:${profile.classId}` : "");
 const hadPremium = () => localStorage.getItem(keyFor(PREMIUM_KEY)) === profileId();
+// /user says so too, which spares a new device that first answer. Only a "yes" is used: a wrong one just ends in the
+// usual 403 and fallback, while a wrong "no" would hide what was paid for.
+let saidActive = false;
+export const hintSubscription = (active: boolean) => void (saidActive = active);
 
 /**
  * GET `path` unless this account already turned out to lack the subscription for it; then (or on that error) answer
@@ -36,7 +40,7 @@ const hadPremium = () => localStorage.getItem(keyFor(PREMIUM_KEY)) === profileId
  */
 export async function ekOr<T>(path: string, params: Params | undefined, fallback: () => Promise<T>): Promise<T> {
   // Claim the probe before any await, or every caller would get past this check at once.
-  const seen = premiumOnly.get(path) ?? (hadPremium() ? false : undefined);
+  const seen = premiumOnly.get(path) ?? (saidActive || hadPremium() ? false : undefined);
   let settle: ((locked: boolean) => void) | undefined;
   if (seen === undefined) premiumOnly.set(path, new Promise<boolean>((r) => (settle = r)));
   const known = await seen;

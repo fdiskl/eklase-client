@@ -38,3 +38,12 @@ Warm loads already paint stored data without waiting for any call; only the refr
 
 The calls left in a row are real dependencies (journal list before reports, periods before attendance, ids before mail).
 Cold "extra" is mostly downloading files at 40 ms each, which the service worker removes after the first visit.
+
+## Second round, branch `perf/phone`
+`CPU=4 node scripts/bench.mjs` slows the processor like a cheap phone. Medians of 5 runs.
+
+- Grades on a new device: `/user` already says whether the subscription is active, so reports no longer wait for a
+  probe. Cold 1249 → 907 ms (CPU=4: 1561 → 1260), depth 3 → 2. Other pages unchanged.
+- Tried and dropped: merging the ~40 files a start loads into two (`codeSplitting` groups). 20 KB less gzipped, but
+  slower everywhere: warm 60–80 ms, cold 30–60 ms. Leave the chunks as Vite makes them.
+- At CPU=4 switching pages takes under 30 ms and scrolling holds 60 fps (mock data, headless Chromium).
