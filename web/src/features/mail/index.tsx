@@ -3,15 +3,18 @@
 // The composer is a modal over either; opening it writes nothing to E-klase.
 import { useQueryClient } from "@tanstack/react-query";
 import { Mail as MailIcon, PenLine } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { ek } from "../../lib/api";
 import { plural } from "../../lib/format";
+import { intent } from "../../lib/intent";
 import { useUser } from "../../lib/queries";
 import { Button, Segmented } from "../../ui/Controls";
+import { Loading } from "../../ui/States";
+import { Modal } from "../../ui/Modal";
 import { Page } from "../../ui/Page";
-import { Compose } from "./Compose";
+import { Compose, loadCompose } from "./composeLoader";
 import { draftSeed, loadBackup, newSeed, type ComposeSeed } from "./letter";
 import { FOLDERS, folderBySlug, folderQs, type FolderDef } from "./folders";
 import { MailList } from "./MailList";
@@ -98,9 +101,25 @@ export default function Mail() {
     }
   };
   const onCompose = (seed: ComposeSeed) => {
+    loadCompose();
     if (seed.draftId !== null) void openDraft(seed.draftId);
     else setCompose(seed);
   };
+
+  // Warm the editor after the mail page has settled, without delaying first paint.
+  useEffect(() => {
+    const warm = loadCompose;
+    const idleWindow = window as Window & {
+      requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    const idleId = idleWindow.requestIdleCallback?.(warm, { timeout: 3000 });
+    const timeoutId = idleId === undefined ? window.setTimeout(warm, 1200) : undefined;
+    return () => {
+      if (idleId !== undefined) idleWindow.cancelIdleCallback?.(idleId);
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+    };
+  }, []);
 
   const closeMessage = () => {
     // Came from the list: step back in history so the back stack stays tidy.
@@ -111,7 +130,7 @@ export default function Mail() {
   if (rest && id === null) return <Navigate to={`/mail${folderQs(folder)}`} replace />;
 
   const write = (
-    <Button variant="primary" className="pointer-coarse:h-11" onClick={() => setCompose(newSeed())}>
+    <Button variant="primary" className="pointer-coarse:h-11" {...intent(loadCompose)} onClick={() => setCompose(newSeed())}>
       <PenLine aria-hidden /> <span className="max-[359px]:sr-only">Rakstīt</span>
     </Button>
   );
@@ -143,7 +162,11 @@ export default function Mail() {
           {id !== null && <ReaderModal key={id} id={id} folder={folder} onCompose={onCompose} onClose={closeMessage} />}
         </>
       )}
-      {compose && <Compose key={`${compose.messageType}-${compose.draftId}-${compose.previousMessageId}`} seed={compose} onClose={() => setCompose(null)} />}
+      {compose && (
+        <Suspense fallback={<Modal open onClose={() => setCompose(null)} title="Rakstīt vēstuli" fill><div className="flex flex-1 items-center justify-center" role="status"><Loading /> <span className="sr-only">Ielādē redaktoru…</span></div></Modal>}>
+          <Compose key={`${compose.messageType}-${compose.draftId}-${compose.previousMessageId}`} seed={compose} onClose={() => setCompose(null)} />
+        </Suspense>
+      )}
     </Page>
   );
 }

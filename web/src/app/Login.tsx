@@ -1,22 +1,20 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { CircleAlert, Eye, EyeOff } from "lucide-react";
-import { lazy, Suspense, useId, useState, type FormEvent } from "react";
+import { Suspense, useId, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { login } from "../lib/api";
+import { preloadable } from "../lib/preloadable";
 import { inTelegram } from "../lib/telegram";
 import { APP_NAME, BrandMark } from "./Shell";
 
 // Browsers get the landing page with the form in it; Telegram opens straight to the form and never downloads the rest.
 // main.tsx starts the download at startup (preloadLanding), while /user is checked, so a signed-out reload doesn't show
 // the bare form first and then swap in the landing page.
-let landing: ReturnType<typeof importLanding> | null = null;
-const importLanding = () => import("./Landing");
-const loadLanding = () => (landing ??= importLanding());
-const Landing = lazy(loadLanding);
-export const preloadLanding = () => void (!inTelegram() && loadLanding());
+const Landing = preloadable(() => import("./Landing").then((m) => m.default));
+export const preloadLanding = () => void (!inTelegram() && Landing.preload().catch(() => {}));
 
 /** Squared exercise-book paper behind the form. */
 export const PAPER = { backgroundImage: "linear-gradient(var(--rule) 1px, transparent 1px), linear-gradient(90deg, var(--rule) 1px, transparent 1px)", backgroundSize: "var(--grid-size) var(--grid-size)" };

@@ -12,6 +12,8 @@ import { Attachments, Rich } from "../../ui/Rich";
 import { Empty, ErrorState, Loading } from "../../ui/States";
 import { Avatar } from "./Avatar";
 import { draftSeed, forwardSeed, replySeed, type ComposeSeed } from "./letter";
+import { intent } from "../../lib/intent";
+import { loadCompose } from "./composeLoader";
 import type { FolderDef } from "./folders";
 import { inlineRecipients, isSystem, longDate, person, rewriteBody, sender, splitQuote, subjectOf } from "./format";
 import { useMarkRead, useMessage, useRecipients } from "./queries";
@@ -163,7 +165,7 @@ function Actions({ m, folder, onCompose }: Omit<FrameProps, "id"> & { m: MailMes
   const touch = "pointer-coarse:h-11";
   if (m.draft)
     return (
-      <Button variant="primary" className={touch} onClick={() => onCompose(draftSeed(m))}>
+      <Button variant="primary" className={touch} {...intent(loadCompose)} onClick={() => onCompose(draftSeed(m))}>
         <PencilLine aria-hidden /> Turpināt rakstīt
       </Button>
     );
@@ -172,11 +174,11 @@ function Actions({ m, folder, onCompose }: Omit<FrameProps, "id"> & { m: MailMes
   return (
     <>
       {canReply && (
-        <Button className={touch} disabled={pending} onClick={() => onCompose(replySeed(m, folder, list ?? []))}>
+        <Button className={touch} disabled={pending} {...intent(loadCompose)} onClick={() => onCompose(replySeed(m, folder, list ?? []))}>
           <Reply aria-hidden /> Atbildēt
         </Button>
       )}
-      <Button className={touch} onClick={() => onCompose(forwardSeed(m))}>
+      <Button className={touch} {...intent(loadCompose)} onClick={() => onCompose(forwardSeed(m))}>
         <Forward aria-hidden /> Pārsūtīt
       </Button>
     </>

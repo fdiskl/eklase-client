@@ -16,6 +16,7 @@ import { useSchedule } from "../features/tests/data";
 import { addDays, dayMonthShort, isoDate, parseDate, relativeDay, startOfWeek } from "../lib/format";
 import { getAppearance, setAppearance } from "../lib/theme";
 import { SubjectDot } from "../ui/Card";
+import { Loading } from "../ui/States";
 import { useDiaryIndex, type DiaryHit } from "./diaryIndex";
 import { icons } from "./icons";
 import { NAV } from "./nav";
@@ -66,15 +67,19 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
   const [q, setQ] = useState("");
   const searching = q.trim().length > 0;
 
-  const journals = useJournals().data ?? [];
+  const journalsQuery = useJournals();
+  const journals = journalsQuery.data ?? [];
   const inbox = useFolderIds("standardType_fmft_inbox");
-  const mail = useFolderMessages("standardType_fmft_inbox", inbox.data).data?.pages[0] ?? [];
+  const mailQuery = useFolderMessages("standardType_fmft_inbox", inbox.data);
+  const mail = mailQuery.data?.pages[0] ?? [];
+  const schedule = useSchedule();
   const today = isoDate(new Date());
-  const tests = (useSchedule().data ?? []).filter((t) => t.date >= today);
+  const tests = (schedule.data ?? []).filter((t) => t.date >= today);
 
   // Two letters match nearly everything.
   const long = q.trim().length >= 3;
   const diary = useDiaryIndex(long);
+  const sourcesPending = journalsQuery.isPending || inbox.isPending || (!!inbox.data?.length && mailQuery.isPending) || schedule.isPending;
   const indexed = useMemo(() => diary.hits.map((h) => ({ h, hay: plain(`${h.subject} ${h.text}`) })), [diary.hits]);
   const typed = useDeferredValue(q);
   const found = useMemo(() => {
@@ -128,7 +133,7 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
         <Command filter={filter} loop className="min-h-0 bg-card **:data-[slot=command-input-wrapper]:h-14 **:data-[slot=command-input-wrapper]:gap-3 **:data-[slot=command-input-wrapper]:px-4">
           <CommandInput value={q} onValueChange={setQ} placeholder="Meklēt mājasdarbus, tēmas, vēstules" className="h-12 text-base" />
           <CommandList className="max-h-none flex-1 p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-            <CommandEmpty className="py-10 text-center text-sm text-muted-foreground">Nekas netika atrasts.</CommandEmpty>
+            <CommandEmpty className="py-10 text-center text-sm text-muted-foreground">{sourcesPending ? <Loading lines={2} /> : long && diary.pending ? "Meklē dienasgrāmatā…" : "Nekas netika atrasts."}</CommandEmpty>
 
             <Group title="Lapas">{(searching ? [...PAGES, ...SECTIONS] : PAGES).map((p) => item(`page:${p.to}`, p.label, go(p.to), p.icon, p.words))}</Group>
 
@@ -165,8 +170,6 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
                   </Group>
                 ),
             )}
-            {long && diary.pending && <p className="px-3 py-3 text-sm text-muted-foreground" role="status">Meklē dienasgrāmatā…</p>}
-
             {others.length > 0 && (
               <Group title="Bērni">
                 {others.map((p) =>
