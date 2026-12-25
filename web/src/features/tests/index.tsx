@@ -233,7 +233,7 @@ function PastRow({ t, onClick }: { t: PastTest; onClick: () => void }) {
   const note = pastNote(t);
   return (
     <li className="border-b">
-      <button type="button" onClick={onClick} className="-mx-2 flex min-h-16 w-[calc(100%+1rem)] items-center gap-4 rounded-lg px-2 py-2.5 text-left hover:bg-accent sm:mx-0 sm:w-full">
+      <button type="button" onClick={onClick} className="-mx-2 flex min-h-16 w-[calc(100%+1rem)] items-center gap-4 rounded-lg px-2 py-2.5 text-left hover:bg-accent max-[359px]:gap-2.5 sm:mx-0 sm:w-full">
         {/* The weight goes under the date, so the grades line up down the right edge. */}
         <span className="grid w-14 shrink-0 justify-items-start gap-1 text-sm leading-tight text-muted-foreground">
           {dayMonthShort(t.date)}
@@ -246,7 +246,7 @@ function PastRow({ t, onClick }: { t: PastTest; onClick: () => void }) {
           </span>
           {note && <span className="line-clamp-2 text-sm text-muted-foreground">{note}</span>}
         </span>
-        {t.grade ? <Grade value={t.grade.value} test label="Vērtējums" /> : <span className="text-sm text-muted-foreground">nav vērtēts</span>}
+        {t.grade ? <Grade value={t.grade.value} test label="Vērtējums" /> : <span className="text-right text-sm text-muted-foreground max-[359px]:w-min">nav vērtēts</span>}
       </button>
     </li>
   );
