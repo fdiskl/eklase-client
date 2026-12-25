@@ -22,7 +22,7 @@ Warm loads already paint stored data without waiting for any call; only the refr
 - [x] 3. Grades: remember that the subscription answers, so reports don't wait for a probe (`ek.premium`)
 - [x] 4. Mail: composer/editor loaded only when used (Codex Luna): mail chunk 455 KB → 11 KB
 - [x] 5. No 300 ms Suspense hold-back once code is downloaded (`lib/preloadable.tsx`); no landing download when signed in
-- [x] 6. Loading screens (LOADING.md): boot placeholder, diary and grades skeletons, palette and dialog states
+- [x] 6. Loading screens: boot placeholder, diary and grades skeletons, palette and dialog states
 - [x] 7. Re-measured after step 6: same timings
 
 ## After steps 1-5 (same settings)
