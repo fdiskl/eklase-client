@@ -261,7 +261,7 @@ function Subjects({ stats, open }: { stats: AttendanceStats; open: Open }) {
 }
 
 const subjectSummary = (t: SubjectTally) =>
-  `${cap(missed(t.total))}${t.unjustified ? `, no tām ${plural(t.unjustified, "neattaisnota", "neattaisnotas")}` : t.total === 1 ? ", attaisnota" : ", visas attaisnotas"}.`;
+  `${cap(missed(t.total))}${t.total === 1 ? (t.unjustified ? ", neattaisnota" : ", attaisnota") : t.unjustified ? `, no tām ${plural(t.unjustified, "neattaisnota", "neattaisnotas")}` : ", visas attaisnotas"}.`;
 
 const Trail = ({ children }: { children: React.ReactNode }) => (
   <span className="flex items-center gap-2">
