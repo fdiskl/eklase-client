@@ -58,7 +58,7 @@ export function SubjectIcon({ name }: { name: string }) {
 /** Subject name with its colour dot. */
 export function Subject({ name, className }: { name: string; className?: string }) {
   return (
-    <span className={cn("inline-flex min-w-0 items-center gap-2", className)}>
+    <span className={cn("inline-flex max-w-full min-w-0 items-center gap-2", className)}>
       <SubjectDot name={name} />
       <span className="truncate">{name}</span>
     </span>
