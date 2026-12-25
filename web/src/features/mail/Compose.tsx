@@ -329,7 +329,7 @@ export function Compose({ seed, onClose }: { seed: ComposeSeed; onClose: () => v
           </div>
 
           {uploads.items.length > 0 && (
-            <ul className="mt-4 grid gap-1" aria-label="Pielikumi">
+            <ul className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-1" aria-label="Pielikumi">
               {uploads.items.map((f) => (
                 <li key={f.key} className="rounded-lg bg-muted py-1 pr-1 pl-3">
                   <div className="flex items-center gap-2 text-sm">
