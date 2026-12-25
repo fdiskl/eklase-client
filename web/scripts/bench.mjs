@@ -33,6 +33,7 @@ async function run(path, mode) {
   if (!process.env.NOFRESH) await ctx.addCookies([{ name: "ek_ok", value: "1", url: base }]);
   // KNOWN=1: a device that has seen the subscription answer before.
   if (process.env.KNOWN) await ctx.addInitScript(() => localStorage.setItem("ek.premium", ""));
+  await ctx.addInitScript(() => localStorage.setItem("ek.dbConsent", JSON.stringify({ decided: true, prefs: false, classStats: false, calendars: false })));
   const page = await ctx.newPage();
   // Move the clock to the mock's week but keep it running (a frozen Date.now would stall the cache's write throttle).
   await page.addInitScript((offset) => {

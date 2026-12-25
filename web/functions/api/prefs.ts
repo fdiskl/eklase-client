@@ -1,5 +1,6 @@
-// GET /api/prefs        -> { account, prefs: { [key]: { v: <json string>, t: <ms> } } }
-// PUT /api/prefs        <- { key, v, t, account }   (last write wins by `t`; mergeable stores merge on the client first)
+// GET    /api/prefs        -> { account, prefs: { [key]: { v: <json string>, t: <ms> } } }
+// PUT    /api/prefs        <- { key, v, t, account }   (last write wins by `t`; mergeable stores merge on the client first)
+// DELETE /api/prefs        <- { account }              (deletes every stored preference for this account)
 // Only the keys below can be stored, each capped in size.
 import { getCookie, sameOrigin } from "../_eklase";
 import { accountId, type PrefsEnv, UID_COOKIE, userId } from "../_prefs";
@@ -27,6 +28,14 @@ export const onRequest: PagesFunction<PrefsEnv> = async ({ request, env }) => {
   if (request.method === "GET") {
     const { results } = await env.DB.prepare("SELECT key, value, updated_at FROM prefs WHERE user_id = ?").bind(uid).all<{ key: string; value: string; updated_at: number }>();
     return json({ account: accountId(uid), prefs: Object.fromEntries(results.map((r) => [r.key, { v: r.value, t: r.updated_at }])) });
+  }
+
+  if (request.method === "DELETE") {
+    if (!sameOrigin(request)) return json({ error: "Wrong origin" }, 403);
+    const body = (await request.json().catch(() => null)) as { account?: unknown } | null;
+    if (!body || body.account !== accountId(uid)) return json({ error: "Another account is signed in" }, 409);
+    await env.DB.prepare("DELETE FROM prefs WHERE user_id = ?").bind(uid).run();
+    return json({ ok: true });
   }
 
   if (request.method !== "PUT") return json({ error: "Not allowed" }, 405);

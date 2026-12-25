@@ -162,7 +162,8 @@ export const onRequest: PagesFunction<ProxyEnv> = async ({ request, params, env,
     console.log(`[ek] ${request.method} ${url} -> ${upstream.status} ${upstream.headers.get("Content-Type") ?? ""}`, JSON.stringify(sent));
     if (!upstream.ok) console.log(`[ek] error body: ${(await upstream.clone().text().catch(() => "")).slice(0, 500)}`);
   }
-  if (isGet && upstream.ok && env.DB && SHARED.test(path)) {
+  // Only share anonymous class averages when the client explicitly opted in (`x-share-stats: 1`).
+  if (isGet && upstream.ok && env.DB && SHARED.test(path) && request.headers.get("x-share-stats") === "1") {
     const profile: Record<string, string> = {};
     for (const h of ["x-profile-id", "x-class-id"]) if (base[h]) profile[h] = base[h];
     const copy = upstream.clone();

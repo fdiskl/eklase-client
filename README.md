@@ -19,6 +19,7 @@ An unofficial, fast, customizable web client for Latvia's [E-klase](https://www.
 - **Your password is never stored or logged.** During login, the backend runs the standard E-klase OIDC Authorization Code + PKCE flow directly against `https://auth.e-klase.lv` over TLS and discards your password immediately.
 - **HttpOnly session cookies.** Access and refresh tokens are stored only in `HttpOnly` cookies scoped to `/api` (`SameSite=Strict` in browsers; `SameSite=None; Partitioned` inside Telegram Web). They are never readable by page JavaScript or saved in `localStorage`/IndexedDB.
 - **Strict write allowlist.** The proxy at `/api/ek/*` forwards reads and a small explicit allowlist of writes (mail drafts/send/mark-read, attachment uploads, and parent absence applications), all guarded by `Origin` checks and idempotency keys.
+- **Opt-in database storage.** On first login, Noteklase asks before storing anything in the server database. Users can individually enable or disable preferences sync (`prefs`), anonymous class averages sharing (`class_stats`), and calendar subscription feeds (`calendars`) — or disable all database storage completely — both at first login and anytime in **Profils → Datubāze un sinhronizācija** (including deleting previously stored server data).
 - **Logout revokes tokens upstream.** Signing out revokes the refresh token via E-klase's end-session endpoint, clears cookies, and wipes the local IndexedDB cache.
 
 See [SECURITY.md](SECURITY.md) for full details and vulnerability reporting.

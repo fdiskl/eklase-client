@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { isChild, isParentUser, useChildren } from "../lib/children";
 import { useUser } from "../lib/queries";
 import { ChildBadge, useSwitchProfile } from "./ChildMenu";
-import { BellRing, BookCheck, BookOpen, CalendarArrowDown, CalendarArrowUp, CalendarPlus, CalendarX2, ClipboardCheck, Keyboard, Mail, Moon, NotebookText, Search, Sun, SunMoon } from "lucide-react";
+import { BellRing, BookCheck, BookOpen, CalendarArrowDown, CalendarArrowUp, CalendarPlus, CalendarX2, ClipboardCheck, Database, Keyboard, Mail, Moon, NotebookText, Search, Sun, SunMoon } from "lucide-react";
 import { useDeferredValue, useMemo, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -55,6 +55,7 @@ const SECTIONS: Page[] = [
   { label: "Profils: izskats", to: "/profile#izskats", icon: <SunMoon aria-hidden />, words: "tēma krāsas režīms tumšais gaišais teksta izmērs" },
   { label: "Profils: īsinājumtaustiņi", to: "/profile#isinajumi", icon: <Keyboard aria-hidden />, words: "tastatūra taustiņi" },
   { label: "Profils: zvani", to: "/profile#zvani", icon: <BellRing aria-hidden />, words: "stundu laiki starpbrīži" },
+  { label: "Profils: datubāze un sinhronizācija", to: "/profile#datubaze", icon: <Database aria-hidden />, words: "privatums dati serveris sinhronizācija vidējie kalendārs" },
 ];
 
 /** What shows before anything is typed, so the list stays short. */

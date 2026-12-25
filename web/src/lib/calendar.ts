@@ -5,6 +5,7 @@ import { currentAccount } from "./account";
 import { ApiError, saveBlob } from "./api";
 import { isoDate } from "./format";
 import { nextDay, span, toIcs, ZONE, type CalEvent } from "./ics";
+import { getDbConsent } from "./privacy";
 import { embedHeaders } from "./telegram";
 
 export const saveIcs = (events: CalEvent[], name: string) => saveBlob(new Blob([toIcs(events)], { type: "text/calendar;charset=utf-8" }), name);
@@ -49,8 +50,11 @@ export const feedsQuery = (child: string) =>
   queryOptions({ queryKey: ["calendar-feeds", child], queryFn: () => call<Feeds>("GET", `?${new URLSearchParams({ child })}`), staleTime: 60 * 60_000, refetchOnMount: "always", retry: false });
 
 /** Replace what is ahead in the feed. Answers with its token; null (nothing changed) when syncing is off and `create` isn't set. */
-export const sendFeed = (child: string, kind: FeedKind, events: CalEvent[], create = false) =>
-  call<{ token: string | null }>("PUT", "", { child, kind, create, from: isoDate(new Date()), events }).then((r) => r.token);
+export const sendFeed = (child: string, kind: FeedKind, events: CalEvent[], create = false) => {
+  const c = getDbConsent();
+  if (!c.decided || !c.calendars) return Promise.resolve(null);
+  return call<{ token: string | null }>("PUT", "", { child, kind, create, from: isoDate(new Date()), events }).then((r) => r.token);
+};
 
 export const stopFeed = (child: string, kind: FeedKind) => call<{ token: null }>("DELETE", "", { child, kind }).then((r) => r.token);
 

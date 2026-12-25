@@ -11,6 +11,7 @@ import { getProfile, tokenFresh } from "./lib/api";
 import { isParentUser } from "./lib/children";
 import "./lib/install";
 import { persistOptions } from "./lib/persist";
+import { getDbConsent } from "./lib/privacy";
 import { queryClient, userQuery } from "./lib/queries";
 import { initTelegram } from "./lib/telegram";
 import { initAppearance } from "./lib/theme";
@@ -49,8 +50,8 @@ createRoot(document.getElementById("root")!).render(
       // Show the restored data at once, but always check the session again: a stored /user proves nothing.
       onSuccess={() => {
         void queryClient.invalidateQueries({ queryKey: ["user"] });
-        // With a good token the page's data needn't wait for /user either. Not for a parent who has yet to pick a child.
-        if (tokenFresh && !(isParentUser(queryClient.getQueryData(userQuery.queryKey)) && !getProfile())) void preloadData(queryClient, path);
+        // With a good token the page's data needn't wait for /user either. Wait on first login until DB consent is answered, and for a parent who has yet to pick a child.
+        if (tokenFresh && getDbConsent().decided && !(isParentUser(queryClient.getQueryData(userQuery.queryKey)) && !getProfile())) void preloadData(queryClient, path);
       }}
     >
       <TooltipProvider>
