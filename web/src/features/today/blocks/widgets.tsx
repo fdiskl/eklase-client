@@ -4,7 +4,7 @@ import { ListTodo, Plus, StickyNote, X } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { cn } from "@/lib/utils";
 import { Checkbox } from "@/components/ui/checkbox";
-import { parseDate } from "../../../lib/format";
+import { parseDate, plural } from "../../../lib/format";
 import { Mark } from "../../../ui/Controls";
 import { daysFrom, dueLabel } from "../../diary/plan";
 import type { BlockDef, BlockProps } from "../layout/types";
@@ -169,7 +169,7 @@ function Todo({ block, opt }: BlockProps) {
       </form>
       {done.length > 0 && (
         <p className="flex items-baseline gap-3 pt-1 text-sm text-muted-foreground">
-          {hideDone && <span>{done.length} izdarīti paslēpti</span>}
+          {hideDone && <span>{plural(done.length, "izdarīts paslēpts", "izdarīti paslēpti")}</span>}
           <button type="button" className="-my-1 rounded-md py-1.5 font-semibold text-primary hover:underline pointer-coarse:py-3" onClick={clearDone}>
             Dzēst izdarītos
           </button>
