@@ -117,7 +117,7 @@ export function RecipientPicker({ value, onChange, invalid, disabled }: Props) {
                           <CommandItem key={g.id} value={`g${g.id}`} onSelect={() => go(g.id)} className="min-h-10 pointer-coarse:min-h-11">
                             <span className="min-w-0 flex-1">{g.name}</span>
                             <span className="shrink-0 text-muted-foreground">
-                              {picked > 0 ? `izvēlēti ${picked} no ${g.q?.data?.length}` : g.q?.data ? plural(g.q.data.length, "adresāts", "adresāti") : ""}
+                              {picked > 0 ? `${picked % 10 === 1 && picked % 100 !== 11 ? "izvēlēts" : "izvēlēti"} ${picked} no ${g.q?.data?.length}` : g.q?.data ? plural(g.q.data.length, "adresāts", "adresāti") : ""}
                             </span>
                             <ChevronRight aria-hidden />
                           </CommandItem>
