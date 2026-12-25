@@ -242,7 +242,7 @@ function PastRow({ t, onClick }: { t: PastTest; onClick: () => void }) {
         <span className="grid min-w-0 flex-1 gap-x-6 lg:grid-cols-[16rem_minmax(0,1fr)] lg:items-center">
           <span className="flex min-w-0 items-center gap-2 font-medium">
             <SubjectDot name={t.subject} />
-            <span className="truncate">{t.subject}</span>
+            <span className="line-clamp-2 min-w-0 leading-snug wrap-anywhere">{t.subject}</span>
           </span>
           {note && <span className="line-clamp-2 text-sm text-muted-foreground">{note}</span>}
         </span>
