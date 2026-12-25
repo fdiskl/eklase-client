@@ -19,6 +19,7 @@ export const onRequestGet: PagesFunction<LinkEnv> = async ({ request, env }) => 
     "Content-Type": upstream.headers.get("Content-Type") ?? "application/octet-stream",
     "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(link.name)}`,
     "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
   });
   const len = upstream.headers.get("Content-Length");
   if (len) headers.set("Content-Length", len);

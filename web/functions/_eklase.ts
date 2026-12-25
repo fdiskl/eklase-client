@@ -88,7 +88,11 @@ export async function login(username: string, password: string): Promise<Tokens>
     const loc = res.headers.get("Location");
     if (!loc) throw new LoginError(`Authorize did not redirect (${res.status})`);
     if (loc.startsWith(REDIRECT_URI)) code = new URL(loc).searchParams.get("code");
-    else url = new URL(loc, url).toString();
+    else {
+      const next = new URL(loc, url);
+      if (next.origin !== AUTH) throw new LoginError("Unexpected auth redirect");
+      url = next.toString();
+    }
   }
   if (!code) throw new LoginError("No authorization code received");
 
@@ -143,6 +147,16 @@ export function getCookie(req: Request, name: string): string | undefined {
   }
 }
 
+export function timingEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+
+/** True when the request's Origin header matches its own origin (guards state-changing calls against CSRF). */
+export const sameOrigin = (req: Request): boolean => req.headers.get("Origin") === new URL(req.url).origin;
+
 /**
  * Inside Telegram the app sends `x-embed: 1`. Telegram Web shows Mini Apps in an iframe, where SameSite=Strict cookies
  * are never sent, so there the session lives in a partitioned cookie (CHIPS): stored for "this app inside
@@ -151,21 +165,38 @@ export function getCookie(req: Request, name: string): string | undefined {
  */
 export const isEmbedded = (req: Request) => req.headers.get("x-embed") === "1";
 
-const cookie = (name: string, value: string, maxAge: number, embedded: boolean) =>
-  `${name}=${value}; Path=/api; HttpOnly; Secure; ${embedded ? "SameSite=None; Partitioned" : "SameSite=Strict"}; Max-Age=${maxAge}`;
+/**
+ * True when cookies should carry the `Secure` attribute. Always true on HTTPS, Cloudflare Workers in production, and
+ * embedded Telegram sessions (SameSite=None requires Secure); false only for plain HTTP local self-hosting.
+ */
+export const isSecureRequest = (req: Request): boolean =>
+  isEmbedded(req) || req.url.startsWith("https://") || req.headers.get("x-forwarded-proto") === "https";
 
-const freshCookie = (maxAge: number, embedded: boolean) =>
-  `${FRESH_COOKIE}=1; Path=/; Secure; ${embedded ? "SameSite=None; Partitioned" : "SameSite=Strict"}; Max-Age=${maxAge}`;
+const cookieAttrs = (maxAge: number, embedded: boolean, secure: boolean) =>
+  `${secure ? "Secure; " : ""}${embedded ? "SameSite=None; Partitioned" : "SameSite=Strict"}; Max-Age=${maxAge}`;
+
+const cookie = (name: string, value: string, maxAge: number, embedded: boolean, secure: boolean) =>
+  `${name}=${value}; Path=/api; HttpOnly; ${cookieAttrs(maxAge, embedded, secure)}`;
+
+const freshCookie = (maxAge: number, embedded: boolean, secure: boolean) =>
+  `${FRESH_COOKIE}=1; Path=/; ${cookieAttrs(maxAge, embedded, secure)}`;
+
+export const uidCookie = (name: string, value: string, maxAge: number, embedded: boolean, secure = true) =>
+  cookie(name, value, maxAge, embedded, secure);
 
 /** Set-Cookie values for a token response. The access cookie expires a minute early to force a timely refresh. */
-export function sessionCookies(t: Tokens, embedded: boolean): string[] {
+export function sessionCookies(t: Tokens, embedded: boolean, secure = true): string[] {
   const maxAge = Math.max(t.expires_in - 60, 0);
-  const c = [cookie(TOKEN_COOKIE, t.access_token, maxAge, embedded), freshCookie(maxAge, embedded)];
-  if (t.refresh_token) c.push(cookie(REFRESH_COOKIE, t.refresh_token, REFRESH_MAX_AGE, embedded));
+  const c = [cookie(TOKEN_COOKIE, t.access_token, maxAge, embedded, secure), freshCookie(maxAge, embedded, secure)];
+  if (t.refresh_token) c.push(cookie(REFRESH_COOKIE, t.refresh_token, REFRESH_MAX_AGE, embedded, secure));
   return c;
 }
 
-export const clearCookies = (embedded: boolean) => [cookie(TOKEN_COOKIE, "", 0, embedded), cookie(REFRESH_COOKIE, "", 0, embedded), freshCookie(0, embedded)];
+export const clearCookies = (embedded: boolean, secure = true) => [
+  cookie(TOKEN_COOKIE, "", 0, embedded, secure),
+  cookie(REFRESH_COOKIE, "", 0, embedded, secure),
+  freshCookie(0, embedded, secure),
+];
 
 export function withCookies(res: Response, cookies: string[]): Response {
   for (const c of cookies) res.headers.append("Set-Cookie", c);

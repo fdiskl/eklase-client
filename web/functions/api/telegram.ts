@@ -2,6 +2,8 @@
 // `/start grades` (from t.me/<bot>?start=grades) opens that section. Secrets: TELEGRAM_BOT_TOKEN and
 // TELEGRAM_WEBHOOK_SECRET; Telegram sends the latter in a header with every update, so nobody else can call this.
 
+import { timingEqual } from "../_eklase";
+
 interface Env {
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_WEBHOOK_SECRET?: string;
@@ -15,7 +17,8 @@ const SECTIONS = new Set(["diary", "grades", "tests", "attendance", "mail", "pro
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUntil }) => {
   const { TELEGRAM_BOT_TOKEN: token, TELEGRAM_WEBHOOK_SECRET: secret } = env;
-  if (!token || !secret || request.headers.get("X-Telegram-Bot-Api-Secret-Token") !== secret) return new Response("Forbidden", { status: 403 });
+  const provided = request.headers.get("X-Telegram-Bot-Api-Secret-Token") ?? "";
+  if (!token || !secret || !timingEqual(provided, secret)) return new Response("Forbidden", { status: 403 });
 
   const update = (await request.json().catch(() => ({}))) as Update;
   const msg = update.message;
