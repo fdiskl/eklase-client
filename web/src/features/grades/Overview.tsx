@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useMedia } from "@/lib/useMedia";
 import { download, ek, getProfile } from "../../lib/api";
 import type { ProfilesByYear } from "../profile/types";
@@ -147,7 +148,7 @@ export default function Overview() {
       {period.isError ? (
         <ErrorState error={period.error} retry={() => period.refetch()} />
       ) : journals.isPending || period.isPending ? (
-        <Loading lines={8} />
+        <GradesSkeleton />
       ) : journals.isError ? (
         <ErrorState error={journals.error} retry={() => journals.refetch()} />
       ) : !list.length ? (
@@ -217,6 +218,32 @@ export default function Overview() {
       <SubjectModal />
       <GradeSheet />
     </Page>
+  );
+}
+
+/** Reserves the overview, both chart areas, view control, and subject rows before the first grade response. */
+function GradesSkeleton() {
+  return (
+    <div role="status" aria-busy="true" aria-label="Ielādē">
+      <div className="mb-7 flex items-center gap-3 max-md:mb-4" aria-hidden><Skeleton className="h-10 w-48 rounded-lg" /></div>
+      <div className="grid gap-x-12 gap-y-6 max-md:gap-y-4 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
+        <div className="grid grid-cols-2 gap-4 md:gap-8" aria-hidden>
+          {[0, 1].map((i) => <div key={i} className="space-y-2"><Skeleton className="h-4 w-28" /><Skeleton className="h-10 w-20" /><Skeleton className="h-3 w-24" /></div>)}
+        </div>
+        <div className="grid gap-5 md:grid-cols-2" aria-hidden>
+          {[0, 1].map((i) => <div key={i}><Skeleton className="mb-2 h-4 w-40" /><Skeleton className="h-32 w-full rounded-lg md:h-40" /></div>)}
+        </div>
+      </div>
+      <div className="mt-9 mb-3 max-md:mt-3" aria-hidden><Skeleton className="h-10 w-72 max-w-full rounded-lg" /></div>
+      <div className="@container" aria-hidden>
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 border-b py-2 md:grid-cols-[minmax(0,1fr)_6rem_6rem]">
+          <Skeleton className="h-4 w-24" /><Skeleton className="h-4 w-16 justify-self-end" />
+        </div>
+        <ul className="divide-y">
+          {Array.from({ length: 8 }, (_, i) => <li key={i} className="grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-3 md:grid-cols-[minmax(0,1fr)_6rem_6rem]" aria-hidden><Skeleton className="h-5 w-36 max-w-full" /><Skeleton className="h-6 w-12 justify-self-end rounded-full" /></li>)}
+        </ul>
+      </div>
+    </div>
   );
 }
 

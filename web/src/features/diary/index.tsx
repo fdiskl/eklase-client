@@ -7,7 +7,8 @@ import { addDays, dayMonth, dayMonthShort, fullDate, isoDate, parseDate, sameDay
 import { Button, Chevron, Segmented } from "../../ui/Controls";
 import { Modal } from "../../ui/Modal";
 import { Page } from "../../ui/Page";
-import { Empty, ErrorState, Loading } from "../../ui/States";
+import { Empty, ErrorState } from "../../ui/States";
+import { Skeleton } from "@/components/ui/skeleton";
 import { GradeSheet } from "../grades/GradeSheet";
 import { hasContent, realLessons, weekdayAbbr, useTestSchedules, usePrefetchAround, useWeek } from "./data";
 import { DayExtras } from "./DayExtras";
@@ -227,7 +228,7 @@ interface WeekProps {
 }
 
 function DesktopWeek({ days, schedule, due, onOpen, onNotes, now, mode }: WeekProps & { onNotes: (d: DiaryDay) => void; mode: WeekMode }) {
-  if (!days) return <Loading lines={10} />;
+  if (!days) return <DesktopWeekSkeleton />;
   const shown = visibleDays(days);
   return shown.some((d) => realLessons(d).length) ? (
     <WeekGrid days={shown} schedule={schedule} due={due} onOpen={onOpen} onNotes={onNotes} now={now} mode={mode} />
@@ -360,11 +361,45 @@ function PhoneWeek({ monday, days, schedule, due, dayIdx, dir, now, setDay, goWe
               <DayExtras day={selected.day} />
             </>
           ) : (
-            <Loading lines={7} />
+            <PhoneDaySkeleton />
           )}
         </div>
       </section>
     </>
+  );
+}
+
+/** Reserves the lesson-number column, weekday headings, and the variable-height blocks of the week grid. */
+function DesktopWeekSkeleton() {
+  const heights = ["h-24", "h-28", "h-20", "h-32", "h-24", "h-20"];
+  return (
+    <div role="status" aria-busy="true" aria-label="Ielādē" className="grid gap-x-1.5" style={{ gridTemplateColumns: "4rem repeat(5, minmax(0, 1fr))" }}>
+      <div className="grid grid-rows-[2.75rem_repeat(6,minmax(5rem,auto))]">
+        <span />
+        {Array.from({ length: 6 }, (_, i) => <div key={i} className="border-t pt-2 pr-2 text-right"><Skeleton className="ml-auto h-4 w-6" /><Skeleton className="ml-auto mt-1 h-7 w-10" /></div>)}
+      </div>
+      {Array.from({ length: 5 }, (_, col) => (
+        <div key={col} className="grid content-start gap-1 rounded-xl" aria-hidden>
+          <div className="flex h-11 items-center justify-center gap-2"><Skeleton className="h-4 w-8" /><Skeleton className="size-8 rounded-full" /></div>
+          {heights.map((height, row) => <div key={row} className={cn("rounded-lg border p-3", height)}><Skeleton className="h-4 w-2/3" /><Skeleton className="mt-3 h-3 w-1/2" /></div>)}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Mirrors the phone lesson list's number/time column and card-sized rows. */
+function PhoneDaySkeleton() {
+  const rows = ["h-24", "h-28", "h-20", "h-32", "h-24", "h-20", "h-24"];
+  return (
+    <ol role="status" aria-busy="true" aria-label="Ielādē" className="grid gap-2">
+      {rows.map((height, i) => (
+        <li key={i} className="grid grid-cols-[3.25rem_minmax(0,1fr)] gap-3" aria-hidden>
+          <span className="pt-3"><Skeleton className="h-5 w-7" /><Skeleton className="mt-1 h-8 w-11" /></span>
+          <div className={cn("rounded-xl border p-3", height)}><Skeleton className="h-4 w-2/3" /><Skeleton className="mt-3 h-3 w-1/2" /></div>
+        </li>
+      ))}
+    </ol>
   );
 }
 
