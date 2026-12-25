@@ -6,15 +6,18 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { login } from "../lib/api";
+import { isLandingDisabled } from "../lib/config";
 import { preloadable } from "../lib/preloadable";
 import { inTelegram } from "../lib/telegram";
 import { APP_NAME, BrandMark } from "./Shell";
 
-// Browsers get the landing page with the form in it; Telegram opens straight to the form and never downloads the rest.
+// Browsers get the landing page with the form in it unless disabled (VITE_DISABLE_LANDING / DISABLE_LANDING);
+// Telegram always opens straight to the form and never downloads the rest.
 // main.tsx starts the download at startup (preloadLanding), while /user is checked, so a signed-out reload doesn't show
 // the bare form first and then swap in the landing page.
 const Landing = preloadable(() => import("./Landing").then((m) => m.default));
-export const preloadLanding = () => void (!inTelegram() && Landing.preload().catch(() => {}));
+const showBareLogin = () => inTelegram() || isLandingDisabled();
+export const preloadLanding = () => void (!showBareLogin() && Landing.preload().catch(() => {}));
 
 /** Squared exercise-book paper behind the form. */
 export const PAPER = { backgroundImage: "linear-gradient(var(--rule) 1px, transparent 1px), linear-gradient(90deg, var(--rule) 1px, transparent 1px)", backgroundSize: "var(--grid-size) var(--grid-size)" };
@@ -23,7 +26,7 @@ export const PAPER = { backgroundImage: "linear-gradient(var(--rule) 1px, transp
 export const LOGIN_FIELD = "login-user";
 
 export function Login() {
-  if (inTelegram())
+  if (showBareLogin())
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center px-4 py-8 flat:py-4" style={PAPER}>
         <LoginCard />

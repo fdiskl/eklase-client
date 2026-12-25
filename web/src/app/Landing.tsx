@@ -2,6 +2,7 @@ import { Check } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { cn } from "@/lib/utils";
+import { telegramBot } from "../lib/config";
 import { setAppearance, tokens, useAppearance, type Theme } from "../lib/theme";
 import { THEMES } from "../lib/themes";
 import { useMedia } from "../lib/useMedia";
@@ -26,9 +27,11 @@ export default function Landing({ form }: { form: ReactNode }) {
           <header className="flex h-20 items-center gap-3 max-[899px]:h-16">
             <span aria-hidden className="grid size-9 place-items-center rounded-[10px] bg-(--cover-ink) text-xl leading-none font-extrabold text-(--cover)">n</span>
             <span className="text-lg font-bold tracking-[-0.02em]">{APP_NAME}</span>
-            <a href={TELEGRAM} target="_blank" rel="noreferrer" className="ml-auto flex h-11 items-center font-semibold underline-offset-4 hover:underline">
-              Atvērt Telegramā
-            </a>
+            {TELEGRAM_URL && (
+              <a href={TELEGRAM_URL} target="_blank" rel="noreferrer" className="ml-auto flex h-11 items-center font-semibold underline-offset-4 hover:underline">
+                Atvērt Telegramā
+              </a>
+            )}
           </header>
           <section className="grid grid-cols-[minmax(0,1fr)_340px] items-center gap-10 pt-6 pb-16 max-[899px]:grid-cols-[minmax(0,1fr)_320px] max-[899px]:gap-7 max-[699px]:grid-cols-1 max-[899px]:pt-4 max-[899px]:pb-12 min-[1180px]:grid-cols-[minmax(0,1fr)_392px] min-[1180px]:gap-16">
             <div>
@@ -72,7 +75,8 @@ export default function Landing({ form }: { form: ReactNode }) {
 }
 
 const WRAP = "mx-auto max-w-[1280px] px-10 max-[899px]:px-5";
-const TELEGRAM = "https://t.me/eklaseuibot";
+const BOT = telegramBot();
+const TELEGRAM_URL = BOT ? `https://t.me/${BOT}` : "";
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function toForm() {
@@ -284,7 +288,17 @@ const MORE: { title: string; text: ReactNode; /** Not for phones. */ wide?: bool
   { title: "Bez peles", text: "Katrai lapai ir savs taustiņš, nedēļas pāršķir ar bultiņām, un katru taustiņu var mainīt.", wide: true },
   { title: "Pasts un faili", text: "Raksti skolotājiem ar formatējumu un pielikumiem. PDF, Word dokumenti un attēli atveras turpat lietotnē." },
   { title: "Arī vecākiem", text: "Pārslēdzies starp bērniem ar vienu pieskārienu un piesaki kavējumu turpat lietotnē." },
-  { title: "Visās ierīcēs", text: <>Iestatījumi, piezīmes un saraksti seko tavam kontam. Telefonā vari lietot arī Telegramā: <a href={TELEGRAM} target="_blank" rel="noreferrer" className="font-semibold text-primary hover:underline">@eklaseuibot</a>.</> },
+  {
+    title: "Visās ierīcēs",
+    text: TELEGRAM_URL ? (
+      <>
+        Iestatījumi, piezīmes un saraksti seko tavam kontam. Telefonā vari lietot arī Telegramā:{" "}
+        <a href={TELEGRAM_URL} target="_blank" rel="noreferrer" className="font-semibold text-primary hover:underline">@{BOT}</a>.
+      </>
+    ) : (
+      "Iestatījumi, piezīmes un saraksti seko tavam kontam un darbojas gan datorā, gan telefonā."
+    ),
+  },
 ];
 
 function More() {
