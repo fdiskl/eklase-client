@@ -130,9 +130,9 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
       >
         <DialogTitle className="sr-only">Meklēt</DialogTitle>
         <DialogDescription className="sr-only">Lapas, mācību priekšmeti, vēstules, mājasdarbi, stundu tēmas, pārbaudes darbi un darbības</DialogDescription>
-        <Command filter={filter} loop className="min-h-0 bg-card **:data-[slot=command-input-wrapper]:h-14 **:data-[slot=command-input-wrapper]:gap-3 **:data-[slot=command-input-wrapper]:px-4">
+        <Command label="Meklēt" filter={filter} loop className="min-h-0 bg-card **:data-[slot=command-input-wrapper]:h-14 **:data-[slot=command-input-wrapper]:gap-3 **:data-[slot=command-input-wrapper]:px-4">
           <CommandInput value={q} onValueChange={setQ} placeholder="Meklēt mājasdarbus, tēmas, vēstules" className="h-12 text-base" />
-          <CommandList className="max-h-none flex-1 p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+          <CommandList label="Rezultāti" className="max-h-none flex-1 p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
             <CommandEmpty className="py-10 text-center text-sm text-muted-foreground">{sourcesPending ? <Loading lines={2} /> : long && diary.pending ? "Meklē dienasgrāmatā…" : "Nekas netika atrasts."}</CommandEmpty>
 
             <Group title="Lapas">{(searching ? [...PAGES, ...SECTIONS] : PAGES).map((p) => item(`page:${p.to}`, p.label, go(p.to), p.icon, p.words))}</Group>
