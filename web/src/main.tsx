@@ -38,9 +38,10 @@ await initTelegram();
 
 // Download this page's code while App checks the session (/user), instead of after it.
 const path = location.pathname === "/" ? startPage() : location.pathname;
-void preloadChunk(path);
-// Also the landing page shown when signed out (small; saves a flash of the bare form).
-preloadLanding();
+// Wait a moment for it, so a stored copy draws the page straight away instead of through a placeholder.
+await Promise.race([preloadChunk(path), new Promise((r) => setTimeout(r, 100))]);
+// Also the landing page shown when signed out (small; saves a flash of the bare form). Not needed with a good token.
+if (!tokenFresh) preloadLanding();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

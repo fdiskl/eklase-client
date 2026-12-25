@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { lazy, Suspense, useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import { createBrowserRouter, Navigate, RouterProvider, useLocation } from "react-router-dom";
 import { AuthError, getProfile } from "../lib/api";
 import { isParentUser, profileKey } from "../lib/children";
@@ -16,16 +16,15 @@ import { Shell } from "./Shell";
 // Each feature owns its folder under src/features/<name>/ and default-exports its page from index.tsx.
 // Features may use nested <Routes> (paths ending in /*) or search params for their own sub-views.
 // The imports live in preload.ts so preloading and rendering share them.
-const page$ = (path: string) => lazy(ROUTES[path].chunk as () => Promise<{ default: React.ComponentType }>);
-const Today = page$("/");
-const Diary = page$("/diary");
-const Grades = page$("/grades");
-const Tests = page$("/tests");
-const Attendance = page$("/attendance");
-const Mail = page$("/mail");
-const Profile = page$("/profile");
-const News = page$("/news");
-const More = page$("/more");
+const Today = ROUTES["/"].page;
+const Diary = ROUTES["/diary"].page;
+const Grades = ROUTES["/grades"].page;
+const Tests = ROUTES["/tests"].page;
+const Attendance = ROUTES["/attendance"].page;
+const Mail = ROUTES["/mail"].page;
+const Profile = ROUTES["/profile"].page;
+const News = ROUTES["/news"].page;
+const More = ROUTES["/more"].page;
 
 const page = (el: React.ReactNode) => <Suspense fallback={<div style={{ padding: 24 }}><Loading /></div>}>{el}</Suspense>;
 
