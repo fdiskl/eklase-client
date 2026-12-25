@@ -75,7 +75,7 @@ export function Segmented<T extends string>({ value, onChange, options, label }:
           tabIndex={o.value === value || !options.some((x) => x.value === value) ? 0 : -1}
           title={o.title}
           onClick={() => onChange(o.value)}
-          className="relative h-8 rounded-md focus-visible:-outline-offset-2 px-3 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground aria-selected:text-foreground pointer-coarse:h-10 pointer-coarse:px-4"
+          className="relative h-8 rounded-md focus-visible:-outline-offset-2 px-3 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground aria-selected:text-foreground pointer-coarse:h-10 pointer-coarse:px-4 pointer-coarse:before:absolute pointer-coarse:before:inset-x-0 pointer-coarse:before:-inset-y-[3px]"
         >
           {o.label}
         </button>
@@ -88,7 +88,10 @@ const VARIANT = { primary: "default", ghost: "outline", icon: "ghost" } as const
 
 /** App button on top of shadcn's: primary action, secondary (outlined), or icon-only. */
 export function Button({ variant = "ghost", className, ...p }: Omit<ComponentProps<"button">, "ref"> & { variant?: keyof typeof VARIANT }) {
-  return <UiButton type="button" {...p} variant={VARIANT[variant]} size={variant === "icon" ? "icon-lg" : "lg"} className={cn(variant === "icon" && "text-muted-foreground", className)} />;
+  // 44px on touch, unless the caller gives the button its own size.
+  const sized = /(^|\s)(h|size)-\d/.test(className ?? "");
+  const touch = !sized && (variant === "icon" ? "pointer-coarse:size-11" : "pointer-coarse:h-11");
+  return <UiButton type="button" {...p} variant={VARIANT[variant]} size={variant === "icon" ? "icon-lg" : "lg"} className={cn(variant === "icon" && "text-muted-foreground", touch, className)} />;
 }
 
 /** Highlighter mark — for tests and "today". Use sparingly. */
