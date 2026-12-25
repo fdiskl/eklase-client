@@ -4,9 +4,10 @@
 // they're in. Only what E-klase itself answered is stored, never anything a client sends, and never the uploader's
 // own values or which of the list was theirs.
 import { API } from "./_eklase";
+import type { SqlDatabase } from "./_types";
 
 export interface StatsEnv {
-  DB?: D1Database;
+  DB?: SqlDatabase;
 }
 
 /** One distribution: the class average and every classmate's average, best first. */
@@ -94,7 +95,7 @@ export function ratingStats(body: unknown): RatingStats | null {
 
 // ---------------------------------------------------------------- capture (called by the proxy)
 
-async function save(db: D1Database, classId: number, kind: string, from: string, to: string, data: unknown) {
+async function save(db: SqlDatabase, classId: number, kind: string, from: string, to: string, data: unknown) {
   const now = Date.now();
   await db
     .prepare(

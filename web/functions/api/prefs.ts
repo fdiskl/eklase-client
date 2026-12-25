@@ -1,7 +1,7 @@
 // GET /api/prefs        -> { account, prefs: { [key]: { v: <json string>, t: <ms> } } }
 // PUT /api/prefs        <- { key, v, t, account }   (last write wins by `t`; mergeable stores merge on the client first)
 // Only the keys below can be stored, each capped in size.
-import { getCookie } from "../_eklase";
+import { getCookie, sameOrigin } from "../_eklase";
 import { accountId, type PrefsEnv, UID_COOKIE, userId } from "../_prefs";
 
 // Key -> largest value (chars). Widgets hold the user's notes and to-do lists.
@@ -30,7 +30,7 @@ export const onRequest: PagesFunction<PrefsEnv> = async ({ request, env }) => {
   }
 
   if (request.method !== "PUT") return json({ error: "Not allowed" }, 405);
-  if (request.headers.get("Origin") !== new URL(request.url).origin) return json({ error: "Wrong origin" }, 403);
+  if (!sameOrigin(request)) return json({ error: "Wrong origin" }, 403);
   const body = (await request.json().catch(() => null)) as { key?: unknown; v?: unknown; t?: unknown; account?: unknown } | null;
   if (!body || typeof body.key !== "string" || !KEYS.has(body.key) || typeof body.v !== "string" || body.v.length > KEYS.get(body.key)!) return json({ error: "Bad request" }, 400);
   // Written by a page still showing another account (someone else has signed in since), or by one from before accounts

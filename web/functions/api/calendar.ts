@@ -6,7 +6,7 @@
 // `child` is "" for a student. In the table's `scope` lessons are "lessons_<child>", tests just the child.
 // The feed itself is calendar/[file].ts.
 import type { CalEvent } from "../../src/lib/ics";
-import { getCookie } from "../_eklase";
+import { getCookie, sameOrigin } from "../_eklase";
 import { accountId, type PrefsEnv, UID_COOKIE, userId } from "../_prefs";
 
 const MAX_BODY = 256 * 1024;
@@ -51,7 +51,7 @@ export const onRequest: PagesFunction<PrefsEnv> = async ({ request, env }) => {
   }
 
   if (request.method !== "PUT" && request.method !== "DELETE") return json({ error: "Not allowed" }, 405);
-  if (request.headers.get("Origin") !== new URL(request.url).origin) return json({ error: "Wrong origin" }, 403);
+  if (!sameOrigin(request)) return json({ error: "Wrong origin" }, 403);
   const raw = await request.text();
   if (raw.length > MAX_BODY) return json({ error: "Too large" }, 413);
   let body: { account?: unknown; child?: unknown; kind?: unknown; from?: unknown; events?: unknown; create?: unknown } | null = null;

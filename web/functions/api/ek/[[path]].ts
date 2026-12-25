@@ -1,9 +1,15 @@
 // Proxy: /api/ek/<path>?<query>  ->  https://my.e-klase.lv/family/api/<path>?<query>
 // GET is open; writes are limited to the few calls mail and a parent's absence applications need (WRITES). Transparently refreshes the access token
 // when it is missing/expired or rejected upstream.
-import { API, clearCookies, getCookie, isEmbedded, refresh, REFRESH_COOKIE, sessionCookies, TOKEN_COOKIE, withCookies } from "../../_eklase";
+import { API, clearCookies, getCookie, isEmbedded, isSecureRequest, refresh, REFRESH_COOKIE, sameOrigin, sessionCookies, TOKEN_COOKIE, withCookies } from "../../_eklase";
 import { capture, type StatsEnv } from "../../_classStats";
 import { dispositionName, LINK_TTL, type LinkEnv, seal, tokenTtl } from "../../_links";
+
+interface ProxyEnv extends LinkEnv, StatsEnv {
+  DEBUG_PROXY?: string;
+}
+
+const API_URL = new URL(API);
 
 /** Answers whose class part is kept for classmates without the subscription (see _classStats.ts). */
 const SHARED = /^(journal-reports|evaluation-ratings)$/;
@@ -64,7 +70,7 @@ function checkWrite(request: Request, path: string): Response | null {
   if (!rule) return refuse(405, "Not allowed", "MethodNotAllowed");
   const url = new URL(request.url);
   // Cookies are SameSite=Strict already; browsers always send Origin with POST, PUT, PATCH and DELETE.
-  if (request.headers.get("Origin") !== url.origin) return refuse(403, "Wrong origin", "BadOrigin");
+  if (!sameOrigin(request)) return refuse(403, "Wrong origin", "BadOrigin");
   if (url.search) return refuse(400, "Query not allowed", "BadRequest");
   const type = request.headers.get("Content-Type") ?? "";
   if (rule.type && !rule.type.test(type)) return refuse(415, "Wrong content type", "BadContentType");
@@ -73,18 +79,28 @@ function checkWrite(request: Request, path: string): Response | null {
   return null;
 }
 
-export const onRequest: PagesFunction<LinkEnv & StatsEnv> = async ({ request, params, env, waitUntil }) => {
-  const path = ([] as string[]).concat(params.path ?? []).map(encodeURIComponent).join("/");
+export const onRequest: PagesFunction<ProxyEnv> = async ({ request, params, env, waitUntil }) => {
+  const segments = ([] as string[]).concat(params.path ?? []);
+  if (!segments.length || segments.some((s) => !s || s === "." || s === ".." || s.includes("/") || s.includes("\\"))) {
+    return refuse(400, "Bad path", "BadRequest");
+  }
+  const path = segments.map(encodeURIComponent).join("/");
   const isGet = request.method === "GET";
   const refused = isGet ? null : checkWrite(request, path);
   const rule = isGet ? undefined : writeRule(request.method, path);
   if (refused) return refused;
   const embedded = isEmbedded(request);
+  const secure = isSecureRequest(request);
   // `x-link: 1` (GET only): instead of the file, answer with a short-lived link to it, for Telegram to download.
   const wantsLink = isGet && request.headers.get("x-link") === "1";
+  if (wantsLink && !FILE_PATH.test(path)) return refuse(403, "Download links are only allowed for files", "Forbidden");
   if (wantsLink && !env.FILE_LINK_KEY) return refuse(501, "Download links are not configured", "LinksDisabled");
 
   const url = `${API}/${path}${isGet ? new URL(request.url).search : ""}`;
+  const target = new URL(url);
+  if (target.origin !== API_URL.origin || !target.pathname.startsWith(`${API_URL.pathname}/`)) {
+    return refuse(400, "Bad path", "BadRequest");
+  }
   // Forward the profile/study-year selection headers used by the official app.
   // File endpoints (PDF reports, attachments) must not be asked for JSON first: E-klase then answers with an error.
   const base: Record<string, string> = { Accept: FILE_PATH.test(path) ? "*/*" : "application/json, */*" };
@@ -113,10 +129,10 @@ export const onRequest: PagesFunction<LinkEnv & StatsEnv> = async ({ request, pa
     if ((!upstream || upstream.status === 401) && rt) {
       const tokens = await refresh(rt).catch(() => undefined); // undefined = transient error, keep cookies
       if (tokens) {
-        cookies = sessionCookies(tokens, embedded);
+        cookies = sessionCookies(tokens, embedded, secure);
         upstream = undefined;
         upstream = await call(tokens.access_token);
-      } else if (tokens === null) cookies = clearCookies(embedded);
+      } else if (tokens === null) cookies = clearCookies(embedded, secure);
     }
   } catch {
     // Keep the rotated refresh token even when the call after it failed.
@@ -140,10 +156,12 @@ export const onRequest: PagesFunction<LinkEnv & StatsEnv> = async ({ request, pa
     const v = upstream.headers.get(h);
     if (v) headers.set(h, v);
   }
-  // Trace (never logs tokens): what we asked E-klase for and how it answered. Body only for errors.
-  const sent = Object.fromEntries(Object.entries(base).filter(([k]) => k !== "Authorization"));
-  console.log(`[ek] ${request.method} ${url} -> ${upstream.status} ${upstream.headers.get("Content-Type") ?? ""}`, JSON.stringify(sent));
-  if (!upstream.ok) console.log(`[ek] error body: ${(await upstream.clone().text().catch(() => "")).slice(0, 500)}`);
+  // Optional trace (never logs tokens): enabled only when DEBUG_PROXY=1.
+  if (env.DEBUG_PROXY === "1" || env.DEBUG_PROXY === "true") {
+    const sent = Object.fromEntries(Object.entries(base).filter(([k]) => k !== "Authorization"));
+    console.log(`[ek] ${request.method} ${url} -> ${upstream.status} ${upstream.headers.get("Content-Type") ?? ""}`, JSON.stringify(sent));
+    if (!upstream.ok) console.log(`[ek] error body: ${(await upstream.clone().text().catch(() => "")).slice(0, 500)}`);
+  }
   if (isGet && upstream.ok && env.DB && SHARED.test(path)) {
     const profile: Record<string, string> = {};
     for (const h of ["x-profile-id", "x-class-id"]) if (base[h]) profile[h] = base[h];
