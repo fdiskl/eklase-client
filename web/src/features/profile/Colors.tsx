@@ -10,7 +10,7 @@ import { SubjectDot } from "../../ui/Card";
 import { ColorInput } from "../../ui/ColorInput";
 import { EmojiField } from "../../ui/EmojiField";
 import { Modal } from "../../ui/Modal";
-import { Empty, Loading } from "../../ui/States";
+import { Empty, ErrorState, Loading } from "../../ui/States";
 import { weekQuery } from "../diary/data";
 import { summaryQuery } from "../grades/data";
 import { SettingRow } from "./Settings";
@@ -36,7 +36,9 @@ function useSubjects() {
     if (!prev || n.length < prev.length) byKey.set(k, n.trim());
   }
   return {
-    pending: diary.isPending && summary.isPending,
+    pending: diary.isPending || summary.isPending,
+    error: diary.isError ? diary.error : summary.isError ? summary.error : null,
+    retry: () => { void diary.refetch(); void summary.refetch(); },
     subjects: [...byKey.values()].sort((a, b) => a.localeCompare(b, "lv")),
   };
 }
@@ -45,7 +47,7 @@ const ICONS = ["📐", "🧮", "📖", "✍️", "🧪", "⚛️", "🌿", "🌍
 
 export function ColorsSetting({ open, onOpen, onClose }: { open: boolean; onOpen: () => void; onClose: () => void }) {
   useSubjectColors();
-  const { pending, subjects } = useSubjects();
+  const { pending, subjects, error, retry } = useSubjects();
   const [picking, setPicking] = useState<string | null>(null);
 
   return (
@@ -54,6 +56,8 @@ export function ColorsSetting({ open, onOpen, onClose }: { open: boolean; onOpen
       <Modal open={open} onClose={onClose} title="Priekšmetu krāsas un ikonas">
         {pending ? (
           <Loading lines={6} />
+        ) : !subjects.length && error ? (
+          <ErrorState error={error} retry={retry} />
         ) : !subjects.length ? (
           <Empty title="Priekšmeti nav atrasti." />
         ) : (

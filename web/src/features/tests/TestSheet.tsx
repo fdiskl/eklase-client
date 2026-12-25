@@ -172,6 +172,7 @@ function Results({ d }: { d: EvaluationDetail }) {
         </section>
       )}
       {d.lesson.testId && report.isPending && <Loading lines={3} />}
+      {report.isError && <ErrorState error={report.error} retry={() => report.refetch()} />}
       {!!r?.testQuestionReportItems?.length && (
         <section>
           <h3 className="mb-1.5">Uzdevumi</h3>
