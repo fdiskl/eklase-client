@@ -119,11 +119,12 @@ export function ChildBar() {
   const onAttendance = useLocation().pathname.startsWith("/attendance");
   if (!u || !isParentUser(u)) return null;
   return (
-    <div className="flex items-center justify-between gap-3 border-b px-2.5 py-1.5 min-[900px]:hidden">
+    <div className="@container flex items-center justify-between gap-3 border-b px-2.5 py-1.5 min-[900px]:hidden">
       <Menu u={u} className="max-w-[60%]" />
       {!u.isArchived && !onAttendance && (
-        <Link to="/attendance?apply=1" className="flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-2.5 text-sm font-semibold text-primary hover:bg-accent">
-          <CalendarX2 aria-hidden size={18} />
+        <Link to="/attendance?apply=1" className="flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-2.5 text-sm font-semibold text-primary hover:bg-accent @max-[23rem]:w-min @max-[23rem]:text-right @max-[23rem]:leading-tight">
+          {/* On a narrow bar the words take two lines and the icon goes, so the child's name and class stay readable. */}
+          <CalendarX2 aria-hidden size={18} className="@max-[23rem]:hidden" />
           Pieteikt kavējumu
         </Link>
       )}
