@@ -38,4 +38,9 @@ function serviceWorker(): Plugin {
 export default defineConfig({
   plugins: [react(), tailwindcss(), serviceWorker()],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
+  server: {
+    proxy: {
+      "/api": `http://127.0.0.1:${process.env.API_PORT || 3000}`,
+    },
+  },
 });

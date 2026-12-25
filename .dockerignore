@@ -1,0 +1,12 @@
+.git
+node_modules
+web/node_modules
+web/dist
+web/dist-server
+web/.wrangler
+web/.dev.vars
+web/.env
+web/.env.local
+web/data
+*.sqlite*
+explore/samples
