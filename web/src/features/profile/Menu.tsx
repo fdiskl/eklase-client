@@ -36,7 +36,7 @@ export function MenuSetting({ open, onOpen, onClose, onDock }: { open: boolean; 
     <>
       <SettingRow icon={PanelLeft} label="Izvēlne" value={changed || (onDock && ownTabs) ? "Pielāgota" : undefined} onClick={onOpen} />
       <Modal open={open} onClose={onClose} title="Izvēlne" footer={changed && <Button onClick={resetNav}>Atjaunot sākotnējo</Button>}>
-        <div className="grid gap-6">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
           <ul className="-mx-2">
             {all.map((n, i) => {
               const off = hidden.has(n.to);
@@ -44,7 +44,7 @@ export function MenuSetting({ open, onOpen, onClose, onDock }: { open: boolean; 
                 <Fragment key={n.to}>
                   <li className="flex min-h-12 items-center gap-1 border-b px-2 last:border-b-0">
                     <span className={cn("flex min-w-0 flex-1 items-center gap-3 font-medium", off && "text-muted-foreground line-through")}>
-                      <span className="text-muted-foreground">{icons[n.icon]}</span>
+                      <span className="text-muted-foreground max-[359px]:hidden">{icons[n.icon]}</span>
                       <span className="truncate">{n.label}</span>
                       {off && <span className="sr-only">(paslēpta)</span>}
                     </span>
