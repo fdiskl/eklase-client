@@ -25,13 +25,23 @@ export const routes: Route[] = [
     localStorage.setItem(prefsKey(), JSON.stringify({ ...prefs(), [body.key]: { v: body.v, t: body.t } }));
     return { ok: true };
   }],
+  ["DELETE", /^\/api\/prefs$/, ({ body }) => {
+    if (body?.account !== role()) return new ErrRes(409, "Another account is signed in", "OtherAccount");
+    localStorage.removeItem(prefsKey());
+    return { ok: true };
+  }],
   ["GET", /^\/api\/calendar$/, ({ q }) => ({ tests: feed("tests", q.get("child")), lessons: feed("lessons", q.get("child")) })],
   ["PUT", /^\/api\/calendar$/, ({ body }) => {
     if (body?.create && !feed(body.kind, body.child)) localStorage.setItem(feedKey(body.kind, body.child), (body.kind === "tests" ? "0123456789abcdef" : "fedcba9876543210").repeat(3));
     return { token: feed(body?.kind, body?.child) };
   }],
   ["DELETE", /^\/api\/calendar$/, ({ body }) => {
-    localStorage.removeItem(feedKey(body?.kind, body?.child));
+    if (body?.all === true) {
+      const suffix = `.${role()}.`;
+      for (const k of Object.keys(localStorage)) if (k.startsWith("ek.mock.feed.") && k.includes(suffix)) localStorage.removeItem(k);
+    } else {
+      localStorage.removeItem(feedKey(body?.kind, body?.child));
+    }
     return { token: null };
   }],
   // Telegram-only helpers: the demo is never opened inside Telegram, but answer politely if asked.

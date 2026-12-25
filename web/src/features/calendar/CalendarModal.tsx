@@ -1,12 +1,14 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, Download } from "lucide-react";
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { FEED_NAME, feedLinks, feedsQuery, saveIcs, sendFeed, stopFeed, type FeedKind } from "../../lib/calendar";
 import { childScope } from "../../lib/children";
 import { plural } from "../../lib/format";
 import type { CalEvent } from "../../lib/ics";
+import { useDbConsent } from "../../lib/privacy";
 import { inTelegram } from "../../lib/telegram";
 import { useMedia } from "../../lib/useMedia";
 import { Button } from "../../ui/Controls";
@@ -45,10 +47,26 @@ interface Props {
 
 /** Subscribe a calendar to the tests or lessons, or take them once as a file. */
 export function CalendarModal({ kind, open, onClose, once, sync = true }: Props) {
+  const { decided, calendars } = useDbConsent();
+  const canSync = decided && calendars;
   return (
     <Modal open={open} onClose={onClose} title={TEXT[kind].title}>
       <div className="grid gap-8">
-        {sync && (kind === "tests" ? <SyncTests /> : <SyncLessons />)}
+        {sync &&
+          (canSync ? (
+            kind === "tests" ? <SyncTests /> : <SyncLessons />
+          ) : (
+            <section>
+              <h3 className="mb-1.5">Sinhronizēt</h3>
+              <p className="text-muted-foreground">
+                Kalendāra sinhronizācija serverī ir izslēgta. To vari ieslēgt sadaļā{" "}
+                <Link to="/profile#datubaze" onClick={onClose} className="font-medium text-primary underline-offset-4 hover:underline">
+                  Profils → Datubāze un sinhronizācija
+                </Link>
+                .
+              </p>
+            </section>
+          ))}
         {!inTelegram() && (once ? <OnceFile kind={kind} {...once} /> : <OnceTests />)}
       </div>
     </Modal>

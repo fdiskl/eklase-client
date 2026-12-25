@@ -25,6 +25,7 @@ import { Avatar } from "../../ui/Avatar";
 import { Group, SettingRow, SwitchRow } from "./Settings";
 import { setShowPlainAvg, useShowPlainAvg } from "../grades/prefs";
 import { ShortcutsSetting } from "./Shortcuts";
+import { PrivacySetting } from "./Privacy";
 import { useMedia } from "../../lib/useMedia";
 import { addToHome, isPinned, onHome, togglePin, usePinned } from "./pins";
 import { useLayout } from "../today/layout/store";
@@ -69,7 +70,7 @@ function Sections({ u }: { u: User }) {
   const phone = useMedia("(max-width: 899px)");
   const parent = isParentUser(u);
   const look = ["izskats", "krasas", "izvelne", "josla", "isinajumi", "instalet", ...(parent ? ["vards"] : [])];
-  const account = ["konts", "pazinojumi", parent ? "berns" : "vards"];
+  const account = ["konts", "pazinojumi", "datubaze", parent ? "berns" : "vards"];
   const modal = useHashModal(phone ? Object.fromEntries([...look.map((id) => [id, "pielagot"]), ...account.map((id) => [id, "profils"])]) : {});
   // Keyboard shortcuts only matter where there's a keyboard (a fine pointer is the closest signal).
   const keyboard = useMedia("(any-pointer: fine)");
@@ -95,7 +96,7 @@ function Sections({ u }: { u: User }) {
     <>
       {!parent && me}
       {child}
-      <AccountRows u={u} details={modal("konts")} notifications={modal("pazinojumi")} />
+      <AccountRows u={u} details={modal("konts")} notifications={modal("pazinojumi")} privacy={modal("datubaze")} />
     </>
   );
   const study = (
@@ -142,7 +143,7 @@ function Sections({ u }: { u: User }) {
           {links}
           <section>
             <Group title="Konts">
-              <AccountRows u={u} details={modal("konts")} notifications={modal("pazinojumi")} />
+              <AccountRows u={u} details={modal("konts")} notifications={modal("pazinojumi")} privacy={modal("datubaze")} />
             </Group>
             <div className="mt-3">{note}</div>
           </section>
@@ -288,7 +289,7 @@ function YearSetting({ u, open, onOpen, onClose }: { u: User } & ModalState) {
 
 // ---- Account ----
 
-function AccountRows({ u, details, notifications }: { u: User; details: ModalState; notifications: ModalState }) {
+function AccountRows({ u, details, notifications, privacy }: { u: User; details: ModalState; notifications: ModalState; privacy: ModalState }) {
   const p = u.premiumSubscription;
   const facts = [
     ["Lietotājvārds", u.username],
@@ -301,6 +302,7 @@ function AccountRows({ u, details, notifications }: { u: User; details: ModalSta
     <>
       <SettingRow icon={UserRound} label="Konta dati" onClick={details.onOpen} />
       <NotificationSetting id={u.userPublicId} {...notifications} />
+      <PrivacySetting {...privacy} />
       <Logout />
       <Modal open={details.open} onClose={details.onClose} title="Konta dati" size="sm">
         <dl className="grid gap-4">
