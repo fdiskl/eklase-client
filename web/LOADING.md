@@ -10,4 +10,4 @@ Audit setup: built to the requested scratchpad and exercised with `scripts/mock.
 ## Follow-up
 
 - **Fixed:** Findings 2 and 3 now have diary and grades shaped skeletons. The palette waits before showing its no-results message, profile subject colors wait for both sources and show failures when no subjects are available, and test report failures are visible in the test sheet.
-- **Not fixed:** Finding 1, the blank first paint before JavaScript runs, was outside this task.
+- **Fixed afterwards:** Finding 1, `index.html` shows a placeholder after 0.4 s.
