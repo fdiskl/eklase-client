@@ -20,10 +20,11 @@ self.addEventListener("install", (e) => {
   e.waitUntil(
     (async () => {
       const assets = await caches.open(ASSETS);
-      // Unchanged files keep their names between builds: only fetch what's new.
+      // Unchanged files keep their names between builds: only fetch what's new. The HTTP cache may answer (not "reload"):
+      // the names carry a hash, and on a first visit the page has only just downloaded most of them.
       await Promise.all(
         PRECACHE.map(async (f) => {
-          if (!(await assets.match(f, { ignoreVary: true }))) await assets.add(new Request(f, { cache: "reload" }));
+          if (!(await assets.match(f, { ignoreVary: true }))) await assets.add(f);
         }),
       );
       // The page that goes with these files.
