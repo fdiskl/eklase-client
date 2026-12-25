@@ -1,0 +1,26 @@
+services:
+  noteklase:
+    build: .
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "3000"
+      DATABASE_PATH: "/data/noteklase.sqlite"
+      # Set a long random string (e.g. `openssl rand -hex 32`) to enable synced preferences & calendar feeds:
+      PREFS_SECRET: "${PREFS_SECRET:-}"
+      # Optional: set to "1" to skip the landing page and show the sign-in form directly:
+      DISABLE_LANDING: "${DISABLE_LANDING:-0}"
+      # Optional: set to "1" when running behind an HTTPS reverse proxy (Caddy, nginx, Traefik):
+      TRUST_PROXY: "${TRUST_PROXY:-0}"
+      # Optional: Telegram Mini App settings:
+      FILE_LINK_KEY: "${FILE_LINK_KEY:-}"
+      TELEGRAM_BOT: "${TELEGRAM_BOT:-}"
+      TELEGRAM_BOT_TOKEN: "${TELEGRAM_BOT_TOKEN:-}"
+      TELEGRAM_WEBHOOK_SECRET: "${TELEGRAM_WEBHOOK_SECRET:-}"
+    volumes:
+      - noteklase_data:/data
+    restart: unless-stopped
+
+volumes:
+  noteklase_data:
