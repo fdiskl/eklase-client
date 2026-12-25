@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { cn } from "@/lib/utils";
-import { addDays, isoDate, parseDate, plural, sameDay, startOfDay, startOfWeek, weekdayShort } from "../../lib/format";
-import { FILL, REASON } from "./data";
+import { addDays, isoDate, parseDate, sameDay, startOfDay, startOfWeek, weekdayShort } from "../../lib/format";
+import { FILL, missed, REASON } from "./data";
 import type { Absence, StudyPeriod } from "./types";
 
 type Day = { date: Date; key: string; items: Absence[]; reason: Absence["reason"] | null };
@@ -88,7 +88,7 @@ export function Calendar({ period, absences, onDay }: { period: StudyPeriod; abs
 
 function Cell({ d, today, onDay }: { d: Day; today: boolean; onDay: (key: string) => void }) {
   const date = LONG.format(d.date);
-  const label = d.items.length ? `${date}: kavētas ${plural(d.items.length, "stunda", "stundas")}, ${REASON[d.reason!].short}` : `${date}: nav kavējumu`;
+  const label = d.items.length ? `${date}: ${missed(d.items.length)}, ${REASON[d.reason!].short}` : `${date}: nav kavējumu`;
   const base = cn("relative flex h-9 justify-center overflow-hidden rounded-[4px] bg-muted pt-1 text-xs leading-none tabular-nums pointer-coarse:h-10", today && "outline-2 -outline-offset-2 outline-foreground/60");
   const n = d.date.getDate();
   if (!d.items.length)

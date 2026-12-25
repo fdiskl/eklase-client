@@ -1,6 +1,6 @@
 import { queryOptions, useQuery, type QueryClient } from "@tanstack/react-query";
 import { ek } from "../../lib/api";
-import { isoDate, parseDate } from "../../lib/format";
+import { isoDate, parseDate, plural } from "../../lib/format";
 import { periodsQuery } from "../../lib/queries";
 import type { AbsenceExcuse, Absence, AttendanceStats, StudyPeriod } from "./types";
 
@@ -90,6 +90,9 @@ export function bySubject(list: Absence[]): SubjectTally[] {
   }
   return [...m.values()].sort((a, b) => b.total - a.total || a.subject.localeCompare(b.subject, "lv"));
 }
+
+/** "kavēta 1 stunda", "kavētas 3 stundas". */
+export const missed = (n: number) => `${n % 10 === 1 && n % 100 !== 11 ? "kavēta" : "kavētas"} ${plural(n, "stunda", "stundas")}`;
 
 export const REASON: Record<Absence["reason"], { label: string; short: string }> = {
   sickness: { label: "Slimība", short: "slimība" },

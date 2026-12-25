@@ -15,13 +15,14 @@ import { Empty, Query } from "../../ui/States";
 import { ApplicationModal, Applications, ApplyModal } from "./Applications";
 import { useApplications, isUnavailable } from "./applicationData";
 import { Calendar } from "./Calendar";
-import { bySubject, defaultPeriod, DISCIPLINE_TYPE, EXCUSE_TYPE, FILL, flatten, REASON, useExcuses, usePeriods, useStats, type SubjectTally } from "./data";
+import { bySubject, defaultPeriod, DISCIPLINE_TYPE, EXCUSE_TYPE, FILL, flatten, missed, REASON, useExcuses, usePeriods, useStats, type SubjectTally } from "./data";
 import type { AbsenceExcuse, AttendanceStats, StudyPeriod } from "./types";
 
 type Reason = keyof typeof REASON;
 const REASONS = Object.keys(REASON) as Reason[];
 
 const lessons = (n: number) => plural(n, "stunda", "stundas");
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Rows reach 8px past the heading for the hover area; their dividers stop at the heading's ends. */
 const INSET_RULES = "-mx-2 [&>li]:border-b-0 [&>li:not(:last-child)]:after:absolute [&>li]:after:inset-x-2 [&>li]:after:bottom-0 [&>li]:after:h-px [&>li:not(:last-child)]:after:bg-border";
@@ -141,7 +142,7 @@ function Stats({ stats, period }: { stats: AttendanceStats; period: StudyPeriod 
     return (
       <div>
         <p className="text-2xl font-bold">Neviena kavēta stunda</p>
-        <p className="mt-1 text-muted-foreground">{attendable ? `Visas ${attendable} stundas apmeklētas.` : "Kavējumu nav."}</p>
+        <p className="mt-1 text-muted-foreground">{attendable ? `Visas stundas apmeklētas (${attendable}).` : "Kavējumu nav."}</p>
       </div>
     );
   }
@@ -158,7 +159,7 @@ function Stats({ stats, period }: { stats: AttendanceStats; period: StudyPeriod 
       </p>
       {attendable > 0 && (
         <p className="mt-2 text-muted-foreground">
-          {fmtNum((total / attendable) * 100)}% no {attendable} stundām {where}
+          {fmtNum((total / attendable) * 100)}% no {plural(attendable, "stundas", "stundām")} {where}
         </p>
       )}
       {total > 0 && (
@@ -206,7 +207,7 @@ function Days({ stats, period, open }: { stats: AttendanceStats; period: StudyPe
           <Calendar period={period} absences={all} onDay={(d) => open.set("day", d)} />
         </div>
       </Section>
-      <Modal open={items.length > 0} onClose={() => open.set("day", null)} title={open.day && fullDate(open.day)} description={items.length > 0 && `Kavētas ${lessons(items.length)}.`}>
+      <Modal open={items.length > 0} onClose={() => open.set("day", null)} title={open.day && fullDate(open.day)} description={items.length > 0 && `${cap(missed(items.length))}.`}>
         <Ruled className="-mx-2 -my-3">
           {items.map((a) => (
             <Row key={a.id} lead={<Tag>{a.value}</Tag>} trail={<Why k={a.reason} />}>
@@ -259,7 +260,8 @@ function Subjects({ stats, open }: { stats: AttendanceStats; open: Open }) {
   );
 }
 
-const subjectSummary = (t: SubjectTally) => `Kavētas ${lessons(t.total)}${t.unjustified ? `, no tām ${t.unjustified} neattaisnotas` : ", visas attaisnotas"}.`;
+const subjectSummary = (t: SubjectTally) =>
+  `${cap(missed(t.total))}${t.unjustified ? `, no tām ${plural(t.unjustified, "neattaisnota", "neattaisnotas")}` : t.total === 1 ? ", attaisnota" : ", visas attaisnotas"}.`;
 
 const Trail = ({ children }: { children: React.ReactNode }) => (
   <span className="flex items-center gap-2">
