@@ -60,13 +60,13 @@ export function WeekPicker({ monday, now, onPick, children, className }: Props) 
       </PopoverTrigger>
       <PopoverContent align="center" collisionPadding={12} className="w-[min(20rem,calc(100vw-1.5rem))] rounded-2xl p-3">
         <div className="mb-2 flex items-center justify-between">
-          <Button variant="icon" className="size-10" aria-label="Iepriekšējais mēnesis" onClick={() => shiftMonth(-1)}>
+          <Button variant="icon" className="size-10 pointer-coarse:size-11" aria-label="Iepriekšējais mēnesis" onClick={() => shiftMonth(-1)}>
             <Chevron dir="left" />
           </Button>
           <span className="font-semibold" aria-live="polite">
             {monthName(month)}
           </span>
-          <Button variant="icon" className="size-10" aria-label="Nākamais mēnesis" onClick={() => shiftMonth(1)}>
+          <Button variant="icon" className="size-10 pointer-coarse:size-11" aria-label="Nākamais mēnesis" onClick={() => shiftMonth(1)}>
             <Chevron />
           </Button>
         </div>
@@ -99,7 +99,7 @@ export function WeekPicker({ monday, now, onPick, children, className }: Props) 
                   const outside = day.getMonth() !== month.getMonth();
                   const today = sameDay(day, now);
                   return (
-                    <span key={i} className="grid h-10 place-items-center">
+                    <span key={i} className="grid h-10 place-items-center pointer-coarse:h-11">
                       <span
                         className={cn(
                           "grid size-8 place-items-center rounded-full text-sm",
@@ -118,7 +118,7 @@ export function WeekPicker({ monday, now, onPick, children, className }: Props) 
           })}
         </div>
         {!sameDay(monday, thisMonday) && (
-          <Button className="mt-2 h-10 w-full" onClick={() => pick(thisMonday)}>
+          <Button className="mt-2 h-10 w-full pointer-coarse:h-11" onClick={() => pick(thisMonday)}>
             Šī nedēļa
           </Button>
         )}
