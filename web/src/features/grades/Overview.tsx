@@ -466,7 +466,7 @@ function WeightedAvg({ weighted, plain, klass, className }: { weighted: number; 
         </span>
       )}
       {plain != null && (
-        <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums max-md:hidden" title="Parastā vidējā">
+        <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums" title="Parastā vidējā">
           <span className="visually-hidden">Parastā vidējā </span>
           parastā {fmtAvg(plain, "numeric")}
         </span>

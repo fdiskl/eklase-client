@@ -83,8 +83,9 @@ function Sections({ u }: { u: User }) {
     <>
       <AppearanceSetting {...modal("izskats")} />
       <ColorsSetting {...modal("krasas")} />
-      <MenuSetting {...modal("izvelne")} onDock={modal("josla").onOpen} />
-      <DockSetting {...modal("josla")} />
+      <MenuSetting {...modal("izvelne")} onDock={phone ? undefined : modal("josla").onOpen} />
+      <DockSetting row={phone} {...modal("josla")} />
+      <SwitchRow icon={Scale} label="Parastā vidējā" hint="Rādīt līdzās svērtajai." checked={showPlain} onChange={setShowPlainAvg} />
       {keyboard && <ShortcutsSetting {...modal("isinajumi")} />}
       {parent && me}
       <InstallSetting {...modal("instalet")} />
@@ -101,7 +102,6 @@ function Sections({ u }: { u: User }) {
     <Group title="Mācības">
       <YearSetting u={u} {...modal("gads")} />
       <BellsSetting {...modal("zvani")} />
-      <SwitchRow icon={Scale} label="Parastā vidējā" hint="Rādīt līdzās svērtajai." checked={showPlain} onChange={setShowPlainAvg} />
     </Group>
   );
   const links = <LinksGroup {...modal("saites")} />;

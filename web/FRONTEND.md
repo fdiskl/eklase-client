@@ -53,7 +53,7 @@ carry the colour and everything else stays quiet.
   (text ≥ 7 on bg/surface, sub ≥ 4.5, accent and grade colours ≥ 3). Telegram's header follows via the `ek-theme` event.
 - **Menu** (`src/app/nav.ts`, Profils `#izvelne`): `useNav()` gives the sections in the user's order without the hidden
   ones, and which are phone tabs (`tabs`) and which go under "Vairāk" (`more`): the first four, unless the user arranged
-  the phone bar on its own (`app/DockEditor.tsx`, Profils `#josla` via the Izvēlne dialog, the "Vairāk" page, or a long press on the bar). `NAV` is only the full default list. The
+  the phone bar on its own (`app/DockEditor.tsx`, Profils `#josla` (a row under Pielāgošana on a phone, via the Izvēlne dialog on a desktop) or a long press on the bar). `NAV` is only the full default list. The
   start page redirects only when the app is opened at "/" (`Home` in App.tsx). Synced (`ek.nav`).
 - **Name and avatar** (`src/lib/me.ts`, Profils `#vards`): nickname, emoji (`<Avatar>`) and the app's title. Synced (`ek.me`).
 - **No undo toasts from a dialog**: the overlay covers the toast's button. Offer undo inside the dialog (see Izskats).
@@ -102,7 +102,7 @@ carry the colour and everything else stays quiet.
   weighted grade and kept a day. `<Grade id weighted>` shows it as a badge (scales icon + "15%") beside the pill;
   list rows keep the pill bare and put `<WeightBadge>` by the date. Dense rows (`compact`) mark it with a small weights badge on the
   pill's corner instead. On phones the Grades subject rows show one scale only (the Atzīmes/Procenti switch, no
-  fallback: a subject with none of it shows nothing there): its average and its last 5 grades; the plain average under a weighted one is desktop only and shown only when Profile › "Parastā vidējā" is on (`grades/prefs.ts`, synced `ek.plainAvg`); the weighted average is the main figure everywhere (headline, subject modal, rows), the plain one is the fallback where there are no weighted grades. Weighted average and calculator: `stats.ts`
+  fallback: a subject with none of it shows nothing there): its average and its last 5 grades; the plain average under a weighted one is shown only when Profile › "Parastā vidējā" is on (`grades/prefs.ts`, synced `ek.plainAvg`); the weighted average is the main figure everywhere (headline, subject modal, rows), the plain one is the fallback where there are no weighted grades. Weighted average and calculator: `stats.ts`
   (`weightedItems`, `weightedMean`, `lowestNeeded(..., w)`).
 - **Highlight** (`--hl`, `<Mark>`) only for urgent things: today, a test within 2 days, unread.
 - **Bell times** (`src/lib/local.ts`): `useBells()` is always set: the user's own (Settings, this device), else E-klase's `/lesson-times`, else `DEFAULT_BELLS`. No "set your bells" prompts outside Settings.

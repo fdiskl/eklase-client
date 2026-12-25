@@ -11,12 +11,18 @@ import { SettingRow } from "./Settings";
 
 const TOOL = "grid size-9 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-30 pointer-coarse:size-11";
 
-/** "Apakšējā josla": the phone tab bar, arranged apart from the menu's order. Opened from the menu's dialog. */
-export function DockSetting({ open, onClose }: { open: boolean; onClose: () => void }) {
-  return <DockEditor open={open} onClose={onClose} />;
+/** "Apakšējā josla": the phone tab bar, arranged apart from the menu's order. A row of its own on a phone; on a desktop it opens from the menu's dialog. */
+export function DockSetting({ row, open, onOpen, onClose }: { row: boolean; open: boolean; onOpen: () => void; onClose: () => void }) {
+  const { ownTabs } = useNav();
+  return (
+    <>
+      {row && <SettingRow icon={PanelBottom} label="Apakšējā josla" value={ownTabs ? "Pielāgota" : undefined} onClick={onOpen} />}
+      <DockEditor open={open} onClose={onClose} />
+    </>
+  );
 }
 
-export function MenuSetting({ open, onOpen, onClose, onDock }: { open: boolean; onOpen: () => void; onClose: () => void; onDock: () => void }) {
+export function MenuSetting({ open, onOpen, onClose, onDock }: { open: boolean; onOpen: () => void; onClose: () => void; onDock?: () => void }) {
   const { all, tabs, more, ownTabs, hidden, start, compact, changed } = useNav();
   // Only while the phone tab bar follows this order.
   const lastTab = more.length && !ownTabs ? tabs.at(-1)?.to : undefined;
@@ -28,7 +34,7 @@ export function MenuSetting({ open, onOpen, onClose, onDock }: { open: boolean; 
   };
   return (
     <>
-      <SettingRow icon={PanelLeft} label="Izvēlne" value={changed || ownTabs ? "Pielāgota" : undefined} onClick={onOpen} />
+      <SettingRow icon={PanelLeft} label="Izvēlne" value={changed || (onDock && ownTabs) ? "Pielāgota" : undefined} onClick={onOpen} />
       <Modal open={open} onClose={onClose} title="Izvēlne" footer={changed && <Button onClick={resetNav}>Atjaunot sākotnējo</Button>}>
         <div className="grid gap-6">
           <ul className="-mx-2">
@@ -59,10 +65,12 @@ export function MenuSetting({ open, onOpen, onClose, onDock }: { open: boolean; 
               );
             })}
           </ul>
-          <Button onClick={onDock}>
-            <PanelBottom aria-hidden size={18} />
-            Apakšējā josla telefonā
-          </Button>
+          {onDock && (
+            <Button onClick={onDock}>
+              <PanelBottom aria-hidden size={18} />
+              Apakšējā josla telefonā
+            </Button>
+          )}
           <label className="grid gap-1.5">
             <span className="font-semibold">Atverot lietotni, rādīt</span>
             <select className="h-11 w-full rounded-lg bg-card px-3 text-base ring-1 ring-input outline-none focus-visible:ring-2 focus-visible:ring-ring" value={start} onChange={(e) => setNav({ start: e.target.value })}>

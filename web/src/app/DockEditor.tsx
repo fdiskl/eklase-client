@@ -1,5 +1,5 @@
 // The phone tab bar's own arrangement: which sections are in it and in what order (src/app/nav.ts).
-// Opened from Profils (#josla) and from the phone's "Vairāk" page, or by holding a finger on the bar.
+// Opened from Profils (#josla), or by holding a finger on the bar.
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";

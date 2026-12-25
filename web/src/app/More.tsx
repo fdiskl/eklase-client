@@ -1,5 +1,4 @@
-import { ChevronRight, PanelBottom, Search } from "lucide-react";
-import { useState } from "react";
+import { ChevronRight, Search } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { defaultPeriod, flatten, usePeriods, useStats } from "../features/attendance/data";
@@ -8,7 +7,6 @@ import { plural } from "../lib/format";
 import { isParentUser } from "../lib/children";
 import { useUser } from "../lib/queries";
 import { Page } from "../ui/Page";
-import { DockEditor } from "./DockEditor";
 import { icons } from "./icons";
 import { useNav } from "./nav";
 import { openSearch } from "./Shell";
@@ -19,7 +17,6 @@ export default function More() {
   const qc = useQueryClient();
   const notes = useNotes();
   const { more } = useNav();
-  const [editing, setEditing] = useState(false);
   return (
     <Page title="Vairāk">
       <button
@@ -45,11 +42,6 @@ export default function More() {
           </li>
         ))}
       </ul>}
-      <button type="button" aria-haspopup="dialog" onClick={() => setEditing(true)} className="mt-5 flex min-h-12 w-full items-center gap-3 rounded-xl px-4 text-left text-muted-foreground hover:bg-accent min-[900px]:hidden">
-        <PanelBottom aria-hidden size={20} />
-        <span>Pielāgot apakšējo joslu</span>
-      </button>
-      <DockEditor open={editing} onClose={() => setEditing(false)} />
     </Page>
   );
 }
