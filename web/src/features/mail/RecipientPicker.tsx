@@ -90,7 +90,7 @@ export function RecipientPicker({ value, onChange, invalid, disabled }: Props) {
               if (groupId !== null && !search && e.key === "Backspace") go(null);
             }}
           >
-            <CommandInput value={search} onValueChange={setSearch} placeholder={group ? `Meklēt: ${group.name}` : "Meklēt pēc vārda vai priekšmeta"} aria-label="Meklēt adresātus" className="text-base md:text-sm" />
+            <CommandInput value={search} onValueChange={setSearch} placeholder={group ? `Meklēt: ${group.name}` : "Meklēt pēc vārda vai priekšmeta"} aria-label="Meklēt adresātus" className="text-base md:text-sm pointer-coarse:h-11" />
             <CommandList className="max-h-[min(340px,50dvh)] min-h-0 flex-1 overscroll-contain">
               {groups.isPending ? (
                 <div className="p-4">
