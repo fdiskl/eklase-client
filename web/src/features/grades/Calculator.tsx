@@ -160,7 +160,7 @@ function Body({ mode, known, subject }: { mode: Mode; known: Item[]; /** Null wh
         <h3 id="calc-goal" className="mb-2.5 font-semibold">
           Ko man vajag?
         </h3>
-        <div role="group" aria-label="Mērķis" className="flex items-center gap-1">
+        <div role="group" aria-label="Mērķis" className="flex flex-wrap items-center gap-1">
           <span className="mr-2 text-sm text-muted-foreground">Mērķis</span>
           <Button type="button" variant="outline" size="icon" onClick={() => step(-1)} disabled={goal <= MIN} aria-label="Samazināt mērķi" className="pointer-coarse:size-11">
             <Minus aria-hidden />
