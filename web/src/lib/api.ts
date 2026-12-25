@@ -100,8 +100,11 @@ function profileHeaders(): HeadersInit {
 
 // The proxy refreshes an expired access token on whichever request notices it, rotating the refresh token. If a burst
 // of requests all noticed (a reopened tab refetching its whole restored cache), they would race to rotate the same
-// token. So until one request has got an answer from E-klase in this page load, requests go one at a time.
-let sessionOk = false;
+// token. So until one request has got an answer from E-klase in this page load, requests go one at a time. Unless the
+// server's marker says the access token is still good: then nothing has to be refreshed and they all go at once.
+/** Read at page load (functions/_eklase.ts sets it beside the access token). */
+export const tokenFresh = typeof document !== "undefined" && /(^|; )ek_ok=1/.test(document.cookie);
+let sessionOk = tokenFresh;
 let leader: Promise<unknown> | null = null;
 
 async function request(path: string, params?: Params, init?: RequestInit): Promise<Response> {

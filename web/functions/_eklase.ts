@@ -7,6 +7,9 @@ const UA = "Mozilla/5.0 (X11; Linux x86_64) eklase-web";
 
 export const TOKEN_COOKIE = "ek_at";
 export const REFRESH_COOKIE = "ek_rt";
+// Readable by the app (src/lib/api.ts), holds nothing: while it lasts the access token is still good, so no request will
+// need a refresh and they needn't wait for one another.
+export const FRESH_COOKIE = "ek_ok";
 // The refresh token is an encrypted OpenIddict JWE, so its lifetime can't be read. It is rotated on
 // every use and each rotation re-issues the cookie, so this is a sliding "idle" limit; an expired
 // token simply fails to refresh and the user logs in again.
@@ -151,14 +154,18 @@ export const isEmbedded = (req: Request) => req.headers.get("x-embed") === "1";
 const cookie = (name: string, value: string, maxAge: number, embedded: boolean) =>
   `${name}=${value}; Path=/api; HttpOnly; Secure; ${embedded ? "SameSite=None; Partitioned" : "SameSite=Strict"}; Max-Age=${maxAge}`;
 
+const freshCookie = (maxAge: number, embedded: boolean) =>
+  `${FRESH_COOKIE}=1; Path=/; Secure; ${embedded ? "SameSite=None; Partitioned" : "SameSite=Strict"}; Max-Age=${maxAge}`;
+
 /** Set-Cookie values for a token response. The access cookie expires a minute early to force a timely refresh. */
 export function sessionCookies(t: Tokens, embedded: boolean): string[] {
-  const c = [cookie(TOKEN_COOKIE, t.access_token, Math.max(t.expires_in - 60, 0), embedded)];
+  const maxAge = Math.max(t.expires_in - 60, 0);
+  const c = [cookie(TOKEN_COOKIE, t.access_token, maxAge, embedded), freshCookie(maxAge, embedded)];
   if (t.refresh_token) c.push(cookie(REFRESH_COOKIE, t.refresh_token, REFRESH_MAX_AGE, embedded));
   return c;
 }
 
-export const clearCookies = (embedded: boolean) => [cookie(TOKEN_COOKIE, "", 0, embedded), cookie(REFRESH_COOKIE, "", 0, embedded)];
+export const clearCookies = (embedded: boolean) => [cookie(TOKEN_COOKIE, "", 0, embedded), cookie(REFRESH_COOKIE, "", 0, embedded), freshCookie(0, embedded)];
 
 export function withCookies(res: Response, cookies: string[]): Response {
   for (const c of cookies) res.headers.append("Set-Cookie", c);

@@ -28,6 +28,8 @@ function depth(calls) {
 
 async function run(path, mode) {
   const ctx = await browser.newContext({ locale: "lv-LV", timezoneId: "Europe/Riga", viewport: { width: 390, height: 844 }, serviceWorkers: "block" });
+  // The server's "access token still good" marker (NOFRESH=1: as after an hour away).
+  if (!process.env.NOFRESH) await ctx.addCookies([{ name: "ek_ok", value: "1", url: base }]);
   const page = await ctx.newPage();
   // Move the clock to the mock's week but keep it running (a frozen Date.now would stall the cache's write throttle).
   await page.addInitScript((offset) => {

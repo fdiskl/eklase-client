@@ -18,7 +18,7 @@ Warm loads already paint stored data without waiting for any call; only the refr
 
 ## Steps
 - [x] 1. Bench script
-- [ ] 2. Send /user and the page's data together when the access token is known to be valid
+- [x] 2. Send /user and the page's data together when the access token is known to be valid (`ek_ok` cookie)
 - [ ] 3. Grades: remember that the subscription answers, so reports don't wait for a probe
 - [ ] 4. Mail: load the composer/editor only when used (delegated to Codex Luna, own worktree)
 - [ ] 5. Other bundle weight on first load

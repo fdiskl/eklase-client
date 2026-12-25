@@ -6,10 +6,12 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import App from "./app/App";
 import { preloadLanding } from "./app/Login";
 import { startPage } from "./app/nav";
-import { preloadChunk } from "./app/preload";
+import { preloadChunk, preloadData } from "./app/preload";
+import { getProfile, tokenFresh } from "./lib/api";
+import { isParentUser } from "./lib/children";
 import "./lib/install";
 import { persistOptions } from "./lib/persist";
-import { queryClient } from "./lib/queries";
+import { queryClient, userQuery } from "./lib/queries";
 import { initTelegram } from "./lib/telegram";
 import { initAppearance } from "./lib/theme";
 import "./styles/app.css";
@@ -35,7 +37,8 @@ initAppearance();
 await initTelegram();
 
 // Download this page's code while App checks the session (/user), instead of after it.
-void preloadChunk(location.pathname === "/" ? startPage() : location.pathname);
+const path = location.pathname === "/" ? startPage() : location.pathname;
+void preloadChunk(path);
 // Also the landing page shown when signed out (small; saves a flash of the bare form).
 preloadLanding();
 
@@ -43,7 +46,11 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}
       // Show the restored data at once, but always check the session again: a stored /user proves nothing.
-      onSuccess={() => queryClient.invalidateQueries({ queryKey: ["user"] })}
+      onSuccess={() => {
+        void queryClient.invalidateQueries({ queryKey: ["user"] });
+        // With a good token the page's data needn't wait for /user either. Not for a parent who has yet to pick a child.
+        if (tokenFresh && !(isParentUser(queryClient.getQueryData(userQuery.queryKey)) && !getProfile())) void preloadData(queryClient, path);
+      }}
     >
       <TooltipProvider>
         <App />
