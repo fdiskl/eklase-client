@@ -1,6 +1,6 @@
 # Noteklase
 
-An unofficial, fast, customizable web client for Latvia's [E-klase](https://www.e-klase.lv) ("Skolēns / Vecāks" family portal).
+An unofficial, fast, customizable web client for Latvia's [E-klase](https://www.e-klase.lv) school platform.
 
 > **Disclaimer:** Noteklase is an independent, unofficial open-source project and is not affiliated with, endorsed by, or connected to E-klase or SIA "Izglītības sistēmas".
 
