@@ -69,6 +69,9 @@ carry the colour and everything else stays quiet.
   with `merge`: notes keep the newest text, to-do items merge one by one (newest change wins, deletions are tombstones
   for 60 days). Notes from before keep their old `options.text` as a fallback until edited.
 - **Sync & DB consent** (`src/lib/privacy.ts`, `src/app/DbConsent.tsx`, `src/features/profile/Privacy.tsx`, `src/lib/sync.ts`, `functions/api/prefs.ts`, D1): on first login, `DbConsentPrompt` asks before writing anything to the server DB (`prefs`, `class_stats`, `calendars`), stored device-locally in `ek.dbConsent` (never synced). Users can toggle each item or wipe their server data in Profile `#datubaze`. `api/ek` only captures `class_stats` when `x-share-stats: 1` is sent. Stores made with `store(key, v, { sync: true })` follow the account when `prefs` sync is enabled; add the key to `KEYS` in `prefs.ts` with a size cap. Pulls at login, on returning to the app and every minute while visible; pending uploads flush when the page is hidden. Give `merge` to stores two devices may edit at once.
+- **Privacy policy and terms** (`src/app/Legal.tsx`, `/privatums` and `/noteikumi`): public pages, shown by `App` before the
+  sign-in check; link to them with `LegalLinks` or plain `<a>` (never router links). The policy describes what is stored:
+  when `migrations/`, `KEYS` in `functions/api/prefs.ts` or the consent options change, update the text and `EFFECTIVE`.
 - **"Kas mainījies"** (`src/lib/changes.ts`): Today hands each freshly fetched diary week to `recordWeeks`, which compares it with
   the last snapshot on this device and logs what differs. Compared by fetch time, so an older cached copy never counts;
   wiped with the cache on logout. Blocks added with it: `countdown` (dates in `src/lib/holidays.ts`, add each new school year)

@@ -10,7 +10,9 @@ import { stopSync, syncPrefs } from "../lib/sync";
 import { ErrorState, Loading } from "../ui/States";
 import { ChooseChild } from "./ChooseChild";
 import { DbConsentPrompt } from "./DbConsent";
+import { isLegalPath } from "./legalLinks";
 import { Login } from "./Login";
+import { preloadable } from "../lib/preloadable";
 import { startPage } from "./nav";
 import { ROUTES, warmUp } from "./preload";
 import { Shell } from "./Shell";
@@ -55,8 +57,18 @@ const router = createBrowserRouter([
   },
 ]);
 
-/** Auth gate: /user decides whether we're logged in. */
+const Legal = preloadable(() => import("./Legal").then((m) => m.default));
+export const preloadLegal = () => Legal.preload().catch(() => {});
+
 export default function App() {
+  // The privacy policy and terms are public: shown before (and without) the sign-in check. Links to them load the page anew.
+  const path = window.location.pathname;
+  if (isLegalPath(path)) return <Suspense fallback={<div className="min-h-dvh bg-background" />}><Legal path={path} /></Suspense>;
+  return <Gate />;
+}
+
+/** Auth gate: /user decides whether we're logged in. */
+function Gate() {
   const user = useUser();
   const qc = useQueryClient();
   const consent = useDbConsent();

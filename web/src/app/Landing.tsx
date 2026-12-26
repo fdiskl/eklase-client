@@ -10,6 +10,7 @@ import { Mark, Segmented } from "../ui/Controls";
 import { Grade } from "../ui/Grade";
 import { CalendarSection } from "./LandingCalendar";
 import AppWindow, { Dot, PHONE, subjectName, type SubjectKey } from "./LandingDemo";
+import { LegalLinks } from "./legalLinks";
 import { LOGIN_FIELD } from "./Login";
 import { APP_NAME } from "./Shell";
 import s from "./Landing.module.css";
@@ -68,6 +69,7 @@ export default function Landing({ form }: { form: ReactNode }) {
           <p className="mt-20 max-w-[44rem] max-[899px]:mt-14 text-sm">
             Neoficiāls E-klases klients. Parole tiek nosūtīta tikai uz auth.e-klase.lv, un lietotne E-klasē neko nemaina, izņemot vēstules, ko tu pats nosūti.
           </p>
+          <LegalLinks className="mt-3 text-sm font-semibold" />
         </div>
       </footer>
     </div>

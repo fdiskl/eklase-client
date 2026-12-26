@@ -47,6 +47,7 @@ const DATABASE_PATH = process.env.DATABASE_PATH ?? join(WEB_ROOT, "data", "notek
 const TRUST_PROXY = isTrue(process.env.TRUST_PROXY);
 const DISABLE_LANDING = isTrue(process.env.DISABLE_LANDING);
 const TELEGRAM_BOT = (process.env.TELEGRAM_BOT ?? "").trim().replace(/^@/, "");
+const CONTACT_URL = (process.env.CONTACT_URL ?? "").trim();
 
 /** Slightly above the 31 MB upload cap enforced by `/api/ek/attachments`. */
 const MAX_REQUEST_BODY = 32 * 1024 * 1024;
@@ -80,9 +81,10 @@ const MIME: Record<string, string> = {
 };
 
 function runtimeHtml(rawHtml: string): string {
-  const cfg: { disableLanding?: boolean; telegramBot?: string } = {};
+  const cfg: { disableLanding?: boolean; telegramBot?: string; contactUrl?: string } = {};
   if (DISABLE_LANDING) cfg.disableLanding = true;
   if (TELEGRAM_BOT) cfg.telegramBot = TELEGRAM_BOT;
+  if (CONTACT_URL) cfg.contactUrl = CONTACT_URL;
   if (!Object.keys(cfg).length) return rawHtml;
   const script = `<script>window.__EK_CONFIG__=${JSON.stringify(cfg).replace(/</g, "\\u003c")};</script>`;
   return rawHtml.replace("</head>", `${script}</head>`);

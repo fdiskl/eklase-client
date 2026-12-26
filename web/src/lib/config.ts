@@ -3,6 +3,7 @@
 export interface RuntimeConfig {
   disableLanding?: boolean;
   telegramBot?: string;
+  contactUrl?: string;
 }
 
 declare global {
@@ -20,6 +21,10 @@ function runtime(): RuntimeConfig | undefined {
 /** True when the marketing landing page is disabled and signed-out visitors go straight to the sign-in form. */
 export const isLandingDisabled = (): boolean =>
   isTrue(import.meta.env.VITE_DISABLE_LANDING) || isTrue(runtime()?.disableLanding);
+
+/** Where the privacy policy and terms send questions: the project's issues unless this instance names its own. */
+export const contactUrl = (): string =>
+  (runtime()?.contactUrl ?? import.meta.env.VITE_CONTACT_URL ?? "").trim() || "https://github.com/fdiskl/eklase-client/issues";
 
 /** Optional Telegram bot username (without leading @) linked from the landing page, e.g. "myeklasebot". */
 export const telegramBot = (): string =>

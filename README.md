@@ -133,6 +133,7 @@ If you are self-hosting a private or minimal instance and want signed-out visito
 | --- | --- | --- |
 | `VITE_DISABLE_LANDING` | *(unset)* | Set to `1` or `true` to skip the landing page and show the plain sign-in card directly. |
 | `VITE_TELEGRAM_BOT` | *(unset)* | Optional Telegram bot username (without `@`, e.g. `myeklasebot`) linked from the landing page. Hidden when unset. |
+| `VITE_CONTACT_URL` | GitHub issues | Where the privacy policy and terms (`/privatums`, `/noteikumi`) send questions. Set it to your own contact page when you run a public instance. |
 | `VITE_MOCK` | *(unset)* | Set to `1` to bundle the local mock API for offline UI development (`npm run dev:mock`). Never enable in production. |
 
 ### Runtime variables (Standalone Server & Cloudflare Pages)
@@ -154,6 +155,7 @@ If you are self-hosting a private or minimal instance and want signed-out visito
 | `DATABASE_PATH` | `./data/noteklase.sqlite` | SQLite file path. Set to `off` to disable SQLite completely. |
 | `DISABLE_LANDING` | *(unset)* | Set to `1` or `true` to disable the landing page at runtime without rebuilding. |
 | `TELEGRAM_BOT` | *(unset)* | Runtime override for the Telegram bot link shown on the landing page. |
+| `CONTACT_URL` | *(unset)* | Runtime override for `VITE_CONTACT_URL`. |
 | `TRUST_PROXY` | *(unset)* | Set to `1` when behind an HTTPS reverse proxy so `X-Forwarded-Proto` / `X-Forwarded-Host` are honored for `Origin` checks and `Secure` cookies. |
 | `DIST_DIR` | `./dist` | Path to the built frontend directory. |
 

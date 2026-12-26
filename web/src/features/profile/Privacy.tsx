@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { DB_OPTIONS } from "../../app/DbConsent";
 import { deleteAllRemoteCalendars, deleteAllRemoteData, setDbConsent, useDbConsent, type DbConsent } from "../../lib/privacy";
 import { stopSync } from "../../lib/sync";
+import { LegalLinks } from "../../app/legalLinks";
 import { Modal } from "../../ui/Modal";
 import { Group, SettingRow, SwitchRow } from "./Settings";
 
@@ -105,6 +106,8 @@ export function PrivacySetting({ open, onOpen, onClose }: Props) {
               <Trash2 aria-hidden /> Dzēst manus datus no servera
             </Button>
           </div>
+
+          <LegalLinks className="text-sm text-muted-foreground" />
         </div>
       </Modal>
     </>

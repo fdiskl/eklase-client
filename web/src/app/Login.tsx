@@ -9,6 +9,7 @@ import { login } from "../lib/api";
 import { isLandingDisabled } from "../lib/config";
 import { preloadable } from "../lib/preloadable";
 import { inTelegram } from "../lib/telegram";
+import { PRIVACY, TERMS } from "./legalLinks";
 import { APP_NAME, BrandMark } from "./Shell";
 
 // Browsers get the landing page with the form in it unless disabled (VITE_DISABLE_LANDING / DISABLE_LANDING);
@@ -121,7 +122,11 @@ function LoginCard({ inLanding }: { inLanding?: boolean }) {
           </p>
         </div>
       </div>
-      <p className="mt-4 border-t pt-4 text-xs text-muted-foreground">Neoficiāls E-klases klients. Parole tiek nosūtīta tikai uz auth.e-klase.lv.</p>
+      <p className="mt-4 border-t pt-4 text-xs text-muted-foreground">
+        Neoficiāls E-klases klients. Parole tiek nosūtīta tikai uz auth.e-klase.lv. Pieslēdzoties tu piekrīti{" "}
+        <a href={TERMS} className="underline underline-offset-2 hover:text-foreground">lietošanas noteikumiem</a> un{" "}
+        <a href={PRIVACY} className="underline underline-offset-2 hover:text-foreground">privātuma politikai</a>.
+      </p>
     </main>
   );
 }
