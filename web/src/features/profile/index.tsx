@@ -26,6 +26,8 @@ import { Avatar } from "../../ui/Avatar";
 import { ExternalRow, Group, SettingRow, SwitchRow } from "./Settings";
 import { setShowPlainAvg, useShowPlainAvg } from "../grades/prefs";
 import { ShortcutsSetting } from "./Shortcuts";
+import { PrivacySetting } from "./Privacy";
+import { LegalLinks } from "../../app/legalLinks";
 import { useMedia } from "../../lib/useMedia";
 import { addToHome, isPinned, onHome, togglePin, usePinned } from "./pins";
 import { useLayout } from "../today/layout/store";
@@ -70,7 +72,7 @@ function Sections({ u }: { u: User }) {
   const phone = useMedia("(max-width: 899px)");
   const parent = isParentUser(u);
   const look = ["izskats", "krasas", "izvelne", "josla", "isinajumi", "instalet", ...(parent ? ["vards"] : [])];
-  const account = ["konts", "pazinojumi", parent ? "berns" : "vards"];
+  const account = ["konts", "pazinojumi", "datubaze", parent ? "berns" : "vards"];
   const modal = useHashModal(phone ? Object.fromEntries([...look.map((id) => [id, "pielagot"]), ...account.map((id) => [id, "profils"])]) : {});
   // Keyboard shortcuts only matter where there's a keyboard (a fine pointer is the closest signal).
   const keyboard = useMedia("(any-pointer: fine)");
@@ -96,7 +98,7 @@ function Sections({ u }: { u: User }) {
     <>
       {!parent && me}
       {child}
-      <AccountRows u={u} details={modal("konts")} notifications={modal("pazinojumi")} />
+      <AccountRows u={u} details={modal("konts")} notifications={modal("pazinojumi")} privacy={modal("datubaze")} />
     </>
   );
   const study = (
@@ -111,7 +113,10 @@ function Sections({ u }: { u: User }) {
       <Group title="Par lietotni">
         <ExternalRow icon={Code2} label="GitHub" value="fdiskl/eklase-client" href={GITHUB_URL} />
       </Group>
-      <p className="mt-3 text-sm text-muted-foreground">Neoficiāla E-klases lietotne. Ja kaut kas izskatās nepareizi, pārbaudi oficiālajā E-klasē.</p>
+      <div className="mt-3 grid gap-2 text-sm text-muted-foreground">
+        <p>Neoficiāla E-klases lietotne. Ja kaut kas izskatās nepareizi, pārbaudi oficiālajā E-klasē.</p>
+        <LegalLinks />
+      </div>
     </section>
   );
 
@@ -149,7 +154,7 @@ function Sections({ u }: { u: User }) {
         <div className="grid gap-6">
           {links}
           <Group title="Konts">
-            <AccountRows u={u} details={modal("konts")} notifications={modal("pazinojumi")} />
+            <AccountRows u={u} details={modal("konts")} notifications={modal("pazinojumi")} privacy={modal("datubaze")} />
           </Group>
           {about}
         </div>
@@ -294,7 +299,7 @@ function YearSetting({ u, open, onOpen, onClose }: { u: User } & ModalState) {
 
 // ---- Account ----
 
-function AccountRows({ u, details, notifications }: { u: User; details: ModalState; notifications: ModalState }) {
+function AccountRows({ u, details, notifications, privacy }: { u: User; details: ModalState; notifications: ModalState; privacy: ModalState }) {
   const p = u.premiumSubscription;
   const facts = [
     ["Lietotājvārds", u.username],
@@ -307,6 +312,7 @@ function AccountRows({ u, details, notifications }: { u: User; details: ModalSta
     <>
       <SettingRow icon={UserRound} label="Konta dati" onClick={details.onOpen} />
       <NotificationSetting id={u.userPublicId} {...notifications} />
+      <PrivacySetting {...privacy} />
       <Logout />
       <Modal open={details.open} onClose={details.onClose} title="Konta dati" size="sm">
         <dl className="grid gap-4">

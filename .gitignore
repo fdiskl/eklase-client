@@ -1,7 +1,14 @@
 node_modules/
 dist/
+dist-server/
 .wrangler/
 .dev.vars
+.env
+.env.local
+data/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
 __pycache__/
 # contains personal data from the API
 explore/samples/

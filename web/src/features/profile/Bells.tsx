@@ -115,7 +115,7 @@ function BellsModal({ inUse, source, auto, onClose }: { inUse: BellSchedule; sou
           <p className={cn("mr-auto flex-1 basis-40 text-sm", invalid ? "text-destructive" : "text-muted-foreground")} role="status">
             {invalid ? "Nav saglabāts. Izlabo atzīmētās stundas." : `${custom ? "Saglabāts šajā ierīcē." : "Automātiski."} ${nowLine(inUse) ?? ""}`}
           </p>
-          <Button size="lg" onClick={onClose}>
+          <Button size="lg" className="pointer-coarse:h-11" onClick={onClose}>
             Gatavs
           </Button>
         </>

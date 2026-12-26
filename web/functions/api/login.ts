@@ -1,16 +1,20 @@
-import { isEmbedded, login, LoginError, sessionCookies, withCookies } from "../_eklase";
+import { isEmbedded, isSecureRequest, login, LoginError, sameOrigin, sessionCookies, uidCookie, withCookies } from "../_eklase";
 import { accountId, type PrefsEnv, UID_COOKIE, UID_MAX_AGE, uidCookieValue } from "../_prefs";
 
 export const onRequestPost: PagesFunction<PrefsEnv> = async ({ request, env }) => {
-  const { username, password } = (await request.json()) as { username?: string; password?: string };
+  if (!sameOrigin(request)) return Response.json({ error: "Wrong origin" }, { status: 403 });
+  const body = (await request.json().catch(() => null)) as { username?: unknown; password?: unknown } | null;
+  const username = typeof body?.username === "string" ? body.username : "";
+  const password = typeof body?.password === "string" ? body.password : "";
   if (!username || !password) return Response.json({ error: "Missing username or password" }, { status: 400 });
   try {
     const tokens = await login(username, password);
     const embedded = isEmbedded(request);
-    const cookies = sessionCookies(tokens, embedded);
+    const secure = isSecureRequest(request);
+    const cookies = sessionCookies(tokens, embedded, secure);
     // Settings identity: derived from the account, never the password (see _prefs.ts).
     const uid = await uidCookieValue(env, tokens, username).catch(() => null);
-    if (uid) cookies.push(`${UID_COOKIE}=${uid}; Path=/api; HttpOnly; Secure; ${embedded ? "SameSite=None; Partitioned" : "SameSite=Strict"}; Max-Age=${UID_MAX_AGE}`);
+    cookies.push(uid ? uidCookie(UID_COOKIE, uid, UID_MAX_AGE, embedded, secure) : uidCookie(UID_COOKIE, "", 0, embedded, secure));
     return withCookies(Response.json({ ok: true, account: uid ? accountId(uid) : null }), cookies);
   } catch (e) {
     const status = e instanceof LoginError ? 401 : 502;

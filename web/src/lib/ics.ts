@@ -24,7 +24,7 @@ const VTIMEZONE = [
   "END:VTIMEZONE",
 ];
 
-const esc = (s: string) => s.replace(/[\;,]/g, (c) => `\\${c}`).replace(/\r?\n|\r/g, "\\n");
+const esc = (s: string) => s.replace(/[\\;,]/g, (c) => `\\${c}`).replace(/\r?\n|\r/g, "\\n");
 const compact = (iso: string) => iso.slice(0, 10).replaceAll("-", "");
 /** The day after, as YYYY-MM-DD. */
 export const nextDay = (iso: string) => new Date(Date.parse(`${iso.slice(0, 10)}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);

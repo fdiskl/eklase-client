@@ -66,6 +66,22 @@ const ZOOM_MIN = 0.5, ZOOM_MAX = 5;
 export const clampZoom = (z: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
 const ZOOMABLE: FileKind[] = ["pdf", "docx", "image"];
 
+const SAFE_INLINE_IMAGES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp", "image/bmp", "image/avif"]);
+
+function safeInlineType(kind: FileKind, blobType: string, name: string): string | null {
+  if (kind === "pdf") return "application/pdf";
+  if (kind === "text") return "text/plain;charset=utf-8";
+  const mime = blobType.split(";")[0].trim().toLowerCase();
+  if (kind === "image") {
+    // Never open SVG (or untrusted HTML) in a same-origin blob tab, where scripts would execute in our origin.
+    if (/\.svg$/i.test(name) || mime === "image/svg+xml") return null;
+    return SAFE_INLINE_IMAGES.has(mime) ? mime : null;
+  }
+  if (kind === "video" && mime.startsWith("video/")) return mime;
+  if (kind === "audio" && mime.startsWith("audio/")) return mime;
+  return null;
+}
+
 type Loaded = { blob: Blob; name: string; kind: FileKind };
 
 const KIND_LABEL: Record<FileKind, string> = {
@@ -93,18 +109,17 @@ export function FileViewer() {
   const shown = state?.for === file ? state : null;
   const data = shown?.data;
   const size = data?.blob.size ?? file?.sizeInBytes;
-  // Telegram's webviews can't open a blob in another tab.
-  const browserCanOpen = data && data.kind !== "docx" && data.kind !== "other" && !inTelegram();
+  // Telegram's webviews can't open a blob in another tab; also exclude SVG and unknown types to prevent same-origin script execution.
+  const inlineType = data ? safeInlineType(data.kind, data.blob.type, data.name) : null;
+  const browserCanOpen = !!inlineType && !inTelegram();
   const save = () => {
     if (!file || !data) return;
     saveFile(file.path, file.params, data.blob, data.name).catch((e) => toast.error(`Neizdevās lejupielādēt: ${errorMessage(e)}`));
   };
 
   const openInTab = () => {
-    if (!data) return;
-    // Give the blob a type the browser shows inline (E-klase often sends application/octet-stream).
-    const type = data.kind === "pdf" ? "application/pdf" : data.kind === "text" ? "text/plain;charset=utf-8" : data.blob.type;
-    const url = URL.createObjectURL(type && type !== data.blob.type ? new Blob([data.blob], { type }) : data.blob);
+    if (!data || !inlineType) return;
+    const url = URL.createObjectURL(inlineType !== data.blob.type ? new Blob([data.blob], { type: inlineType }) : data.blob);
     window.open(url, "_blank", "noopener");
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   };

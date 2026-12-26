@@ -69,6 +69,9 @@ function Body({ mode, known, subject }: { mode: Mode; known: Item[]; /** Null wh
   const [target, setTarget] = useState<number | null>(null);
   const [weight, setWeight] = useState<number>(() => (weighted ? (likelyWeight(known) ?? 10) : 1));
 
+  // The field's text while it's being typed: it may be empty or not yet a weight, and must not snap back.
+  const [typed, setTyped] = useState<string | null>(null);
+
   const items = [...known, ...extra];
   const now = weightedMean(known);
   const next = weightedMean(items);
@@ -99,7 +102,7 @@ function Body({ mode, known, subject }: { mode: Mode; known: Item[]; /** Null wh
           </h3>
           <div className="flex flex-wrap items-center gap-1.5">
             {usedWeights.map((w) => (
-              <Button key={w} type="button" variant={w === weight ? "default" : "outline"} size="sm" aria-pressed={w === weight} onClick={() => setWeight(w)} className="tabular-nums pointer-coarse:h-11">
+              <Button key={w} type="button" variant={w === weight ? "default" : "outline"} size="sm" aria-pressed={w === weight} onClick={() => (setWeight(w), setTyped(null))} className="tabular-nums pointer-coarse:h-11">
                 {fmtWeight(w)}
               </Button>
             ))}
@@ -111,11 +114,13 @@ function Body({ mode, known, subject }: { mode: Mode; known: Item[]; /** Null wh
                 min={1}
                 max={100}
                 step={1}
-                value={weight}
+                value={typed ?? weight}
                 onChange={(e) => {
+                  setTyped(e.target.value);
                   const v = Number(e.target.value.replace(",", "."));
                   if (Number.isFinite(v) && v > 0 && v <= 100) setWeight(v);
                 }}
+                onBlur={() => setTyped(null)}
                 aria-label="Svars procentos"
                 className="h-8 w-20 tabular-nums pointer-coarse:h-11"
               />
@@ -160,7 +165,7 @@ function Body({ mode, known, subject }: { mode: Mode; known: Item[]; /** Null wh
         <h3 id="calc-goal" className="mb-2.5 font-semibold">
           Ko man vajag?
         </h3>
-        <div role="group" aria-label="Mērķis" className="flex items-center gap-1">
+        <div role="group" aria-label="Mērķis" className="flex flex-wrap items-center gap-1">
           <span className="mr-2 text-sm text-muted-foreground">Mērķis</span>
           <Button type="button" variant="outline" size="icon" onClick={() => step(-1)} disabled={goal <= MIN} aria-label="Samazināt mērķi" className="pointer-coarse:size-11">
             <Minus aria-hidden />

@@ -2,8 +2,8 @@
 
 React 19 + TS + Vite, react-router, TanStack Query. Cloudflare Pages Functions in `functions/` do login and proxy
 `/api/ek/<path>` (GET, plus an allowlist of mail and absence-application writes) → `https://my.e-klase.lv/family/api/<path>` (with automatic token refresh).
-API reference: `../docs/API.md`. Sample responses (personal data, git-ignored) live only in the main checkout:
-`/home/mmss/eklase/explore/samples/*.json`.
+API reference: `../docs/API.md`. Sample responses (personal data, git-ignored) live locally under
+`../explore/samples/*.json`.
 
 ## Layout
 - `src/lib/api.ts` — `ek<T>(path, params)` GET JSON, `download()`, `downloadAttachment()`, profile/year selection.
@@ -23,8 +23,9 @@ API reference: `../docs/API.md`. Sample responses (personal data, git-ignored) l
 - `src/ui/` — shared components: `Grade`, `Page`/`Section`, `Ruled`/`Row`, `Rich`/`Attachments`,
   `Loading`/`Empty`/`ErrorState`/`Query`, `Modal`, `Segmented`/`Button`/`Mark`/`Tag`/`Chevron`.
 - `src/app/` — shell, nav, login, routes. `src/features/<name>/index.tsx` default-exports each page.
-- `src/app/Landing.tsx` — signed out in a browser, phones included, Login shows this landing page (lazy
-  chunk, preloaded from main.tsx so the bare form never flashes first); Telegram gets the form alone. It is
+- `src/app/Landing.tsx` — signed out in a browser, phones included, Login shows this landing page unless disabled
+  (`VITE_DISABLE_LANDING=1` at build time or `DISABLE_LANDING=1` on the standalone server); it is a lazy
+  chunk, preloaded from main.tsx so the bare form never flashes first; Telegram gets the form alone. It is
   drawn as an exercise book: a cover in the theme's accent (`.cover` in `Landing.module.css`; dark themes get a deep
   mix) with the form as its label, and a back cover. `LandingDemo.tsx` is the app window in the hero: four `NAV` pages
   with invented data, switched by click or by their number keys; below 900px (`PHONE`) it is the app's phone layout. `LandingCalendar.tsx`
@@ -67,9 +68,10 @@ carry the colour and everything else stays quiet.
   Their contents are not in the layout but in `features/today/widgets.ts` (`ek.widgets`, by block id), a synced store
   with `merge`: notes keep the newest text, to-do items merge one by one (newest change wins, deletions are tombstones
   for 60 days). Notes from before keep their old `options.text` as a fallback until edited.
-- **Sync** (`src/lib/sync.ts`, `functions/api/prefs.ts`, D1): stores made with `store(key, v, { sync: true })` follow
-  the account; add the key to `KEYS` in `prefs.ts` with a size cap. Pulls at login, on returning to the app and every
-  minute while visible; pending uploads flush when the page is hidden. Give `merge` to stores two devices may edit at once.
+- **Sync & DB consent** (`src/lib/privacy.ts`, `src/app/DbConsent.tsx`, `src/features/profile/Privacy.tsx`, `src/lib/sync.ts`, `functions/api/prefs.ts`, D1): on first login, `DbConsentPrompt` asks before writing anything to the server DB (`prefs`, `class_stats`, `calendars`), stored device-locally in `ek.dbConsent` (never synced). Users can toggle each item or wipe their server data in Profile `#datubaze`. `api/ek` only captures `class_stats` when `x-share-stats: 1` is sent. Stores made with `store(key, v, { sync: true })` follow the account when `prefs` sync is enabled; add the key to `KEYS` in `prefs.ts` with a size cap. Pulls at login, on returning to the app and every minute while visible; pending uploads flush when the page is hidden. Give `merge` to stores two devices may edit at once.
+- **Privacy policy and terms** (`src/app/Legal.tsx`, `/privatums` and `/noteikumi`): public pages, shown by `App` before the
+  sign-in check; link to them with `LegalLinks` or plain `<a>` (never router links). The policy describes what is stored:
+  when `migrations/`, `KEYS` in `functions/api/prefs.ts` or the consent options change, update the text and `EFFECTIVE`.
 - **"Kas mainījies"** (`src/lib/changes.ts`): Today hands each freshly fetched diary week to `recordWeeks`, which compares it with
   the last snapshot on this device and logs what differs. Compared by fetch time, so an older cached copy never counts;
   wiped with the cache on logout. Blocks added with it: `countdown` (dates in `src/lib/holidays.ts`, add each new school year)
@@ -199,6 +201,6 @@ Telegram's SDK before rendering; the plain website never downloads it. Check wit
   and a school that takes no applications. A reason containing `kļūda` makes the meal refusal fail.
 
 ## Checking your work
-`npm run build` must pass (tsc strict). When several builds run in parallel (worktrees sharing node_modules), use `npx tsc -p tsconfig.app.json --noEmit && npx vite build` instead. Run locally: `npx wrangler pages dev dist --port <yourPort>`, then
+`npm run build:all` must pass (tsc strict across app, functions, and standalone server). When several builds run in parallel (worktrees sharing node_modules), use `npx tsc -p tsconfig.app.json --noEmit && npx vite build` instead. Run locally without Cloudflare Workers via `npm run build:all && PORT=<yourPort> npm start` (or with Wrangler: `npx wrangler pages dev dist --port <yourPort>`), then
 `EKLASE_USER=.. EKLASE_PASS=.. node scripts/shot.mjs http://localhost:<port> <outDir> /path ...` (phone + desktop;
-`SHOT_DARK=1` for dark) and look at the PNGs. Rebuild after changes; wrangler serves `dist/`.
+`SHOT_DARK=1` for dark) and look at the PNGs. Rebuild after changes; both servers serve `dist/`.

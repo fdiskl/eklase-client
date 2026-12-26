@@ -4,11 +4,15 @@ import { createBrowserRouter, Navigate, RouterProvider, useLocation } from "reac
 import { AuthError, getProfile } from "../lib/api";
 import { isParentUser, profileKey } from "../lib/children";
 import { forgetCache } from "../lib/persist";
+import { useDbConsent } from "../lib/privacy";
 import { useUser } from "../lib/queries";
 import { stopSync, syncPrefs } from "../lib/sync";
 import { ErrorState, Loading } from "../ui/States";
 import { ChooseChild } from "./ChooseChild";
+import { DbConsentPrompt } from "./DbConsent";
+import { isLegalPath } from "./legalLinks";
 import { Login } from "./Login";
+import { preloadable } from "../lib/preloadable";
 import { startPage } from "./nav";
 import { ROUTES, warmUp } from "./preload";
 import { Shell } from "./Shell";
@@ -53,11 +57,24 @@ const router = createBrowserRouter([
   },
 ]);
 
-/** Auth gate: /user decides whether we're logged in. */
+const Legal = preloadable(() => import("./Legal").then((m) => m.default));
+export const preloadLegal = () => Legal.preload().catch(() => {});
+
 export default function App() {
+  // The privacy policy and terms are public: shown before (and without) the sign-in check. Links to them load the page anew.
+  const path = window.location.pathname;
+  if (isLegalPath(path)) return <Suspense fallback={<div className="min-h-dvh bg-background" />}><Legal path={path} /></Suspense>;
+  return <Gate />;
+}
+
+/** Auth gate: /user decides whether we're logged in. */
+function Gate() {
   const user = useUser();
   const qc = useQueryClient();
+  const consent = useDbConsent();
   const loggedIn = user.isSuccess;
+  // First login on this device: ask before writing anything to the server database.
+  const needsConsent = loggedIn && !consent.decided;
   // A parent must pick a child first: without one E-klase answers for an old, archived profile.
   const choosing = isParentUser(user.data) && !getProfile();
   const shown = user.data && !choosing ? profileKey(user.data) : null;
@@ -70,18 +87,19 @@ export default function App() {
   }, [signedOut, qc]);
   // Logged in (again, or as another profile): fetch this page's data, then warm the rest in the background.
   useEffect(() => {
-    if (loggedIn && shown) void warmUp(qc, window.location.pathname);
-  }, [loggedIn, shown, qc]);
-  // Settings follow the account: restore newer ones from the server, upload local changes.
+    if (loggedIn && shown && consent.decided) void warmUp(qc, window.location.pathname);
+  }, [loggedIn, shown, consent.decided, qc]);
+  // Settings follow the account only when the user allowed preference sync.
   useEffect(() => {
-    if (loggedIn) void syncPrefs();
+    if (loggedIn && consent.decided && consent.prefs) void syncPrefs();
     else stopSync();
-  }, [loggedIn]);
+  }, [loggedIn, consent.decided, consent.prefs]);
   if (user.isPending) return <div style={{ maxWidth: 480, margin: "20vh auto", padding: 24 }}><Loading lines={3} /></div>;
   if (user.isError) {
     if (user.error instanceof AuthError) return <Login />;
     return <div style={{ maxWidth: 520, margin: "20vh auto", padding: 24 }}><ErrorState error={user.error} retry={() => user.refetch()} /></div>;
   }
+  if (needsConsent) return <DbConsentPrompt />;
   if (choosing) return <ChooseChild />;
   return <RouterProvider router={router} />;
 }

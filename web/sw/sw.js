@@ -16,14 +16,22 @@ const ASSETS = "ek-assets";
 const META = "ek-meta";
 const PAGE = "/";
 
+// The host answers a missing file (an old build's chunk) with index.html and 200; stored under the file's name it would
+// break that file for good.
+const usable = (r) => !!r && r.ok && !r.headers.get("content-type")?.startsWith("text/html");
+
 self.addEventListener("install", (e) => {
   e.waitUntil(
     (async () => {
       const assets = await caches.open(ASSETS);
-      // Unchanged files keep their names between builds: only fetch what's new.
+      // Unchanged files keep their names between builds: only fetch what's new. The HTTP cache may answer (not "reload"):
+      // the names carry a hash, and on a first visit the page has only just downloaded most of them.
       await Promise.all(
         PRECACHE.map(async (f) => {
-          if (!(await assets.match(f, { ignoreVary: true }))) await assets.add(new Request(f, { cache: "reload" }));
+          if (usable(await assets.match(f, { ignoreVary: true }))) return;
+          const r = await fetch(f);
+          if (!usable(r)) throw new Error(`Not a build file: ${f}`); // keep the old worker, try again next time
+          await assets.put(f, r);
         }),
       );
       // The page that goes with these files.
@@ -81,8 +89,8 @@ async function page(e) {
 async function asset(req) {
   const assets = await caches.open(ASSETS);
   const hit = await assets.match(req, { ignoreSearch: true, ignoreVary: true });
-  if (hit) return hit;
+  if (usable(hit)) return hit;
   const r = await fetch(req);
-  if (r.ok && r.type === "basic") await assets.put(req, r.clone());
+  if (usable(r) && r.type === "basic") await assets.put(req, r.clone());
   return r;
 }

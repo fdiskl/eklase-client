@@ -47,3 +47,8 @@ Cold "extra" is mostly downloading files at 40 ms each, which the service worker
 - Tried and dropped: merging the ~40 files a start loads into two (`codeSplitting` groups). 20 KB less gzipped, but
   slower everywhere: warm 60–80 ms, cold 30–60 ms. Leave the chunks as Vite makes them.
 - At CPU=4 switching pages takes under 30 ms and scrolling holds 60 fps (mock data, headless Chromium).
+
+## Small round, branch `polish/small-speed`
+- The service worker's install no longer bypasses the HTTP cache (`cache: "reload"`), so a first visit stops
+  downloading the just-loaded files a second time: 1123 → 711 KB gzipped under `/assets/` (103 files, each once now;
+  measured with ETag + `max-age=0` as Pages serves them). Page timings unaffected.

@@ -72,7 +72,9 @@ export function StudyPlan({ t }: { t: UpcomingTest }) {
           <ul className="divide-y">
             {planned.map((x) => (
               <li key={x.id} className="flex min-h-12 items-center gap-3">
-                <Checkbox className="size-5.5 border-muted-foreground" checked={x.done} onCheckedChange={(v) => todos.toggle(x.id, v === true)} aria-label={x.text} />
+                <label className="-mx-2.75 grid size-11 shrink-0 cursor-pointer place-items-center">
+                  <Checkbox className="size-5.5 border-muted-foreground" checked={x.done} onCheckedChange={(v) => todos.toggle(x.id, v === true)} aria-label={x.text} />
+                </label>
                 <span className={x.done ? "min-w-0 flex-1 text-muted-foreground line-through" : "min-w-0 flex-1"}>{x.text.replace(`${t.subject}: `, "")}</span>
                 {x.due && <span className="shrink-0 text-sm text-muted-foreground">{dueLabel(asDate(x.due))}</span>}
               </li>
@@ -84,17 +86,20 @@ export function StudyPlan({ t }: { t: UpcomingTest }) {
         </>
       ) : steps ? (
         <>
-          <ul className="grid gap-2">
+          {/* Narrow dialogs put each day under its step, so the text keeps the whole line. */}
+          <ul className="@container grid gap-3">
             {steps.map((x, i) => (
-              <li key={i} className="flex items-center gap-3">
-                <Checkbox className="size-5.5 border-muted-foreground" checked={x.on} onCheckedChange={(v) => change(i, { on: v === true })} aria-label={`Iekļaut: ${x.text}`} />
+              <li key={i} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 @min-[28rem]:flex">
+                <label className="-mx-2.75 grid size-11 shrink-0 cursor-pointer place-items-center">
+                  <Checkbox className="size-5.5 border-muted-foreground" checked={x.on} onCheckedChange={(v) => change(i, { on: v === true })} aria-label={`Iekļaut: ${x.text}`} />
+                </label>
                 <Input value={x.text} maxLength={TODO_TEXT_MAX - 200} disabled={!x.on} onChange={(e) => change(i, { text: e.target.value })} aria-label={`${i + 1}. solis`} className="min-w-0 flex-1 pointer-coarse:h-11" />
                 <select
                   value={x.date}
                   disabled={!x.on}
                   onChange={(e) => change(i, { date: e.target.value })}
                   aria-label={`${i + 1}. soļa diena`}
-                  className="h-9 w-30 shrink-0 rounded-md border border-input bg-card px-2 text-sm disabled:opacity-50 pointer-coarse:h-11"
+                  className="col-start-2 h-9 w-30 shrink-0 rounded-md border border-input bg-card px-2 text-sm disabled:opacity-50 pointer-coarse:h-11"
                 >
                   {Array.from({ length: Math.min(days, 14) }, (_, k) => isoDate(addDays(asDate(t.date.slice(0, 10)), k - Math.min(days, 14)))).map((d) => (
                     <option key={d} value={d}>

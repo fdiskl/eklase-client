@@ -2,11 +2,11 @@
 // E-klase can't be asked without the user's session, which is not kept here, so the app sends the events whenever it is open.
 //   GET    /api/calendar?child=   -> { tests: token | null, lessons: token | null }
 //   PUT    /api/calendar          <- { account, child, kind, from, events, create? }  -> { token | null }   (null: syncing is off)
-//   DELETE /api/calendar          <- { account, child, kind }                                               (the address stops working)
+//   DELETE /api/calendar          <- { account, child, kind } | { account, all: true }                      (the address stops working)
 // `child` is "" for a student. In the table's `scope` lessons are "lessons_<child>", tests just the child.
 // The feed itself is calendar/[file].ts.
 import type { CalEvent } from "../../src/lib/ics";
-import { getCookie } from "../_eklase";
+import { getCookie, sameOrigin } from "../_eklase";
 import { accountId, type PrefsEnv, UID_COOKIE, userId } from "../_prefs";
 
 const MAX_BODY = 256 * 1024;
@@ -51,18 +51,25 @@ export const onRequest: PagesFunction<PrefsEnv> = async ({ request, env }) => {
   }
 
   if (request.method !== "PUT" && request.method !== "DELETE") return json({ error: "Not allowed" }, 405);
-  if (request.headers.get("Origin") !== new URL(request.url).origin) return json({ error: "Wrong origin" }, 403);
+  if (!sameOrigin(request)) return json({ error: "Wrong origin" }, 403);
   const raw = await request.text();
   if (raw.length > MAX_BODY) return json({ error: "Too large" }, 413);
-  let body: { account?: unknown; child?: unknown; kind?: unknown; from?: unknown; events?: unknown; create?: unknown } | null = null;
+  let body: { account?: unknown; child?: unknown; kind?: unknown; from?: unknown; events?: unknown; create?: unknown; all?: unknown } | null = null;
   try {
     body = JSON.parse(raw);
   } catch {
     /* refused below */
   }
-  if (!body || !isChild(body.child) || (body.kind !== "tests" && body.kind !== "lessons")) return json({ error: "Bad request" }, 400);
-  // A page still showing the account signed in before must not write into this one's calendar.
+  if (!body) return json({ error: "Bad request" }, 400);
+  // A page still showing the account signed in before must not write into or wipe this one's calendar.
   if (body.account !== accountId(uid)) return json({ error: "Another account is signed in" }, 409);
+
+  if (request.method === "DELETE" && body.all === true) {
+    await env.DB.prepare("DELETE FROM calendars WHERE user_id = ?").bind(uid).run();
+    return json({ token: null });
+  }
+
+  if (!isChild(body.child) || (body.kind !== "tests" && body.kind !== "lessons")) return json({ error: "Bad request" }, 400);
   const { from } = body;
   const scope = scopeOf(body.child, body.kind);
 

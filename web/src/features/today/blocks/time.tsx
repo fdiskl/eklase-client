@@ -190,7 +190,7 @@ function WeekBlock({ block, editing }: BlockProps) {
                   </span>
                   {d.lessons.length ? (
                     <span className="min-w-0 flex-1 tabular-nums">
-                      {span ? span.join("–") : `${d.lessons.length} stundas`}
+                      {span ? span.join("–") : plural(d.lessons.length, "stunda", "stundas")}
                       {meta && <span className="block text-sm text-muted-foreground">{meta}</span>}
                     </span>
                   ) : (
@@ -212,20 +212,20 @@ function WeekBlock({ block, editing }: BlockProps) {
             <Link to={to} className={cn("flex h-full min-h-28 flex-col items-center gap-1.5 rounded-lg px-1 py-2 text-center hover:bg-accent", d.today ? "bg-card ring-1 ring-border" : "")}>
               <span className="text-sm font-semibold">{wd(d.date, d.today)}</span>
               <span className="text-xs text-muted-foreground tabular-nums">{d.date.getDate()}.</span>
-              <span className="flex flex-wrap content-start justify-center gap-1 px-0.5" aria-label={`${d.lessons.length} stundas`}>
+              <span className="flex flex-wrap content-start justify-center gap-1 px-0.5" role="img" aria-label={plural(d.lessons.length, "stunda", "stundas")}>
                 {d.lessons.map((l, i) => (
                   <SubjectDot key={i} name={l.classJournalName} size={9} />
                 ))}
               </span>
               <span className="mt-auto flex flex-col items-center gap-0.5 text-xs text-muted-foreground tabular-nums">
                 {d.tests > 0 && (
-                  <span className="inline-flex items-center gap-1" aria-label={`${d.tests} pārbaudes darbi`}>
+                  <span className="inline-flex items-center gap-1" role="img" aria-label={plural(d.tests, "pārbaudes darbs", "pārbaudes darbi")}>
                     <PenLine aria-hidden size={12} />
                     {d.tests}
                   </span>
                 )}
                 {d.homework > 0 && (
-                  <span className="inline-flex items-center gap-1" aria-label={`${d.homework} mājasdarbi`}>
+                  <span className="inline-flex items-center gap-1" role="img" aria-label={plural(d.homework, "mājasdarbs", "mājasdarbi")}>
                     <BookOpen aria-hidden size={12} />
                     {d.homework}
                   </span>

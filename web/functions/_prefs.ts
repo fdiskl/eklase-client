@@ -2,10 +2,11 @@
 // id_token, which E-klase has just verified with the password) via HMAC-SHA256 with PREFS_SECRET. Neither the password
 // nor the username is stored or sent anywhere. The id travels in an HttpOnly cookie signed with the same secret, so it
 // can't be forged or swapped without the secret.
-import type { Tokens } from "./_eklase";
+import { timingEqual, type Tokens } from "./_eklase";
+import type { SqlDatabase } from "./_types";
 
 export interface PrefsEnv {
-  DB?: D1Database;
+  DB?: SqlDatabase;
   PREFS_SECRET?: string;
 }
 
@@ -18,13 +19,6 @@ const hex = (buf: ArrayBuffer) => [...new Uint8Array(buf)].map((b) => b.toString
 async function hmac(secret: string, msg: string): Promise<string> {
   const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return hex(await crypto.subtle.sign("HMAC", key, enc.encode(msg)));
-}
-
-function timingEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let d = 0;
-  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return d === 0;
 }
 
 /** `sub` of the id_token; the token came straight from E-klase's token endpoint over TLS, so it isn't re-verified. */

@@ -5,6 +5,7 @@
 // every minute while it's visible; pending uploads are flushed when it's hidden. Failures are silent: the next change,
 // pull or login retries.
 import { checkAccount, currentAccount, keyFor, ownKey } from "./account";
+import { getDbConsent } from "./privacy";
 import { adopt, mergeRemote, onLocalWrite, syncedKeys } from "./store";
 import { applyAppearance } from "./theme";
 import { embedHeaders } from "./telegram";
@@ -23,7 +24,13 @@ let enabled = false; // only while logged in
 /** Uploads waiting for the user to pause typing, by key. */
 const pending = new Map<string, { timer: ReturnType<typeof setTimeout>; raw: string; t: number }>();
 
+const syncAllowed = () => {
+  const c = getDbConsent();
+  return c.decided && c.prefs;
+};
+
 async function push(key: string, v: string, t: number, keepalive = false) {
+  if (!syncAllowed()) return;
   await fetch("/api/prefs", {
     method: "PUT",
     headers: { "Content-Type": "application/json", ...embedHeaders() },
@@ -36,7 +43,7 @@ async function push(key: string, v: string, t: number, keepalive = false) {
 onLocalWrite((key, raw) => {
   const t = Date.now();
   setTime(key, t);
-  if (!enabled) return;
+  if (!enabled || !syncAllowed()) return;
   clearTimeout(pending.get(key)?.timer);
   pending.set(key, {
     raw,
@@ -122,6 +129,10 @@ const onStorage = (e: StorageEvent) => {
 
 /** Call once after login: adopt newer server values, upload local ones the server lacks or has older, keep watching. */
 export async function syncPrefs() {
+  if (!syncAllowed()) {
+    stopSync();
+    return;
+  }
   if (!enabled) {
     enabled = true;
     document.addEventListener("visibilitychange", onVisibility);

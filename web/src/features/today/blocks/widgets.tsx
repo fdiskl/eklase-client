@@ -4,7 +4,7 @@ import { ListTodo, Plus, StickyNote, X } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { cn } from "@/lib/utils";
 import { Checkbox } from "@/components/ui/checkbox";
-import { parseDate } from "../../../lib/format";
+import { parseDate, plural } from "../../../lib/format";
 import { Mark } from "../../../ui/Controls";
 import { daysFrom, dueLabel } from "../../diary/plan";
 import type { BlockDef, BlockProps } from "../layout/types";
@@ -78,7 +78,9 @@ function TodoRow({ item, compact, onToggle, onRename, onRemove }: { item: TodoIt
   };
   return (
     <li className={cn("group flex items-center gap-3", compact ? "min-h-10" : "min-h-12 pointer-coarse:min-h-13")}>
-      <Checkbox className="size-5.5 border-muted-foreground" checked={item.done} onCheckedChange={(v) => onToggle(v === true)} aria-label={`${item.text}: ${item.done ? "atzīmēt kā neizdarītu" : "atzīmēt kā izdarītu"}`} />
+      <label className={cn("-mx-2.75 grid w-11 shrink-0 cursor-pointer place-items-center self-stretch", !compact && "min-h-11")}>
+        <Checkbox className="size-5.5 border-muted-foreground" checked={item.done} onCheckedChange={(v) => onToggle(v === true)} aria-label={`${item.text}: ${item.done ? "atzīmēt kā neizdarītu" : "atzīmēt kā izdarītu"}`} />
+      </label>
       {draft === null ? (
         <button type="button" className={cn("min-w-0 flex-1 py-1.5 text-left wrap-anywhere", item.done && "text-muted-foreground line-through")} onClick={() => setDraft(item.text)} title="Labot">
           {item.text}
@@ -160,14 +162,14 @@ function Todo({ block, opt }: BlockProps) {
           onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), setText(""), e.currentTarget.blur())}
         />
         {text.trim() && (
-          <button type="submit" className="-my-1 rounded-md px-2 py-1.5 text-sm font-semibold text-primary hover:bg-accent">
+          <button type="submit" className="-my-1 rounded-md px-2 py-1.5 text-sm font-semibold text-primary hover:bg-accent pointer-coarse:min-h-11">
             Pievienot
           </button>
         )}
       </form>
       {done.length > 0 && (
         <p className="flex items-baseline gap-3 pt-1 text-sm text-muted-foreground">
-          {hideDone && <span>{done.length} izdarīti paslēpti</span>}
+          {hideDone && <span>{plural(done.length, "izdarīts paslēpts", "izdarīti paslēpti")}</span>}
           <button type="button" className="-my-1 rounded-md py-1.5 font-semibold text-primary hover:underline pointer-coarse:py-3" onClick={clearDone}>
             Dzēst izdarītos
           </button>

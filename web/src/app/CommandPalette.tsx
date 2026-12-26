@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { isChild, isParentUser, useChildren } from "../lib/children";
 import { useUser } from "../lib/queries";
 import { ChildBadge, useSwitchProfile } from "./ChildMenu";
-import { BellRing, BookCheck, BookOpen, CalendarArrowDown, CalendarArrowUp, CalendarPlus, CalendarX2, ClipboardCheck, Keyboard, Mail, Moon, NotebookText, Search, Sun, SunMoon } from "lucide-react";
+import { BellRing, BookCheck, BookOpen, CalendarArrowDown, CalendarArrowUp, CalendarPlus, CalendarX2, ClipboardCheck, Database, Keyboard, Mail, Moon, NotebookText, Search, Sun, SunMoon } from "lucide-react";
 import { useDeferredValue, useMemo, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -55,6 +55,7 @@ const SECTIONS: Page[] = [
   { label: "Profils: izskats", to: "/profile#izskats", icon: <SunMoon aria-hidden />, words: "tēma krāsas režīms tumšais gaišais teksta izmērs" },
   { label: "Profils: īsinājumtaustiņi", to: "/profile#isinajumi", icon: <Keyboard aria-hidden />, words: "tastatūra taustiņi" },
   { label: "Profils: zvani", to: "/profile#zvani", icon: <BellRing aria-hidden />, words: "stundu laiki starpbrīži" },
+  { label: "Profils: datubāze un sinhronizācija", to: "/profile#datubaze", icon: <Database aria-hidden />, words: "privatums dati serveris sinhronizācija vidējie kalendārs" },
 ];
 
 /** What shows before anything is typed, so the list stays short. */
@@ -130,9 +131,9 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
       >
         <DialogTitle className="sr-only">Meklēt</DialogTitle>
         <DialogDescription className="sr-only">Lapas, mācību priekšmeti, vēstules, mājasdarbi, stundu tēmas, pārbaudes darbi un darbības</DialogDescription>
-        <Command filter={filter} loop className="min-h-0 bg-card **:data-[slot=command-input-wrapper]:h-14 **:data-[slot=command-input-wrapper]:gap-3 **:data-[slot=command-input-wrapper]:px-4">
+        <Command label="Meklēt" filter={filter} loop className="min-h-0 bg-card **:data-[slot=command-input-wrapper]:h-14 **:data-[slot=command-input-wrapper]:gap-3 **:data-[slot=command-input-wrapper]:px-4">
           <CommandInput value={q} onValueChange={setQ} placeholder="Meklēt mājasdarbus, tēmas, vēstules" className="h-12 text-base" />
-          <CommandList className="max-h-none flex-1 p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+          <CommandList label="Rezultāti" className="max-h-none flex-1 p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
             <CommandEmpty className="py-10 text-center text-sm text-muted-foreground">{sourcesPending ? <Loading lines={2} /> : long && diary.pending ? "Meklē dienasgrāmatā…" : "Nekas netika atrasts."}</CommandEmpty>
 
             <Group title="Lapas">{(searching ? [...PAGES, ...SECTIONS] : PAGES).map((p) => item(`page:${p.to}`, p.label, go(p.to), p.icon, p.words))}</Group>

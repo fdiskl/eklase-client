@@ -25,7 +25,7 @@ export function SharedHelpButton({ className }: { className?: string }) {
             <li>Ja neviens šāds klasesbiedrs lietotni nelieto, salīdzinājuma ar klasi nav un {said("redzi tikai savas vidējās", "redzamas tikai bērna vidējās")}.</li>
             <li>Klases rezultātus atsevišķiem darbiem E-klase dod visiem, tos redzi, atverot atzīmi.</li>
           </ul>
-          <p className="text-sm text-muted-foreground">Klases dati var būt dažas dienas veci, tāpēc vidējās var nedaudz atšķirties no E-klases.</p>
+          <p className="text-sm text-muted-foreground">Klases dati var būt dažas dienas veci, tāpēc vidējās var nedaudz atšķirties no E-klases. Koplietošanu var jebkurā brīdī ieslēgt vai izslēgt sadaļā Profils → Datubāze un sinhronizācija.</p>
         </div>
       </Modal>
     </>

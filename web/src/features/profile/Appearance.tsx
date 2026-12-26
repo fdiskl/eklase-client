@@ -491,10 +491,10 @@ function PageTab({ a }: { a: Appearance }) {
 /** One selectable card; a real radio input underneath, so arrow keys and screen readers work natively. */
 function Card({ group, checked, onSelect, name, hint, children }: { group: string; checked: boolean; onSelect: () => void; name: string; hint?: string; children: ReactNode }) {
   return (
-    <label className="group relative grid cursor-pointer gap-1.5 rounded-lg p-1 has-focus-visible:outline-2 has-focus-visible:outline-offset-1 has-focus-visible:outline-ring">
+    <label className="group relative grid cursor-pointer grid-cols-[minmax(0,1fr)] gap-1.5 rounded-lg p-1 has-focus-visible:outline-2 has-focus-visible:outline-offset-1 has-focus-visible:outline-ring">
       <input type="radio" name={group} checked={checked} onChange={onSelect} className="peer sr-only" />
       <span className="relative block aspect-[16/10] overflow-hidden rounded-md ring-1 ring-border peer-checked:ring-2 peer-checked:ring-ring peer-checked:ring-offset-2 peer-checked:ring-offset-card">{children}</span>
-      <span className="flex min-h-6 items-baseline justify-between gap-2 px-0.5 text-sm">
+      <span className="flex min-h-6 flex-wrap items-baseline justify-between gap-x-2 px-0.5 text-sm">
         <span className={cn("truncate", checked ? "font-semibold" : "font-medium")}>{name}</span>
         {hint && <span className="truncate text-xs text-muted-foreground">{hint}</span>}
       </span>

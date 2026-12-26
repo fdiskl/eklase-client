@@ -100,7 +100,7 @@ export default function Today() {
         title={<span className="text-[length:min(1em,6.6vw)]">{fullDate(now)}</span>}
         actions={
           !editing && (
-            <Button variant="icon" aria-label="Pielāgot sākumlapu" title="Pielāgot" onClick={() => setEditing(true)}>
+            <Button variant="icon" className="pointer-coarse:size-11" aria-label="Pielāgot sākumlapu" title="Pielāgot" onClick={() => setEditing(true)}>
               <SlidersHorizontal aria-hidden size={19} />
             </Button>
           )

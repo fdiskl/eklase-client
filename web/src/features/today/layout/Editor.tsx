@@ -14,16 +14,16 @@ export function EditBar({ onAdd, onLayout, onReset, onDone }: { onAdd: () => voi
   return (
     <div className="sticky top-[env(safe-area-inset-top)] z-30 -mx-4 before:absolute before:inset-x-0 before:bottom-full before:h-[env(safe-area-inset-top)] before:bg-background mb-6 flex flex-wrap items-center gap-2 border-b bg-background/95 px-4 py-3 backdrop-blur min-[900px]:-mx-8 min-[900px]:px-8">
       <p className="mr-auto hidden text-sm text-muted-foreground min-[1000px]:block">Velc blokus aiz roktura, spied uz bloka, lai mainītu tā izskatu.</p>
-      <Button onClick={onAdd} aria-label="Pievienot bloku">
+      <Button className="pointer-coarse:h-11 pointer-coarse:min-w-11" onClick={onAdd} aria-label="Pievienot bloku">
         <Plus aria-hidden size={18} /> <span className="max-[479px]:hidden">Pievienot</span>
       </Button>
-      <Button onClick={onLayout} aria-label="Izkārtojums">
+      <Button className="pointer-coarse:h-11 pointer-coarse:min-w-11" onClick={onLayout} aria-label="Izkārtojums">
         <LayoutTemplate aria-hidden size={18} /> <span className="max-[479px]:hidden">Izkārtojums</span>
       </Button>
-      <Button variant="icon" aria-label="Atjaunot sākotnējo" title="Atjaunot sākotnējo" onClick={onReset}>
+      <Button variant="icon" className="pointer-coarse:size-11" aria-label="Atjaunot sākotnējo" title="Atjaunot sākotnējo" onClick={onReset}>
         <RotateCcw aria-hidden size={18} />
       </Button>
-      <Button variant="primary" className="max-[999px]:ml-auto" onClick={onDone}>
+      <Button variant="primary" className="pointer-coarse:h-11 max-[999px]:ml-auto" onClick={onDone}>
         <Check aria-hidden size={18} /> Gatavs
       </Button>
     </div>

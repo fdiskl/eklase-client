@@ -78,7 +78,7 @@ function Recipients({ m, folder }: { m: MailMessage; folder: FolderDef }) {
         {visible.length < list.length && (
           <>
             {" "}
-            <button type="button" className="-m-2 p-2 text-primary underline underline-offset-2" onClick={() => setAll(true)} aria-label={`Rādīt visus ${list.length} adresātus`}>
+            <button type="button" className="-m-2 p-2 pointer-coarse:-m-3 pointer-coarse:p-3 text-primary underline underline-offset-2" onClick={() => setAll(true)} aria-label={`Rādīt visus adresātus (${list.length})`}>
               un vēl {list.length - visible.length}
             </button>
           </>

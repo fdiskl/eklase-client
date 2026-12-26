@@ -3,7 +3,7 @@
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, ek, ekWrite, getProfile, isUncertain } from "../../lib/api";
 import { isParent } from "../../lib/children";
-import { addDays, isoDate, parseDate } from "../../lib/format";
+import { addDays, isoDate, parseDate, plural } from "../../lib/format";
 import type { DatePeriod } from "../../lib/types";
 import { errorMessage } from "../../ui/States";
 
@@ -98,7 +98,7 @@ export function check(d: Draft, rules: ApplicationRules): Problems {
   if (!d.to) out.to = "Norādi pēdējo dienu.";
   else if (!out.from && d.to < d.from) out.to = "Pēdējā diena ir pirms pirmās.";
   else if (!out.from && d.to > end) out.to = "Šī diena ir pēc mācību gada beigām.";
-  else if (!out.from && d.to > lastDay(rules, d.from)) out.to = `Vienā pieteikumā var būt ne vairāk kā ${rules.periodLimitInDays} dienas.`;
+  else if (!out.from && d.to > lastDay(rules, d.from)) out.to = `Vienā pieteikumā var būt ne vairāk kā ${plural(rules.periodLimitInDays, "diena", "dienas")}.`;
   if (!d.reason.trim()) out.reason = "Ieraksti iemeslu.";
   if (rules.isCateringEnabled && d.meals === null) out.meals = "Izvēlies, vai ēdināšana vajadzīga.";
   return out;

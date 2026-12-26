@@ -1,5 +1,6 @@
 import { closeAccount, currentAccount, idFromUsername, keyFor, openAccount } from "./account";
 import { forgetCache } from "./persist";
+import { shareStatsHeaders } from "./privacy";
 import { canDownloadFiles, embedHeaders, telegramDownload } from "./telegram";
 
 // Thin client for the Worker proxy at /api/ek/* (which forwards to https://my.e-klase.lv/family/api).
@@ -140,7 +141,7 @@ async function request(path: string, params?: Params, init?: RequestInit): Promi
 }
 
 async function send(path: string, params?: Params, init?: RequestInit): Promise<Response> {
-  const res = await fetch(apiUrl(path, params), { ...init, headers: { ...profileHeaders(), ...init?.headers } });
+  const res = await fetch(apiUrl(path, params), { ...init, headers: { ...profileHeaders(), ...shareStatsHeaders(), ...init?.headers } });
   if (res.status === 401) throw new AuthError("Session expired");
   if (!res.ok) {
     let body: { message?: string; type?: string; code?: string } = {};
