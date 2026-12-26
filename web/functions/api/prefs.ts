@@ -7,6 +7,7 @@ import { accountId, type PrefsEnv, UID_COOKIE, userId } from "../_prefs";
 
 // Key -> largest value (chars). Widgets hold the user's notes and to-do lists.
 const KEYS = new Map([
+  ["ek.dbConsent", 2048],
   ["ek.appearance", 32 * 1024],
   ["ek.todayLayout", 32 * 1024],
   ["ek.widgets", 256 * 1024],
