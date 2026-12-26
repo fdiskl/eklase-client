@@ -10,7 +10,7 @@ import { Grade } from "../ui/Grade";
 import { CalendarSection } from "./LandingCalendar";
 import AppWindow, { Dot, PHONE, subjectName, type SubjectKey } from "./LandingDemo";
 import { LOGIN_FIELD } from "./Login";
-import { APP_NAME } from "./Shell";
+import { APP_NAME, GITHUB_URL } from "./Shell";
 import s from "./Landing.module.css";
 
 /**
@@ -23,12 +23,18 @@ export default function Landing({ form }: { form: ReactNode }) {
     <div className="min-h-dvh overflow-x-clip bg-background">
       <div className={cn(s.cover, "pt-[env(safe-area-inset-top)]")}>
         <div className={WRAP}>
-          <header className="flex h-20 items-center gap-3 max-[899px]:h-16">
-            <span aria-hidden className="grid size-9 place-items-center rounded-[10px] bg-(--cover-ink) text-xl leading-none font-extrabold text-(--cover)">n</span>
+          <header className="flex h-20 items-center gap-3 max-[899px]:h-16 max-[479px]:gap-2.5">
+            <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-(--cover-ink) text-xl leading-none font-extrabold text-(--cover)">n</span>
             <span className="text-lg font-bold tracking-[-0.02em]">{APP_NAME}</span>
-            <a href={TELEGRAM} target="_blank" rel="noreferrer" className="ml-auto flex h-11 items-center font-semibold underline-offset-4 hover:underline">
-              Atvērt Telegramā
-            </a>
+            <div className="ml-auto flex items-center gap-5 max-[479px]:gap-3">
+              <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" className="flex h-11 items-center whitespace-nowrap font-semibold underline-offset-4 hover:underline max-[374px]:text-sm">
+                GitHub
+              </a>
+              <a href={TELEGRAM} target="_blank" rel="noopener noreferrer" className="flex h-11 items-center whitespace-nowrap font-semibold underline-offset-4 hover:underline max-[374px]:text-sm">
+                <span className="max-[479px]:hidden">Atvērt Telegramā</span>
+                <span className="min-[480px]:hidden">Telegram</span>
+              </a>
+            </div>
           </header>
           <section className="grid grid-cols-[minmax(0,1fr)_340px] items-center gap-10 pt-6 pb-16 max-[899px]:grid-cols-[minmax(0,1fr)_320px] max-[899px]:gap-7 max-[699px]:grid-cols-1 max-[899px]:pt-4 max-[899px]:pb-12 min-[1180px]:grid-cols-[minmax(0,1fr)_392px] min-[1180px]:gap-16">
             <div>
@@ -63,7 +69,11 @@ export default function Landing({ form }: { form: ReactNode }) {
             Pieslēgties
           </button>
           <p className="mt-20 max-w-[44rem] max-[899px]:mt-14 text-sm">
-            Neoficiāls E-klases klients. Parole tiek nosūtīta tikai uz auth.e-klase.lv, un lietotne E-klasē neko nemaina, izņemot vēstules, ko tu pats nosūti.
+            Neoficiāls E-klases klients. Parole tiek nosūtīta tikai uz auth.e-klase.lv, un lietotne E-klasē neko nemaina, izņemot vēstules, ko tu pats nosūti. Pirmkods ir pieejams{" "}
+            <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-4 hover:opacity-80">
+              GitHub
+            </a>
+            .
           </p>
         </div>
       </footer>

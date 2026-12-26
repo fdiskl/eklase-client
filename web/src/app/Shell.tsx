@@ -262,6 +262,7 @@ function useTabSlider(bar: React.RefObject<HTMLElement | null>, index: number, o
 
 /** The app's own name. Not "E-klase": this is an unofficial client for it. Also in index.html's <title>. */
 export const APP_NAME = "Noteklase";
+export const GITHUB_URL = "https://github.com/fdiskl/eklase-client";
 
 export function BrandMark({ className, letter = "n" }: { className?: string; letter?: string }) {
   return (
