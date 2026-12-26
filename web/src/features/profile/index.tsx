@@ -1,11 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Baby, Bell, CalendarRange, Check, ChevronRight, ChevronsUpDown, EllipsisVertical, ExternalLink, Home, Link2, LogOut, Pencil, Pin, Scale, SlidersHorizontal, UserRound } from "lucide-react";
+import { Baby, Bell, CalendarRange, Check, ChevronRight, ChevronsUpDown, Code2, EllipsisVertical, ExternalLink, Home, Link2, LogOut, Pencil, Pin, Scale, SlidersHorizontal, UserRound } from "lucide-react";
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { useSwitchProfile, ChildBadge, ChildFacts } from "../../app/ChildMenu";
+import { GITHUB_URL } from "../../app/Shell";
 import { ek, getProfile, logout } from "../../lib/api";
 import { currentChildren, isChild, isParentUser, profilesQuery, sameIdentity } from "../../lib/children";
 import { parseDate } from "../../lib/format";
@@ -22,7 +23,7 @@ import { MeSetting } from "./Me";
 import { DockSetting, MenuSetting } from "./Menu";
 import { useMe } from "../../lib/me";
 import { Avatar } from "../../ui/Avatar";
-import { Group, SettingRow, SwitchRow } from "./Settings";
+import { ExternalRow, Group, SettingRow, SwitchRow } from "./Settings";
 import { setShowPlainAvg, useShowPlainAvg } from "../grades/prefs";
 import { ShortcutsSetting } from "./Shortcuts";
 import { PrivacySetting } from "./Privacy";
@@ -107,11 +108,16 @@ function Sections({ u }: { u: User }) {
     </Group>
   );
   const links = <LinksGroup {...modal("saites")} />;
-  const note = (
-    <div className="grid gap-2 text-sm text-muted-foreground">
-      <p>Neoficiāla E-klases lietotne. Ja kaut kas izskatās nepareizi, pārbaudi oficiālajā E-klasē.</p>
-      <LegalLinks />
-    </div>
+  const about = (
+    <section>
+      <Group title="Par lietotni">
+        <ExternalRow icon={Code2} label="GitHub" value="fdiskl/eklase-client" href={GITHUB_URL} />
+      </Group>
+      <div className="mt-3 grid gap-2 text-sm text-muted-foreground">
+        <p>Neoficiāla E-klases lietotne. Ja kaut kas izskatās nepareizi, pārbaudi oficiālajā E-klasē.</p>
+        <LegalLinks />
+      </div>
+    </section>
   );
 
   if (phone)
@@ -124,7 +130,7 @@ function Sections({ u }: { u: User }) {
             <SettingRow icon={SlidersHorizontal} label="Pielāgošana" onClick={custom.onOpen} />
           </Group>
           {links}
-          {note}
+          {about}
         </div>
         <Modal open={custom.open} onClose={custom.onClose} title="Pielāgošana">
           <Group>{lookRows}</Group>
@@ -147,12 +153,10 @@ function Sections({ u }: { u: User }) {
         </div>
         <div className="grid gap-6">
           {links}
-          <section>
-            <Group title="Konts">
-              <AccountRows u={u} details={modal("konts")} notifications={modal("pazinojumi")} privacy={modal("datubaze")} />
-            </Group>
-            <div className="mt-3">{note}</div>
-          </section>
+          <Group title="Konts">
+            <AccountRows u={u} details={modal("konts")} notifications={modal("pazinojumi")} privacy={modal("datubaze")} />
+          </Group>
+          {about}
         </div>
       </div>
     </>
