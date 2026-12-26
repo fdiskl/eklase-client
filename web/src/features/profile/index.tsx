@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Baby, Bell, CalendarRange, Check, ChevronRight, ChevronsUpDown, Code2, EllipsisVertical, ExternalLink, Home, Link2, LogOut, Pencil, Pin, Scale, SlidersHorizontal, UserRound } from "lucide-react";
+import { Baby, Bell, Bug, CalendarRange, Check, ChevronRight, ChevronsUpDown, Code2, EllipsisVertical, ExternalLink, Home, Link2, LogOut, Pencil, Pin, Scale, SlidersHorizontal, UserRound } from "lucide-react";
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
@@ -112,6 +112,7 @@ function Sections({ u }: { u: User }) {
     <section>
       <Group title="Par lietotni">
         <ExternalRow icon={Code2} label="GitHub" value="fdiskl/eklase-client" href={GITHUB_URL} />
+        <ExternalRow icon={Bug} label="Ziņot par problēmu" href={`${GITHUB_URL}/issues/new`} />
       </Group>
       <div className="mt-3 grid gap-2 text-sm text-muted-foreground">
         <p>Neoficiāla E-klases lietotne. Ja kaut kas izskatās nepareizi, pārbaudi oficiālajā E-klasē.</p>
