@@ -96,7 +96,7 @@ button[aria-pressed="true"] > .book {
     grid-auto-columns: 6.25rem;
     gap: 1.5rem 1rem;
     /* Room above for a lifted book, which the scroller would cut off. */
-    margin: 1.5rem -1.25rem 0;
+    margin: 0.5rem -1.25rem 0;
     padding: 1rem 1.25rem;
     scroll-padding: 0 1.25rem;
     overflow-x: auto;

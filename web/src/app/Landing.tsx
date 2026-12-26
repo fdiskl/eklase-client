@@ -1,5 +1,5 @@
 import { Check } from "lucide-react";
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { cn } from "@/lib/utils";
 import { telegramBot } from "../lib/config";
@@ -46,7 +46,11 @@ export default function Landing({ form }: { form: ReactNode }) {
                 <span>E-klase,</span> <span>tikai ātrāka</span> <span>un skaistāka</span>
               </h1>
               <p className="mt-8 max-w-[34rem] text-lg text-pretty max-[899px]:mt-5 max-[899px]:text-base min-[1180px]:text-xl">
-                Neoficiāls E-klases klients skolēniem un vecākiem. Stundas, mājasdarbi, atzīmes un pasts vienuviet, un tas atveras uzreiz.
+                Neoficiāls{" "}
+                <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-4 hover:opacity-80">
+                  atvērtā koda
+                </a>{" "}
+                E-klases klients skolēniem un vecākiem. Stundas, mājasdarbi, atzīmes un pasts vienuviet, un tas atveras uzreiz.
               </p>
             </div>
             <div className={cn(s.sticker, "max-w-[440px] text-foreground")}>{form}</div>
@@ -128,6 +132,8 @@ function Intro({ title, children }: { title: string; children: ReactNode }) {
 
 /** A theme's tokens as CSS variables, so its book on the shelf wears that theme. */
 const SHELF = THEMES.map((t) => ({ t, vars: Object.fromEntries(Object.entries(tokens(t)).map(([k, v]) => [`--${k}`, v])) as CSSProperties }));
+const LIGHT_SHELF = SHELF.filter(({ t }) => !t.dark);
+const DARK_SHELF = SHELF.filter(({ t }) => t.dark);
 
 type TransitionDocument = { startViewTransition?: (cb: () => void) => { ready: Promise<void>; finished: Promise<void> } };
 
@@ -150,10 +156,40 @@ function repaint(theme: string, e: MouseEvent<HTMLElement>) {
   void vt.finished.finally(() => delete root.dataset.repaint);
 }
 
-function Themes() {
-  const current = useAppearance().theme;
+function ThemeShelf({ title, items, current }: { title: string; items: typeof SHELF; current: string }) {
+  const id = useId();
   const shelf = useSeen<HTMLUListElement>();
   const phone = useMedia(PHONE);
+  return (
+    <div role="group" aria-labelledby={id} className="mt-12 max-[899px]:mt-8">
+      <h3 id={id} className="text-lg font-semibold tracking-[-0.01em]">{title}</h3>
+      <ul ref={shelf} className={cn(s.shelf, "min-[900px]:mt-5 min-[900px]:grid min-[900px]:grid-cols-8 min-[900px]:gap-x-4 min-[900px]:gap-y-7 min-[1180px]:gap-x-6")}>
+        {items.map(({ t, vars }, i) => (
+          <li key={t.id} style={nth(phone ? Math.min(i, 12) : (i % 8) + Math.floor(i / 8) * 3)}>
+            <button type="button" aria-pressed={current === t.id} onClick={(e) => repaint(t.id, e)} className="block w-full rounded-md text-left">
+              <span className={cn(s.book, t.dark ? s.bookDark : s.bookLight)} style={vars}>
+                <span aria-hidden className={s.label}>
+                  <span className="block h-[5px] w-4/5 rounded-full bg-foreground" />
+                  <span className="mt-[9%] block h-[5px] w-3/5 rounded-[1px] bg-urgent" />
+                  <span className="mt-[14%] flex gap-[6%]">
+                    {["top", "good", "mid", "low"].map((g) => <span key={g} className="aspect-square flex-1 rounded-[30%]" style={{ background: `var(--g-${g})` }} />)}
+                  </span>
+                </span>
+              </span>
+              <span className={cn("mt-2 flex items-start gap-1 text-sm leading-tight", current === t.id ? "font-semibold" : "text-muted-foreground")}>
+                {t.name}
+                {current === t.id && <Check aria-hidden size={16} className="shrink-0 text-primary" />}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Themes() {
+  const current = useAppearance().theme;
   return (
     <div className="bg-desk">
       <section className={cn(WRAP, "py-28 max-[899px]:py-16")}>
@@ -168,27 +204,8 @@ function Themes() {
             Kā sistēmā
           </button>
         </div>
-        <ul ref={shelf} className={cn(s.shelf, "min-[900px]:mt-14 min-[900px]:grid min-[900px]:grid-cols-8 min-[900px]:gap-x-4 min-[900px]:gap-y-7 min-[1180px]:gap-x-6")}>
-          {SHELF.map(({ t, vars }, i) => (
-            <li key={t.id} style={nth(phone ? Math.min(i, 12) : (i % 8) + Math.floor(i / 8) * 3)}>
-              <button type="button" aria-pressed={current === t.id} onClick={(e) => repaint(t.id, e)} className="block w-full rounded-md text-left">
-                <span className={cn(s.book, t.dark ? s.bookDark : s.bookLight)} style={vars}>
-                  <span aria-hidden className={s.label}>
-                    <span className="block h-[5px] w-4/5 rounded-full bg-foreground" />
-                    <span className="mt-[9%] block h-[5px] w-3/5 rounded-[1px] bg-urgent" />
-                    <span className="mt-[14%] flex gap-[6%]">
-                      {["top", "good", "mid", "low"].map((g) => <span key={g} className="aspect-square flex-1 rounded-[30%]" style={{ background: `var(--g-${g})` }} />)}
-                    </span>
-                  </span>
-                </span>
-                <span className={cn("mt-2 flex items-start gap-1 text-sm leading-tight", current === t.id ? "font-semibold" : "text-muted-foreground")}>
-                  {t.name}
-                  {current === t.id && <Check aria-hidden size={16} className="shrink-0 text-primary" />}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        <ThemeShelf title="Gaišās" items={LIGHT_SHELF} current={current} />
+        <ThemeShelf title="Tumšās" items={DARK_SHELF} current={current} />
       </section>
     </div>
   );
