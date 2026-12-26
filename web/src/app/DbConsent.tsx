@@ -67,7 +67,7 @@ export function DbConsentPrompt() {
         </p>
 
         <div className="mt-6 flex flex-col gap-2.5 min-[480px]:flex-row-reverse">
-          <Button size="lg" className="h-11 flex-1 text-base" onClick={() => saveDbConsent(choice)}>
+          <Button size="lg" className="h-11 text-base min-[480px]:flex-1" onClick={() => saveDbConsent(choice)}>
             {anyOn ? "Saglabāt un turpināt" : "Turpināt bez datubāzes"}
           </Button>
           {anyOn && (
