@@ -31,11 +31,66 @@ export const useDbConsent = consentStore.use;
 export const getDbConsent = consentStore.get;
 
 export function setDbConsent(patch: Partial<DbConsent>) {
-  consentStore.set({ ...consentStore.get(), ...patch, decided: true });
+  const choice = { ...consentStore.get(), ...patch, decided: true };
+  consentStore.set(choice);
+  if (choice.prefs || choice.classStats || choice.calendars) void saveRemoteDbConsent(choice);
 }
 
 export function saveDbConsent(choice: Omit<DbConsent, "decided">) {
-  consentStore.set({ decided: true, ...choice });
+  const consent = { decided: true, ...choice };
+  consentStore.set(consent);
+  if (choice.prefs || choice.classStats || choice.calendars) void saveRemoteDbConsent(consent);
+}
+
+const validDbConsent = (value: unknown): value is DbConsent => {
+  if (!value || typeof value !== "object") return false;
+  const c = value as Partial<DbConsent>;
+  return typeof c.decided === "boolean"
+    && typeof c.prefs === "boolean"
+    && typeof c.classStats === "boolean"
+    && typeof c.calendars === "boolean";
+};
+
+/** Load an account-saved consent choice before deciding whether to show the first-login prompt. */
+export async function resolveDbConsent(): Promise<boolean> {
+  if (consentStore.get().decided) return true;
+  try {
+    const res = await fetch("/api/prefs", { headers: embedHeaders() });
+    if (!res.ok) return false;
+    const body = await res.json() as { account?: string; prefs?: Record<string, { v: string; t: number }> };
+    if (body.account !== currentAccount()) return false;
+    const saved = body.prefs?.["ek.dbConsent"];
+    if (!saved) return false;
+    const choice = JSON.parse(saved.v) as unknown;
+    if (!validDbConsent(choice) || !choice.decided) return false;
+    consentStore.set({
+      decided: true,
+      prefs: choice.prefs,
+      classStats: choice.classStats,
+      calendars: choice.calendars,
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function saveRemoteDbConsent(choice: DbConsent): Promise<boolean> {
+  try {
+    const res = await fetch("/api/prefs", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...embedHeaders() },
+      body: JSON.stringify({
+        key: "ek.dbConsent",
+        v: JSON.stringify(choice),
+        t: Date.now(),
+        account: currentAccount(),
+      }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
 }
 
 /** Header sent to `/api/ek/*` only when the user explicitly opted in to sharing anonymous class averages. */

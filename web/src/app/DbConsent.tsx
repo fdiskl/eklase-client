@@ -65,6 +65,9 @@ export function DbConsentPrompt() {
           Šo izvēli jebkurā brīdī varēsi mainīt un dzēst saglabātos datus sadaļā Profils → Datubāze un sinhronizācija. Sīkāk:{" "}
           <a href={PRIVACY} className="underline underline-offset-2 hover:text-foreground">privātuma politika</a>.
         </p>
+        <p className="mt-3 text-xs text-muted-foreground">
+          Šī izvēle vēl nav saglabāta. Ja tā nevar tikt saglabāta šajā ierīcē vai kontā, piemēram, savienojuma pārtraukuma dēļ, šis logs var parādīties atkārtoti.
+        </p>
 
         <div className="mt-6 flex flex-col gap-2.5 min-[480px]:flex-row-reverse">
           <Button size="lg" className="h-11 text-base min-[480px]:flex-1" onClick={() => saveDbConsent(choice)}>

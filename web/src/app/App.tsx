@@ -1,10 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { createBrowserRouter, Navigate, RouterProvider, useLocation } from "react-router-dom";
 import { AuthError, getProfile } from "../lib/api";
 import { isParentUser, profileKey } from "../lib/children";
 import { forgetCache } from "../lib/persist";
-import { useDbConsent } from "../lib/privacy";
+import { resolveDbConsent, useDbConsent } from "../lib/privacy";
 import { useUser } from "../lib/queries";
 import { stopSync, syncPrefs } from "../lib/sync";
 import { ErrorState, Loading } from "../ui/States";
@@ -72,9 +72,28 @@ function Gate() {
   const user = useUser();
   const qc = useQueryClient();
   const consent = useDbConsent();
+  const [checkingConsent, setCheckingConsent] = useState(false);
+  const [consentChecked, setConsentChecked] = useState(false);
   const loggedIn = user.isSuccess;
-  // First login on this device: ask before writing anything to the server database.
-  const needsConsent = loggedIn && !consent.decided;
+  // Resolve an account-saved choice before asking; a local only choice is enough for this device.
+  useEffect(() => {
+    if (!loggedIn || consent.decided) {
+      setCheckingConsent(false);
+      setConsentChecked(consent.decided);
+      return;
+    }
+    setCheckingConsent(true);
+    setConsentChecked(false);
+    let active = true;
+    void resolveDbConsent().then(() => {
+      if (active) {
+        setConsentChecked(true);
+        setCheckingConsent(false);
+      }
+    });
+    return () => { active = false; };
+  }, [loggedIn, consent.decided]);
+  const needsConsent = loggedIn && !consent.decided && !checkingConsent && consentChecked;
   // A parent must pick a child first: without one E-klase answers for an old, archived profile.
   const choosing = isParentUser(user.data) && !getProfile();
   const shown = user.data && !choosing ? profileKey(user.data) : null;
