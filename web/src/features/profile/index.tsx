@@ -26,6 +26,7 @@ import { Group, SettingRow, SwitchRow } from "./Settings";
 import { setShowPlainAvg, useShowPlainAvg } from "../grades/prefs";
 import { ShortcutsSetting } from "./Shortcuts";
 import { PrivacySetting } from "./Privacy";
+import { LegalLinks } from "../../app/legalLinks";
 import { useMedia } from "../../lib/useMedia";
 import { addToHome, isPinned, onHome, togglePin, usePinned } from "./pins";
 import { useLayout } from "../today/layout/store";
@@ -106,7 +107,12 @@ function Sections({ u }: { u: User }) {
     </Group>
   );
   const links = <LinksGroup {...modal("saites")} />;
-  const note = <p className="text-sm text-muted-foreground">Neoficiāla E-klases lietotne. Ja kaut kas izskatās nepareizi, pārbaudi oficiālajā E-klasē.</p>;
+  const note = (
+    <div className="grid gap-2 text-sm text-muted-foreground">
+      <p>Neoficiāla E-klases lietotne. Ja kaut kas izskatās nepareizi, pārbaudi oficiālajā E-klasē.</p>
+      <LegalLinks />
+    </div>
+  );
 
   if (phone)
     return (

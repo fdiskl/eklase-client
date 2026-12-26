@@ -3,7 +3,8 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import App from "./app/App";
+import App, { preloadLegal } from "./app/App";
+import { isLegalPath } from "./app/legalLinks";
 import { preloadLanding } from "./app/Login";
 import { startPage } from "./app/nav";
 import { preloadChunk, preloadData } from "./app/preload";
@@ -40,9 +41,9 @@ await initTelegram();
 // Download this page's code while App checks the session (/user), instead of after it.
 const path = location.pathname === "/" ? startPage() : location.pathname;
 // Wait a moment for it, so a stored copy draws the page straight away instead of through a placeholder.
-await Promise.race([preloadChunk(path), new Promise((r) => setTimeout(r, 100))]);
+await Promise.race([isLegalPath(path) ? preloadLegal() : preloadChunk(path), new Promise((r) => setTimeout(r, 100))]);
 // Also the landing page shown when signed out (small; saves a flash of the bare form). Not needed with a good token.
-if (!tokenFresh) preloadLanding();
+if (!tokenFresh && !isLegalPath(path)) preloadLanding();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

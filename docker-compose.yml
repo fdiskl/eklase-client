@@ -16,6 +16,7 @@ services:
       # Optional: Telegram Mini App settings:
       FILE_LINK_KEY: "${FILE_LINK_KEY:-}"
       TELEGRAM_BOT: "${TELEGRAM_BOT:-}"
+      CONTACT_URL: "${CONTACT_URL:-}"
       TELEGRAM_BOT_TOKEN: "${TELEGRAM_BOT_TOKEN:-}"
       TELEGRAM_WEBHOOK_SECRET: "${TELEGRAM_WEBHOOK_SECRET:-}"
     volumes:

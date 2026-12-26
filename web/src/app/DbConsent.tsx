@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Group, SwitchRow } from "../features/profile/Settings";
 import { logout } from "../lib/api";
 import { saveDbConsent } from "../lib/privacy";
+import { PRIVACY } from "./legalLinks";
 import { PAPER } from "./Login";
 import { BrandMark } from "./Shell";
 
@@ -61,7 +62,8 @@ export function DbConsentPrompt() {
         </div>
 
         <p className="mt-4 text-sm text-muted-foreground">
-          Šo izvēli jebkurā brīdī varēsi mainīt un dzēst saglabātos datus sadaļā Profils → Datubāze un sinhronizācija.
+          Šo izvēli jebkurā brīdī varēsi mainīt un dzēst saglabātos datus sadaļā Profils → Datubāze un sinhronizācija. Sīkāk:{" "}
+          <a href={PRIVACY} className="underline underline-offset-2 hover:text-foreground">privātuma politika</a>.
         </p>
 
         <div className="mt-6 flex flex-col gap-2.5 min-[480px]:flex-row-reverse">
