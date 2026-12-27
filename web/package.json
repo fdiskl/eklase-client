@@ -10,7 +10,7 @@
     "dev:mock": "VITE_MOCK=1 vite --port 5199",
     "dev:local": "npm run build:all && node dist-server/index.mjs",
     "dev": "npm run build && wrangler pages dev dist",
-    "deploy": "npm run build && wrangler pages deploy dist --branch eklase"
+    "deploy": "npm run build && wrangler pages deploy dist --project-name=eklase-web --branch=master"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

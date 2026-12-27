@@ -87,11 +87,14 @@ Noteklase also runs natively on Cloudflare Pages Functions (`web/functions/`) wi
    npx wrangler pages secret put PREFS_SECRET     # any long random string (enables prefs sync & calendar feeds)
    npx wrangler pages secret put FILE_LINK_KEY    # optional: enables file downloads inside Telegram Mini App
    ```
-4. Build and deploy:
+4. Build and deploy manually:
    ```bash
+   cd web
    npm run build
-   npx wrangler pages deploy dist
+   npx wrangler pages deploy dist --project-name=eklase-web --branch=master
    ```
+
+To deploy automatically without storing Cloudflare API credentials in GitHub, connect `fdiskl/eklase-client` to a Cloudflare Pages project named `eklase-web` using Cloudflare's Git integration. Set the root directory to `web`, the build command to `npm ci && npm run build`, the output directory to `dist`, and the production branch to `master`. Cloudflare will then build and deploy pushes to `master`; keep `dev` for pull requests and testing.
 
 For local Cloudflare Pages emulation:
 
