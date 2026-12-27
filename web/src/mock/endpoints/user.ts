@@ -75,6 +75,11 @@ export const routes: Route[] = [
       { name: "Skolas mājaslapa", url: "https://example.org/skola", isSingleSignOn: false },
       { name: "Ēdienkarte un pusdienu pieteikšana skolas ēdnīcā nākamajai nedēļai", url: "https://example.org/edienkarte", isSingleSignOn: false },
       { name: "Gara saite bez atstarpēm", url: `https://example.org/${"garais-celas-segments/".repeat(8)}`, isSingleSignOn: false },
+      { name: "Skolas bibliotēkas katalogs", url: "https://example.org/biblioteka", isSingleSignOn: false },
+      { name: "Mācību materiāli", url: "https://example.org/materiali", isSingleSignOn: false },
+      { name: "Stundu saraksts", url: "https://example.org/stundu-saraksts", isSingleSignOn: false },
+      { name: "Skolas pasākumu kalendārs", url: "https://example.org/pasakumi", isSingleSignOn: false },
+      { name: "Skolas e-vide", url: "https://example.org/e-vide", isSingleSignOn: false },
     ],
   })],
 

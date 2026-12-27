@@ -73,7 +73,10 @@ function Sections({ u }: { u: User }) {
   const parent = isParentUser(u);
   const look = ["izskats", "krasas", "izvelne", "josla", "isinajumi", "instalet", ...(parent ? ["vards"] : [])];
   const account = ["konts", "pazinojumi", "datubaze", parent ? "berns" : "vards"];
-  const modal = useHashModal(phone ? Object.fromEntries([...look.map((id) => [id, "pielagot"]), ...account.map((id) => [id, "profils"])]) : {});
+  const under = phone
+    ? Object.fromEntries([...look.map((id) => [id, "pielagot"]), ...account.map((id) => [id, "profils"])])
+    : { krasas: "pielagot", izvelne: "pielagot" };
+  const modal = useHashModal(under);
   // Keyboard shortcuts only matter where there's a keyboard (a fine pointer is the closest signal).
   const keyboard = useMedia("(any-pointer: fine)");
   const showPlain = useShowPlainAvg();
@@ -82,16 +85,21 @@ function Sections({ u }: { u: User }) {
 
   const me = <MeSetting u={u} row={parent || phone} {...modal("vards")} />;
   const child = parent && <ChildSetting u={u} row={phone} {...modal("berns")} />;
+  const customRows = (
+    <>
+      <ColorsSetting {...modal("krasas")} />
+      <MenuSetting {...modal("izvelne")} onDock={phone ? undefined : modal("josla").onOpen} />
+      <SwitchRow icon={Scale} label="Parastā vidējā" hint="Rādīt līdzās svērtajai." checked={showPlain} onChange={setShowPlainAvg} />
+    </>
+  );
   const lookRows = (
     <>
       <AppearanceSetting {...modal("izskats")} />
-      <ColorsSetting {...modal("krasas")} />
-      <MenuSetting {...modal("izvelne")} onDock={phone ? undefined : modal("josla").onOpen} />
+      {customRows}
       <DockSetting row={phone} {...modal("josla")} />
-      <SwitchRow icon={Scale} label="Parastā vidējā" hint="Rādīt līdzās svērtajai." checked={showPlain} onChange={setShowPlainAvg} />
       {keyboard && <ShortcutsSetting {...modal("isinajumi")} />}
       {parent && me}
-      <InstallSetting {...modal("instalet")} />
+      {phone && <InstallSetting {...modal("instalet")} />}
     </>
   );
   const accountRows = (
@@ -107,7 +115,7 @@ function Sections({ u }: { u: User }) {
       <BellsSetting {...modal("zvani")} />
     </Group>
   );
-  const links = <LinksGroup {...modal("saites")} />;
+  const links = <LinksGroup {...modal("saites")} showAll={!phone} />;
   const about = (
     <section>
       <Group title="Par lietotni">
@@ -150,16 +158,25 @@ function Sections({ u }: { u: User }) {
       <div className="grid items-start gap-x-10 gap-y-6 min-[1100px]:grid-cols-2">
         <div className="grid gap-6">
           {study}
-          <Group title="Pielāgošana">{lookRows}</Group>
-        </div>
-        <div className="grid gap-6">
-          {links}
+          <Group>
+            <SettingRow icon={SlidersHorizontal} label="Pielāgošana" onClick={custom.onOpen} />
+          </Group>
+          <Group title="Izskats">
+            <AppearanceSetting {...modal("izskats")} />
+            {keyboard && <ShortcutsSetting {...modal("isinajumi")} />}
+          </Group>
           <Group title="Konts">
+            {parent && me}
             <AccountRows u={u} details={modal("konts")} notifications={modal("pazinojumi")} privacy={modal("datubaze")} />
           </Group>
           {about}
         </div>
+        <div className="grid gap-6">{links}</div>
       </div>
+      <DockSetting row={false} {...modal("josla")} />
+      <Modal open={custom.open} onClose={custom.onClose} title="Pielāgošana">
+        <Group>{customRows}</Group>
+      </Modal>
     </>
   );
 }
@@ -393,8 +410,8 @@ function NotificationSetting({ id, open, onOpen, onClose }: { id: string } & Mod
 
 const SHOWN = 3;
 
-/** Pinned links, then school links up to SHOWN, everything in a modal. */
-function LinksGroup({ open, onOpen, onClose }: ModalState) {
+/** Pinned links, then school links; phones show a short list and the rest in a modal. */
+function LinksGroup({ open, onOpen, onClose, showAll = false }: ModalState & { showAll?: boolean }) {
   const q = useQuery({ queryKey: ["profile", "links"], queryFn: () => ek<Links>("/links"), staleTime: 30 * 60_000 });
   const pins = usePinned();
   // Pins are kept on the account, so they show even while the school's list can't be had.
@@ -407,7 +424,7 @@ function LinksGroup({ open, onOpen, onClose }: ModalState) {
   const all = [...school, ...direct];
   if (!pins.length && !all.length && !sso.length) return null;
   const rest = all.filter((x) => !isPinned(pins, x));
-  const shown = [...pins.map((x) => ({ ...x, isSingleSignOn: false })), ...rest.slice(0, Math.max(0, SHOWN - pins.length))];
+  const shown = [...pins.map((x) => ({ ...x, isSingleSignOn: false })), ...(showAll ? rest : rest.slice(0, Math.max(0, SHOWN - pins.length)))];
   const hidden = all.some((x) => !isPinned(shown, x));
   const more = hidden || sso.length > 0;
   return (
