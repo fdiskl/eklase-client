@@ -64,19 +64,19 @@ function flush() {
   pending.clear();
 }
 
-let pulling: Promise<void> | null = null;
+let pulling: Promise<boolean | null> | null = null;
 let lastPull = 0;
 
-async function pull() {
+async function pull(): Promise<boolean | null> {
   let remote: Record<string, { v: string; t: number }>;
   try {
     const res = await fetch("/api/prefs", { headers: embedHeaders() });
-    if (!res.ok) return; // not configured, or no account cookie yet (log in again)
+    if (!res.ok) return null; // not configured, or no account cookie yet (log in again)
     const body = (await res.json()) as { account: string; prefs: typeof remote };
-    if (!enabled || checkAccount(body.account, body.prefs)) return;
+    if (!enabled || checkAccount(body.account, body.prefs)) return null;
     remote = body.prefs;
   } catch {
-    return;
+    return null;
   }
   const local = times();
   let changed = false;
@@ -100,11 +100,13 @@ async function pull() {
     }
   }
   if (changed) applyAppearance();
+  return Boolean(remote["ek.appearance"]);
 }
 
 /** Fetch the account's values and merge them in; concurrent calls share one request. */
 function syncNow(minGap = 0) {
-  if (!enabled || pulling || Date.now() - lastPull < minGap) return pulling ?? Promise.resolve();
+  if (!enabled) return Promise.resolve(null);
+  if (pulling || Date.now() - lastPull < minGap) return pulling ?? Promise.resolve(null);
   lastPull = Date.now();
   pulling = pull().finally(() => (pulling = null));
   return pulling;
@@ -128,10 +130,10 @@ const onStorage = (e: StorageEvent) => {
 };
 
 /** Call once after login: adopt newer server values, upload local ones the server lacks or has older, keep watching. */
-export async function syncPrefs() {
+export async function syncPrefs(): Promise<boolean | null> {
   if (!syncAllowed()) {
     stopSync();
-    return;
+    return null;
   }
   if (!enabled) {
     enabled = true;
@@ -141,7 +143,7 @@ export async function syncPrefs() {
     window.addEventListener("storage", onStorage);
     poll = setInterval(() => document.visibilityState === "visible" && void syncNow(POLL / 2), POLL);
   }
-  await syncNow();
+  return syncNow();
 }
 
 export const stopSync = () => {
