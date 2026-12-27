@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties, type MouseEvent
 import { flushSync } from "react-dom";
 import { cn } from "@/lib/utils";
 import { telegramBot } from "../lib/config";
-import { setAppearance, tokens, useAppearance, type Theme } from "../lib/theme";
+import { LANDING_THEME, setAppearance, tokens, useAppearance, type Theme } from "../lib/theme";
 import { THEMES } from "../lib/themes";
 import { useMedia } from "../lib/useMedia";
 import { Mark, Segmented } from "../ui/Controls";
@@ -139,6 +139,7 @@ type TransitionDocument = { startViewTransition?: (cb: () => void) => { ready: P
 
 /** Change the theme with the new colours spreading from the clicked spot (at once with reduced motion or in browsers without view transitions). */
 function repaint(theme: string, e: MouseEvent<HTMLElement>) {
+  sessionStorage.setItem(LANDING_THEME, theme);
   const doc = document as unknown as TransitionDocument;
   const change = () => flushSync(() => setAppearance({ theme }));
   if (!doc.startViewTransition || calm()) return change();
