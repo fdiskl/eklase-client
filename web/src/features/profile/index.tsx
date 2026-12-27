@@ -91,7 +91,7 @@ function Sections({ u }: { u: User }) {
       <SwitchRow icon={Scale} label="Parastā vidējā" hint="Rādīt līdzās svērtajai." checked={showPlain} onChange={setShowPlainAvg} />
       {keyboard && <ShortcutsSetting {...modal("isinajumi")} />}
       {parent && me}
-      <InstallSetting {...modal("instalet")} />
+      {phone && <InstallSetting {...modal("instalet")} />}
     </>
   );
   const accountRows = (
@@ -107,7 +107,7 @@ function Sections({ u }: { u: User }) {
       <BellsSetting {...modal("zvani")} />
     </Group>
   );
-  const links = <LinksGroup {...modal("saites")} />;
+  const links = <LinksGroup {...modal("saites")} showAll={!phone} />;
   const about = (
     <section>
       <Group title="Par lietotni">
@@ -151,14 +151,12 @@ function Sections({ u }: { u: User }) {
         <div className="grid gap-6">
           {study}
           <Group title="Pielāgošana">{lookRows}</Group>
-        </div>
-        <div className="grid gap-6">
-          {links}
           <Group title="Konts">
             <AccountRows u={u} details={modal("konts")} notifications={modal("pazinojumi")} privacy={modal("datubaze")} />
           </Group>
           {about}
         </div>
+        <div className="grid gap-6">{links}</div>
       </div>
     </>
   );
@@ -393,8 +391,8 @@ function NotificationSetting({ id, open, onOpen, onClose }: { id: string } & Mod
 
 const SHOWN = 3;
 
-/** Pinned links, then school links up to SHOWN, everything in a modal. */
-function LinksGroup({ open, onOpen, onClose }: ModalState) {
+/** Pinned links, then school links; phones show a short list and the rest in a modal. */
+function LinksGroup({ open, onOpen, onClose, showAll = false }: ModalState & { showAll?: boolean }) {
   const q = useQuery({ queryKey: ["profile", "links"], queryFn: () => ek<Links>("/links"), staleTime: 30 * 60_000 });
   const pins = usePinned();
   // Pins are kept on the account, so they show even while the school's list can't be had.
@@ -407,7 +405,7 @@ function LinksGroup({ open, onOpen, onClose }: ModalState) {
   const all = [...school, ...direct];
   if (!pins.length && !all.length && !sso.length) return null;
   const rest = all.filter((x) => !isPinned(pins, x));
-  const shown = [...pins.map((x) => ({ ...x, isSingleSignOn: false })), ...rest.slice(0, Math.max(0, SHOWN - pins.length))];
+  const shown = [...pins.map((x) => ({ ...x, isSingleSignOn: false })), ...(showAll ? rest : rest.slice(0, Math.max(0, SHOWN - pins.length)))];
   const hidden = all.some((x) => !isPinned(shown, x));
   const more = hidden || sso.length > 0;
   return (
