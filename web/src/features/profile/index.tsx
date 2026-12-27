@@ -51,7 +51,14 @@ function useHashModal(under: Record<string, string>) {
   const navigate = useNavigate();
   const now = hash.slice(1);
   return (id: string) => ({
-    open: now === id || under[now] === id,
+    open: (() => {
+      let current = now;
+      while (current) {
+        if (current === id) return true;
+        current = under[current] ?? "";
+      }
+      return false;
+    })(),
     onOpen: () => navigate({ hash: id }, { state: { opened: true } }),
     // Back to where it was opened from; a link straight here has nothing to go back to.
     onClose: () => void (state?.opened ? navigate(-1) : navigate({ hash: under[id] ?? "" }, { replace: true })),
@@ -74,8 +81,8 @@ function Sections({ u }: { u: User }) {
   const look = ["izskats", "krasas", "izvelne", "josla", "isinajumi", "instalet", ...(parent ? ["vards"] : [])];
   const account = ["konts", "pazinojumi", "datubaze", parent ? "berns" : "vards"];
   const under = phone
-    ? Object.fromEntries([...look.map((id) => [id, "pielagot"]), ...account.map((id) => [id, "profils"])])
-    : { krasas: "pielagot", izvelne: "pielagot" };
+    ? { ...Object.fromEntries([...look.map((id) => [id, "pielagot"]), ...account.map((id) => [id, "profils"])]), pazinojumi: "konts" }
+    : { izskats: "pielagot", krasas: "pielagot", izvelne: "pielagot", isinajumi: "pielagot", josla: "pielagot", pazinojumi: "konts" };
   const modal = useHashModal(under);
   // Keyboard shortcuts only matter where there's a keyboard (a fine pointer is the closest signal).
   const keyboard = useMedia("(any-pointer: fine)");
@@ -87,17 +94,17 @@ function Sections({ u }: { u: User }) {
   const child = parent && <ChildSetting u={u} row={phone} {...modal("berns")} />;
   const customRows = (
     <>
+      <AppearanceSetting {...modal("izskats")} />
       <ColorsSetting {...modal("krasas")} />
       <MenuSetting {...modal("izvelne")} onDock={phone ? undefined : modal("josla").onOpen} />
       <SwitchRow icon={Scale} label="Parastā vidējā" hint="Rādīt līdzās svērtajai." checked={showPlain} onChange={setShowPlainAvg} />
+      {keyboard && <ShortcutsSetting {...modal("isinajumi")} />}
     </>
   );
   const lookRows = (
     <>
-      <AppearanceSetting {...modal("izskats")} />
       {customRows}
       <DockSetting row={phone} {...modal("josla")} />
-      {keyboard && <ShortcutsSetting {...modal("isinajumi")} />}
       {parent && me}
       {phone && <InstallSetting {...modal("instalet")} />}
     </>
@@ -115,7 +122,9 @@ function Sections({ u }: { u: User }) {
       <BellsSetting {...modal("zvani")} />
     </Group>
   );
-  const links = <LinksGroup {...modal("saites")} showAll={!phone} />;
+  // Name/avatar action + study + customization + account + app-information rows.
+  const leftRows = 1 + 2 + 1 + (parent ? 4 : 3) + 2;
+  const links = <LinksGroup {...modal("saites")} showAll={!phone} rowLimit={leftRows} />;
   const about = (
     <section>
       <Group title="Par lietotni">
@@ -160,10 +169,6 @@ function Sections({ u }: { u: User }) {
           {study}
           <Group>
             <SettingRow icon={SlidersHorizontal} label="Pielāgošana" onClick={custom.onOpen} />
-          </Group>
-          <Group title="Izskats">
-            <AppearanceSetting {...modal("izskats")} />
-            {keyboard && <ShortcutsSetting {...modal("isinajumi")} />}
           </Group>
           <Group title="Konts">
             {parent && me}
@@ -329,18 +334,22 @@ function AccountRows({ u, details, notifications, privacy }: { u: User; details:
   return (
     <>
       <SettingRow icon={UserRound} label="Konta dati" onClick={details.onOpen} />
-      <NotificationSetting id={u.userPublicId} {...notifications} />
       <PrivacySetting {...privacy} />
       <Logout />
       <Modal open={details.open} onClose={details.onClose} title="Konta dati" size="sm">
-        <dl className="grid gap-4">
-          {facts.map(([name, v]) => (
-            <div key={name}>
-              <dt className="text-sm text-muted-foreground">{name}</dt>
-              <dd className="wrap-anywhere">{v}</dd>
-            </div>
-          ))}
-        </dl>
+        <div className="grid gap-6">
+          <dl className="grid gap-4">
+            {facts.map(([name, v]) => (
+              <div key={name}>
+                <dt className="text-sm text-muted-foreground">{name}</dt>
+                <dd className="wrap-anywhere">{v}</dd>
+              </div>
+            ))}
+          </dl>
+          <Group title="Paziņojumi">
+            <NotificationSetting id={u.userPublicId} {...notifications} />
+          </Group>
+        </div>
       </Modal>
     </>
   );
@@ -408,10 +417,10 @@ function NotificationSetting({ id, open, onOpen, onClose }: { id: string } & Mod
 
 // ---- Links ----
 
-const SHOWN = 3;
+const PHONE_SHOWN = 3;
 
 /** Pinned links, then school links; phones show a short list and the rest in a modal. */
-function LinksGroup({ open, onOpen, onClose, showAll = false }: ModalState & { showAll?: boolean }) {
+function LinksGroup({ open, onOpen, onClose, showAll = false, rowLimit }: ModalState & { showAll?: boolean; rowLimit: number }) {
   const q = useQuery({ queryKey: ["profile", "links"], queryFn: () => ek<Links>("/links"), staleTime: 30 * 60_000 });
   const pins = usePinned();
   // Pins are kept on the account, so they show even while the school's list can't be had.
@@ -424,8 +433,10 @@ function LinksGroup({ open, onOpen, onClose, showAll = false }: ModalState & { s
   const all = [...school, ...direct];
   if (!pins.length && !all.length && !sso.length) return null;
   const rest = all.filter((x) => !isPinned(pins, x));
-  const shown = [...pins.map((x) => ({ ...x, isSingleSignOn: false })), ...(showAll ? rest : rest.slice(0, Math.max(0, SHOWN - pins.length)))];
-  const hidden = all.some((x) => !isPinned(shown, x));
+  const candidates = [...pins.map((x) => ({ ...x, isSingleSignOn: false })), ...rest];
+  const hasMore = candidates.length > (showAll ? rowLimit : PHONE_SHOWN) || sso.length > 0;
+  const shown = candidates.slice(0, showAll ? Math.max(0, rowLimit - Number(hasMore)) : PHONE_SHOWN);
+  const hidden = candidates.length > shown.length;
   const more = hidden || sso.length > 0;
   return (
     <>
