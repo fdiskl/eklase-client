@@ -1,12 +1,14 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Suspense, useEffect, useState } from "react";
 import { createBrowserRouter, Navigate, RouterProvider, useLocation } from "react-router-dom";
+import { toast } from "sonner";
 import { AuthError, getProfile } from "../lib/api";
 import { isParentUser, profileKey } from "../lib/children";
 import { forgetCache } from "../lib/persist";
 import { resolveDbConsent, useDbConsent } from "../lib/privacy";
 import { useUser } from "../lib/queries";
 import { stopSync, syncPrefs } from "../lib/sync";
+import { getAppearance, LANDING_THEME, setAppearance } from "../lib/theme";
 import { ErrorState, Loading } from "../ui/States";
 import { ChooseChild } from "./ChooseChild";
 import { DbConsentPrompt } from "./DbConsent";
@@ -108,10 +110,39 @@ function Gate() {
   useEffect(() => {
     if (loggedIn && shown && consent.decided) void warmUp(qc, window.location.pathname);
   }, [loggedIn, shown, consent.decided, qc]);
-  // Settings follow the account only when the user allowed preference sync.
+  // Keep the landing-page choice through account-switch reloads. A saved account appearance wins; a new account
+  // keeps the landing choice, and syncs it only if preference sync was approved.
   useEffect(() => {
-    if (loggedIn && consent.decided && consent.prefs) void syncPrefs();
-    else stopSync();
+    if (!loggedIn || !consent.decided) {
+      stopSync();
+      return;
+    }
+
+    const landingTheme = sessionStorage.getItem(LANDING_THEME);
+    if (!consent.prefs) {
+      stopSync();
+      if (landingTheme) {
+        sessionStorage.removeItem(LANDING_THEME);
+        setAppearance({ theme: landingTheme });
+      }
+      return;
+    }
+
+    let active = true;
+    void syncPrefs().then((hasSavedAppearance) => {
+      if (!active || !landingTheme || hasSavedAppearance === null) return;
+      sessionStorage.removeItem(LANDING_THEME);
+      if (hasSavedAppearance) {
+        if (getAppearance().theme !== landingTheme) {
+          toast("Kontā saglabātā tēma ir atjaunota.", {
+            action: { label: "Lietot izvēlēto", onClick: () => setAppearance({ theme: landingTheme }) },
+          });
+        }
+      } else {
+        setAppearance({ theme: landingTheme });
+      }
+    });
+    return () => { active = false; };
   }, [loggedIn, consent.decided, consent.prefs]);
   if (user.isPending) return <div style={{ maxWidth: 480, margin: "20vh auto", padding: 24 }}><Loading lines={3} /></div>;
   if (user.isError) {

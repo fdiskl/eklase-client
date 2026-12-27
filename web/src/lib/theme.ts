@@ -175,6 +175,8 @@ export interface Appearance {
   themeSubjects: boolean;
 }
 
+export const LANDING_THEME = "ek.landingTheme";
+
 export const DEFAULT_APPEARANCE: Appearance = {
   theme: "auto",
   light: "paper",
