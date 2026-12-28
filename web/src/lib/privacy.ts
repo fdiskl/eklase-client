@@ -1,7 +1,7 @@
 // Per-account, device-local consent for everything Noteklase can store in the server database
 // (`prefs`, `class_stats`, `calendars`). Kept strictly in localStorage (never auto-synced), so choosing
 // "store nothing in the DB" never writes anything to the DB.
-import { currentAccount, keyFor, ownKey } from "./account";
+import { checkAccount, currentAccount, keyFor, ownKey } from "./account";
 import { store } from "./store";
 import { embedHeaders } from "./telegram";
 
@@ -58,18 +58,34 @@ export async function resolveDbConsent(): Promise<boolean> {
     const res = await fetch("/api/prefs", { headers: embedHeaders() });
     if (!res.ok) return false;
     const body = await res.json() as { account?: string; prefs?: Record<string, { v: string; t: number }> };
-    if (body.account !== currentAccount()) return false;
-    const saved = body.prefs?.["ek.dbConsent"];
-    if (!saved) return false;
-    const choice = JSON.parse(saved.v) as unknown;
-    if (!validDbConsent(choice) || !choice.decided) return false;
-    consentStore.set({
-      decided: true,
-      prefs: choice.prefs,
-      classStats: choice.classStats,
-      calendars: choice.calendars,
-    });
-    return true;
+    if (!body.account || checkAccount(body.account, body.prefs ?? {}) || body.account !== currentAccount()) return false;
+    const prefs = body.prefs ?? {};
+    const saved = prefs[KEY];
+    if (saved) {
+      try {
+        const choice = JSON.parse(saved.v) as unknown;
+        if (validDbConsent(choice) && choice.decided) {
+          consentStore.set({
+            decided: true,
+            prefs: choice.prefs,
+            classStats: choice.classStats,
+            calendars: choice.calendars,
+          });
+          return true;
+        }
+      } catch {
+        // Older accounts may have synced preferences without a valid consent record.
+      }
+    }
+
+    // Existing synced preferences mean this account already opted in to server storage.
+    if (Object.keys(prefs).some((key) => key !== KEY)) {
+      const choice = { decided: true, prefs: true, classStats: false, calendars: false };
+      consentStore.set(choice);
+      void saveRemoteDbConsent(choice);
+      return true;
+    }
+    return false;
   } catch {
     return false;
   }
