@@ -16,7 +16,7 @@ export const DB_OPTIONS = [
     key: "prefs" as const,
     icon: Cloud,
     label: "Iestatījumu sinhronizācija",
-    hint: "Tēma, sākumlapas izkārtojums, piezīmes, darāmie darbi, mērķi un krāsas seko tavam kontam citās ierīcēs.",
+    hint: "Tēma, sākumlapas izkārtojums, piezīmes, darāmie darbi, mērķi, krāsas un pieslēgšanās izvēle seko tavam kontam citās ierīcēs.",
   },
   {
     key: "classStats" as const,

@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { CircleAlert, Eye, EyeOff } from "lucide-react";
+import { CircleAlert, Eye, EyeOff, Globe } from "lucide-react";
 import { Suspense, useId, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,17 +7,19 @@ import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { login } from "../lib/api";
 import { isLandingDisabled } from "../lib/config";
+import { getLoginOnly, useLoginOnly } from "../lib/loginPrefs";
 import { preloadable } from "../lib/preloadable";
 import { inTelegram } from "../lib/telegram";
 import { PRIVACY, TERMS } from "./legalLinks";
 import { APP_NAME, BrandMark } from "./Shell";
 
-// Browsers get the landing page with the form in it unless disabled (VITE_DISABLE_LANDING / DISABLE_LANDING);
-// Telegram always opens straight to the form and never downloads the rest.
+// Browsers get the landing page with the form in it unless disabled (VITE_DISABLE_LANDING / DISABLE_LANDING) or the
+// user chose the sign-in page alone (Profile › Pielāgošana, synced pref `ek.loginOnly`); Telegram opens straight to the
+// form and only downloads the rest if the landing page is opened from there.
 // main.tsx starts the download at startup (preloadLanding), while /user is checked, so a signed-out reload doesn't show
 // the bare form first and then swap in the landing page.
 const Landing = preloadable(() => import("./Landing").then((m) => m.default));
-const showBareLogin = () => inTelegram() || isLandingDisabled();
+const showBareLogin = () => inTelegram() || isLandingDisabled() || getLoginOnly();
 export const preloadLanding = () => void (!showBareLogin() && Landing.preload().catch(() => {}));
 
 /** Squared exercise-book paper behind the form. */
@@ -27,10 +29,13 @@ export const PAPER = { backgroundImage: "linear-gradient(var(--rule) 1px, transp
 export const LOGIN_FIELD = "login-user";
 
 export function Login() {
-  if (showBareLogin())
+  const loginOnly = useLoginOnly();
+  const [openedLanding, setOpenedLanding] = useState(false);
+  const bare = inTelegram() || isLandingDisabled() || loginOnly;
+  if (bare && !openedLanding)
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center px-4 py-8 flat:py-4" style={PAPER}>
-        <LoginCard />
+        <LoginCard onOpenLanding={isLandingDisabled() ? undefined : () => setOpenedLanding(true)} />
       </div>
     );
   return (
@@ -42,7 +47,7 @@ export function Login() {
 }
 
 /** The sign-in form. On the landing page the page itself carries the name, so the card only asks to sign in. */
-function LoginCard({ inLanding }: { inLanding?: boolean }) {
+function LoginCard({ inLanding, onOpenLanding }: { inLanding?: boolean; onOpenLanding?: () => void }) {
   const qc = useQueryClient();
   const id = useId();
   const [username, setUsername] = useState("");
@@ -122,6 +127,12 @@ function LoginCard({ inLanding }: { inLanding?: boolean }) {
           </p>
         </div>
       </div>
+      {onOpenLanding && (
+        <Button type="button" variant="outline" size="lg" className="mt-4 h-11 w-full text-base" onClick={onOpenLanding}>
+          <Globe aria-hidden />
+          Atvērt sākumlapu
+        </Button>
+      )}
       <p className="mt-4 border-t pt-4 text-xs text-muted-foreground">
         Neoficiāls E-klases klients. Parole tiek nosūtīta tikai uz auth.e-klase.lv. Pieslēdzoties tu piekrīti{" "}
         <a href={TERMS} className="underline underline-offset-2 hover:text-foreground">lietošanas noteikumiem</a> un{" "}

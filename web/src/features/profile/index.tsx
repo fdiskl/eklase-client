@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Baby, Bell, Bug, CalendarRange, Check, ChevronRight, ChevronsUpDown, Code2, EllipsisVertical, ExternalLink, Home, Link2, LogOut, Pencil, Pin, Scale, SlidersHorizontal, UserRound } from "lucide-react";
+import { Baby, Bell, Bug, CalendarRange, Check, ChevronRight, ChevronsUpDown, Code2, EllipsisVertical, ExternalLink, Home, Link2, LogIn, LogOut, Pencil, Pin, Scale, SlidersHorizontal, UserRound } from "lucide-react";
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
@@ -10,6 +10,7 @@ import { GITHUB_URL } from "../../app/Shell";
 import { ek, getProfile, logout } from "../../lib/api";
 import { currentChildren, isChild, isParentUser, profilesQuery, sameIdentity } from "../../lib/children";
 import { parseDate } from "../../lib/format";
+import { setLoginOnly, useLoginOnly } from "../../lib/loginPrefs";
 import { useUser } from "../../lib/queries";
 import type { User } from "../../lib/types";
 import { Modal } from "../../ui/Modal";
@@ -87,6 +88,7 @@ function Sections({ u }: { u: User }) {
   // Keyboard shortcuts only matter where there's a keyboard (a fine pointer is the closest signal).
   const keyboard = useMedia("(any-pointer: fine)");
   const showPlain = useShowPlainAvg();
+  const loginOnly = useLoginOnly();
   const custom = modal("pielagot");
   const profile = modal("profils");
 
@@ -98,6 +100,7 @@ function Sections({ u }: { u: User }) {
       <ColorsSetting {...modal("krasas")} />
       <MenuSetting {...modal("izvelne")} onDock={phone ? undefined : modal("josla").onOpen} />
       <SwitchRow icon={Scale} label="Parastā vidējā" hint="Rādīt līdzās svērtajai." checked={showPlain} onChange={setShowPlainAvg} />
+      <SwitchRow icon={LogIn} label="Tikai pieslēgšanās lapa" hint="Neatvērt sākumlapu pirms pieslēgšanās." checked={loginOnly} onChange={setLoginOnly} />
       {keyboard && <ShortcutsSetting {...modal("isinajumi")} />}
     </>
   );

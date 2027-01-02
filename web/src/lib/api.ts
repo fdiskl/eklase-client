@@ -1,4 +1,5 @@
 import { closeAccount, currentAccount, idFromUsername, keyFor, openAccount } from "./account";
+import { rememberLoginOnlyForSignedOut } from "./loginPrefs";
 import { forgetCache } from "./persist";
 import { shareStatsHeaders } from "./privacy";
 import { canDownloadFiles, embedHeaders, telegramDownload } from "./telegram";
@@ -304,5 +305,6 @@ export async function logout() {
   await forgetCache();
   const res = await fetch("/api/logout", { method: "POST", headers: embedHeaders() });
   if (!res.ok) throw new Error("Logout failed");
+  rememberLoginOnlyForSignedOut();
   closeAccount();
 }

@@ -6,6 +6,8 @@ const ACCOUNT = "ek.account";
 const PROFILE = "ek.profile";
 /** Signed out: whatever is stored now belongs to nobody. */
 const NOBODY = "-";
+/** Where a key is stored for the signed-out page (nobody's account). */
+export const signedOutKey = (key: string) => `${key}@${NOBODY}`;
 const TIMES = "ek.syncTimes";
 
 /** Null: data from before accounts were kept apart, not yet known to be anyone's. */

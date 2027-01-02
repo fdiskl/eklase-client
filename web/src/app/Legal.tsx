@@ -7,7 +7,7 @@ import { contactUrl } from "../lib/config";
 import { isLegalPath, PRIVACY, TERMS } from "./legalLinks";
 import { APP_NAME, BrandMark } from "./Shell";
 
-const EFFECTIVE = "2026. gada 26. decembra";
+const EFFECTIVE = "2027. gada 2. janvāra";
 const REPO = "https://github.com/fdiskl/eklase-client";
 
 const ext = (href: string, text: ReactNode) => (
@@ -93,7 +93,7 @@ function Privacy() {
         <List>
           <li>
             <b>Iestatījumu sinhronizācija.</b> Tēma, sākumlapas izkārtojums, piezīmes un darāmie darbi, mērķi, izvēlne, priekšmetu krāsas un ikonas, tevis izvēlētais
-            vārds un emocijzīme. Tie seko tavam kontam citās ierīcēs.
+            vārds un emocijzīme, kā arī izvēle rādīt tikai pieslēgšanās lapu. Tie seko tavam kontam citās ierīcēs.
           </li>
           <li>
             <b>Kalendāra sinhronizācija.</b> Stundu vai pārbaudes darbu saraksts (priekšmets, tēma, kabinets, laiks) slepenā adresē, ko lasa tavs kalendārs. Ikviens,

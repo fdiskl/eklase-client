@@ -8,7 +8,7 @@ import { embedHeaders } from "./telegram";
 export interface DbConsent {
   /** False on first login until the user confirms their choices. Nothing is written to the DB while false. */
   decided: boolean;
-  /** Sync theme, Today layout, notes, to-dos, goals, menu and subject colours across devices (`prefs`). */
+  /** Sync theme, Today layout, notes, to-dos, goals, menu, subject colours and login-page choice across devices (`prefs`). */
   prefs: boolean;
   /** Share anonymous class averages from E-klase reports so classmates without Ģimenes komplekts can compare (`class_stats`). */
   classStats: boolean;

@@ -24,8 +24,10 @@ API reference: `../docs/API.md`. Sample responses (personal data, git-ignored) l
   `Loading`/`Empty`/`ErrorState`/`Query`, `Modal`, `Segmented`/`Button`/`Mark`/`Tag`/`Chevron`.
 - `src/app/` — shell, nav, login, routes. `src/features/<name>/index.tsx` default-exports each page.
 - `src/app/Landing.tsx` — signed out in a browser, phones included, Login shows this landing page unless disabled
-  (`VITE_DISABLE_LANDING=1` at build time or `DISABLE_LANDING=1` on the standalone server); it is a lazy
-  chunk, preloaded from main.tsx so the bare form never flashes first; Telegram gets the form alone. It is
+  (`VITE_DISABLE_LANDING=1` at build time or `DISABLE_LANDING=1` on the standalone server) or the user chose "Tikai
+  pieslēgšanās lapa" in Profils › Pielāgošana (`ek.loginOnly`, synced; remembered for the signed-out page on logout).
+  The bare login has an "Atvērt sākumlapu" button when the landing page is available; it is a lazy
+  chunk, preloaded from main.tsx so the bare form never flashes first; Telegram starts on the form alone. It is
   drawn as an exercise book: a cover in the theme's accent (`.cover` in `Landing.module.css`; dark themes get a deep
   mix) with the form as its label, and a back cover. `LandingDemo.tsx` is the app window in the hero: four `NAV` pages
   with invented data, switched by click or by their number keys; below 900px (`PHONE`) it is the app's phone layout. `LandingCalendar.tsx`
