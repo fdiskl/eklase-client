@@ -109,6 +109,8 @@ npm run dev
 
 By default, signed-out visitors in a regular browser see the showcase landing page with the sign-in form embedded on the cover (Telegram Mini App users always go straight to the sign-in card).
 
+Each signed-in user can also turn on **Profils › Pielāgošana › Tikai pieslēgšanās lapa** to skip the landing page on this device (their choice is saved with synced preferences, and the plain sign-in card links back to the landing page).
+
 If you are self-hosting a private or minimal instance and want signed-out visitors to go **directly to the sign-in form** without downloading or rendering the landing page, you can disable it in either of two ways:
 
 1. **At build time (works everywhere — Cloudflare Pages, Node server, Docker):**
